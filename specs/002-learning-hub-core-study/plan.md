@@ -1,6 +1,6 @@
 # Implementation Plan: Kanji Nest Learning Hub & Core Study Experience
 
-**Branch**: `002-nihongo-app-clone` | **Date**: 2026-11-23 | **Spec**: [Learning Hub Spec](spec.md)
+**Branch**: `002-learning-hub-core-study` | **Date**: 2026-11-23 | **Spec**: [Learning Hub Spec](spec.md)
 
 ## Summary
 

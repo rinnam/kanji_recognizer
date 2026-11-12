@@ -1,4 +1,4 @@
-# Research Decisions: Kanji Nest Learning Hub (`002-nihongo-app-clone`)
+# Research Decisions: Kanji Nest Learning Hub (`002-learning-hub-core-study`)
 
 | Decision | Rationale and evidence | Alternative considered |
 | --- | --- | --- |

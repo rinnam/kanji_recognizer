@@ -1,6 +1,6 @@
 # Feature Specification: Kanji Nest Learning Hub & Core Study Experience
 
-**Feature Branch**: `002-nihongo-app-clone`
+**Feature Branch**: `002-learning-hub-core-study`
 
 **Created**: 2026-11-23
 
