@@ -1,0 +1,8 @@
+# Research Decisions: AI Speaking, Shadowing & Kanji Recognition (`004-ai-speaking-shadowing-kanji`)
+
+| Decision | Rationale and evidence | Alternative considered |
+| --- | --- | --- |
+| Use Supadata Transcript API with fallback and Neon PostgreSQL caching (`transcript.service.ts`). | Reliable cloud YouTube caption extraction across hosted deployments (Render) without IP blocking, while PostgreSQL caching avoids duplicate API billing on repeat views. | Running `youtube-transcript` / `yt-dlp` scraping solely from cloud IPs frequently fails with rate-limit or bot blocks. |
+| Enforce 2/day Free custom-link shadowing quota on the backend and mirror remaining count in a client banner. | Prevents unauthenticated or client-tampered bypassing of external Supadata/translation API costs while keeping limits transparent to Free users. | Client-only localStorage counters can be cleared trivially by refreshing or clearing site data. |
+| Perform strict cleanup of AI TTS audio, microphone tracks, and timers on route/tab blur (`speaking/room.tsx`, `use-japanese-mic.ts`). | Prevents phantom interviewer audio or active mic capture after the learner leaves the speaking room. | Relying solely on React component unmount fails in tab navigators that keep tab screens mounted in memory. |
+| Split `ShadowingPlayer` and `HandwritingModal` with `.web.tsx` platform extensions. | Lets web use DOM iframe/canvas APIs cleanly while native targets use React Native WebView/gesture views behind one import path. | Runtime `Platform.OS` branching inside a single large file couples web DOM and native modules in one bundle. |

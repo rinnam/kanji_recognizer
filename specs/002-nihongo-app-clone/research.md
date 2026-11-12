@@ -1,0 +1,9 @@
+# Research Decisions: Kanji Nest Learning Hub (`002-nihongo-app-clone`)
+
+| Decision | Rationale and evidence | Alternative considered |
+| --- | --- | --- |
+| Build universal client in `mobile/` using Expo Router with responsive `AppShell` (`DesktopSidebar` + `FloatingBottomDock`). | Serves web, Android, and iOS from one codebase while keeping desktop sidebar ergonomics and compact mobile bottom-dock navigation. | Maintaining separate Vite web and native mobile UI codebases would double feature work and cause drift. |
+| Share SM-2 SRS scheduler, quiz grading, vocabulary filtering, and LWW merge in `packages/core/` and `packages/contracts/`. | Guarantees identical review intervals and grading outcomes across client and backend with deterministic unit tests. | Re-implementing scheduling or grading inside individual screens risks inconsistent review dates across devices. |
+| Tokenize Japanese queries and sentences on the backend via Kuromoji (`tokenizer.service.ts`). | Avoids shipping multi-megabyte morphological dictionary binaries in client bundles while enabling fast search and reading breakdowns. | Client-side Kuromoji loading would bloat initial web/mobile bundle size and slow cold starts. |
+| Cap study heartbeat increments at 60 seconds per tick and require meaningful interaction signals (`use-study-tracker.ts`). | Prevents idle open tabs from inflating daily study minutes and streak heatmaps. | Unbounded wall-clock timers would reward AFK sessions and skew progress metrics. |
+| Support local-first storage fallback for profile and flashcards synced via `study-state` and `sync` endpoints. | Keeps study uninterrupted during transient network drops and preserves `LocalFolder`/`LocalVocabulary` compatibility. | Purely online study views would block flashcards and onboarding progress offline. |
