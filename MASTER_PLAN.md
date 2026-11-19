@@ -1,6 +1,6 @@
 # Master Plan: Kanji Nest Universal Japanese Learning Platform
 
-**Created**: 2026-11-23 | **Status**: Active / Delivered | **Constitution**: [Kanji Nest Constitution v2.1.0](../.specify/memory/constitution.md)
+**Created**: 2026-11-23 | **Status**: Active / Delivered | **Constitution**: [Kanji Nest Constitution v2.1.0](.specify/memory/constitution.md)
 
 ## 1. Executive Summary & Product Vision
 
@@ -17,7 +17,7 @@ The platform unites five cohesive feature tracks:
 
 ## 2. Constitutional Governance
 
-All implementation and delivery work adheres to [Kanji Nest Constitution v2.1.0](../.specify/memory/constitution.md):
+All implementation and delivery work adheres to [Kanji Nest Constitution v2.1.0](.specify/memory/constitution.md):
 
 | Principle | Mandate Summary | Enforcement Mechanism |
 | --- | --- | --- |
@@ -64,11 +64,11 @@ All implementation and delivery work adheres to [Kanji Nest Constitution v2.1.0]
 
 | Phase | Feature ID | Title | Primary Modules & Routes | Spec Artifacts | Status |
 | --- | --- | --- | --- | --- | --- |
-| **Phase 1** | `001-bring-workspace-to-mobile` | Mobile Workspace & Sync Core | `packages/core/`, `sync.routes.ts`, `mobile/src/Workspace*` | [spec](001-bring-workspace-to-mobile/spec.md) · [plan](001-bring-workspace-to-mobile/plan.md) · [tasks](001-bring-workspace-to-mobile/tasks.md) | Delivered (Expo migration tracked) |
-| **Phase 2** | `002-learning-hub-core-study` | Learning Hub & Core Study | `onboarding`, `(tabs)/`, `dictionary.routes.ts`, `lesson.routes.ts`, `flashcard.routes.ts`, `grammar.routes.ts` | [spec](002-learning-hub-core-study/spec.md) · [plan](002-learning-hub-core-study/plan.md) · [tasks](002-learning-hub-core-study/tasks.md) | Completed |
-| **Phase 3** | `003-kotobaweb-multiplayer-game` | Auth, RBAC & Multiplayer Games | `auth.routes.ts`, `game.routes.ts`, `mobile/app/login.tsx`, `mobile/app/games/` | [spec](003-kotobaweb-multiplayer-game/spec.md) · [plan](003-kotobaweb-multiplayer-game/plan.md) · [tasks](003-kotobaweb-multiplayer-game/tasks.md) | Completed |
-| **Phase 4** | `004-ai-speaking-shadowing-kanji` | AI Speaking, Shadowing & Kanji | `interview.routes.ts`, `shadowing.routes.ts`, `transcript.routes.ts`, `kanji.routes.ts`, `tts.routes.ts` | [spec](004-ai-speaking-shadowing-kanji/spec.md) · [plan](004-ai-speaking-shadowing-kanji/plan.md) · [tasks](004-ai-speaking-shadowing-kanji/tasks.md) | Completed |
-| **Phase 5** | `005-membership-billing-admin` | Membership, SePay & Admin Portal | `membership.routes.ts`, `admin.routes.ts`, `mobile/app/plan.tsx`, `billing.tsx`, `admin/` | [spec](005-membership-billing-admin/spec.md) · [plan](005-membership-billing-admin/plan.md) · [tasks](005-membership-billing-admin/tasks.md) | Completed |
+| **Phase 1** | `001-bring-workspace-to-mobile` | Mobile Workspace & Sync Core | `packages/core/`, `sync.routes.ts`, `mobile/src/Workspace*` | [spec](specs/001-bring-workspace-to-mobile/spec.md) · [plan](specs/001-bring-workspace-to-mobile/plan.md) · [tasks](specs/001-bring-workspace-to-mobile/tasks.md) | Delivered (Expo migration tracked) |
+| **Phase 2** | `002-learning-hub-core-study` | Learning Hub & Core Study | `onboarding`, `(tabs)/`, `dictionary.routes.ts`, `lesson.routes.ts`, `flashcard.routes.ts`, `grammar.routes.ts` | [spec](specs/002-learning-hub-core-study/spec.md) · [plan](specs/002-learning-hub-core-study/plan.md) · [tasks](specs/002-learning-hub-core-study/tasks.md) | Completed |
+| **Phase 3** | `003-kotobaweb-multiplayer-game` | Auth, RBAC & Multiplayer Games | `auth.routes.ts`, `game.routes.ts`, `mobile/app/login.tsx`, `mobile/app/games/` | [spec](specs/003-kotobaweb-multiplayer-game/spec.md) · [plan](specs/003-kotobaweb-multiplayer-game/plan.md) · [tasks](specs/003-kotobaweb-multiplayer-game/tasks.md) | Completed |
+| **Phase 4** | `004-ai-speaking-shadowing-kanji` | AI Speaking, Shadowing & Kanji | `interview.routes.ts`, `shadowing.routes.ts`, `transcript.routes.ts`, `kanji.routes.ts`, `tts.routes.ts` | [spec](specs/004-ai-speaking-shadowing-kanji/spec.md) · [plan](specs/004-ai-speaking-shadowing-kanji/plan.md) · [tasks](specs/004-ai-speaking-shadowing-kanji/tasks.md) | Completed |
+| **Phase 5** | `005-membership-billing-admin` | Membership, SePay & Admin Portal | `membership.routes.ts`, `admin.routes.ts`, `mobile/app/plan.tsx`, `billing.tsx`, `admin/` | [spec](specs/005-membership-billing-admin/spec.md) · [plan](specs/005-membership-billing-admin/plan.md) · [tasks](specs/005-membership-billing-admin/tasks.md) | Completed |
 
 ### Dependency Sequencing
 
