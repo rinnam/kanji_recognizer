@@ -1,6 +1,6 @@
-# UI Design System & Screen Blueprint — NihonGO Clone
+# UI Design System & Screen Blueprint — Kanji Nest Learning Hub
 
-> Tài liệu chuẩn hóa giao diện để AI triển khai UI giống 1-1 với `https://momonihongo.app`.
+> Standardized design tokens and screen blueprint for the Kanji Nest universal learning workspace (`mobile/src/theme/nihongo-theme.ts`).
 
 ---
 

@@ -1,4 +1,4 @@
-# Learning Hub Contracts (`002-nihongo-app-clone`)
+# Learning Hub Contracts (`002-learning-hub-core-study`)
 
 ## Onboarding and Study-State Boundary
 

@@ -1,4 +1,4 @@
-# Data Model: Kanji Nest Learning Hub (`002-nihongo-app-clone`)
+# Data Model: Kanji Nest Learning Hub (`002-learning-hub-core-study`)
 
 All synchronized entities preserve `updated_at` (Last-Write-Wins merge) and `deleted_at` (tombstone deletion) and maintain 1-to-1 compatibility with the client-side `LocalFolder` and `LocalVocabulary` interfaces.
 
