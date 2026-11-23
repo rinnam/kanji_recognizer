@@ -1,49 +1,40 @@
-# Tasks: Nâng cấp `mobile/` thành NihonGO Clone (`002-nihongo-app-clone`)
+# Tasks: Kanji Nest Learning Hub & Core Study Experience
 
-**Input**: [spec.md](./spec.md) · [plan.md](./plan.md) · [ui-design-system.md](./ui-design-system.md) · [data-model.md](./data-model.md)
+Use the [spec](spec.md), [plan](plan.md), [data model](data-model.md), and [UI design system](ui-design-system.md). All paths are relative to the repository root.
 
----
+## Phase 1: Setup & Design System
 
-## Phase 1: Design System & App Shell (Nền tảng Giao diện)
+- [X] T001 Configure universal Expo routing, shared theme tokens (`mobile/src/theme/nihongo-theme.ts`), and responsive `AppShell` (`mobile/src/components/AppShell.tsx`, `DesktopSidebar.tsx`, `FloatingBottomDock.tsx`, `TopHeader.tsx`).
+- [X] T002 Wire shared DTO contracts and deterministic SRS/grading/merge engines in `packages/contracts/src/` and `packages/core/src/`.
 
-- [ ] **T001** Tạo `mobile/src/theme/nihongo-theme.ts` định nghĩa đầy đủ bảng màu kem-đào (`#FFFDF9` → `#FCECE3`), màu cam `#F48A34`, semantic colors, bo góc và đổ bóng theo `ui-design-system.md`.
-- [ ] **T002** Tạo `mobile/src/components/AppShell.tsx` (gradient nền, container `max-width: 920px`, SafeArea, padding đáy chừa chỗ cho Bottom Dock).
-- [ ] **T003** Tạo `mobile/src/components/FloatingBottomDock.tsx` (thanh pill trắng nổi 5 tab: `Trang chủ`, `Luyện tập`, `Tra cứu`, `Bài học`, `Cá nhân` + chấm cam active) và `mobile/src/components/TopHeader.tsx`.
-- [ ] **T004** Tạo `mobile/src/components/FloatingUtilityDock.tsx` (`?`, `Góp ý beta`, `Mời mình ly cà phê`, thu gọn `×` ↔ `⋯`) và `mobile/src/components/CoachmarkModal.tsx`.
-- [ ] **T005** Cấu trúc lại `mobile/app/_layout.tsx` và tạo `mobile/app/(tabs)/_layout.tsx` kết nối 5 tab chính với `FloatingBottomDock`.
+## Phase 2: Foundational Navigation & Study State
 
----
+- [X] T003 [P] Implement 5-tab layout in `mobile/app/(tabs)/_layout.tsx` (`app`, `lookup`, `lessons`, `practice`, `profile`) and entry redirect in `mobile/app/index.tsx`.
+- [X] T004 [P] Implement study-state persistence and sync endpoints in `backend/src/services/study-state.service.ts` and `backend/src/routes/auth.routes.ts` (`GET/PUT /api/auth/study-state`).
 
-## Phase 2: Onboarding, Trang chủ & Hồ sơ (US1 & US6 — P1, Single-User không Auth)
+## Phase 3: US1 — Onboarding & Home Dashboard (P1)
 
-- [ ] **T006** Tạo `mobile/src/features/profile/profile-store.ts` quản lý hồ sơ 1 người dùng (`display_name`, `jlpt_level`, `primary_goal`, `daily_goal_minutes`, `onboarding_completed_at`) trong `AsyncStorage` / `localStorage`.
-- [ ] **T007** Xây dựng `mobile/app/onboarding.tsx` (stepper 3 bước `Trình độ` → `Mục tiêu` → `Xác nhận` + tái sử dụng tại `mobile/app/profile/learning.tsx`) và `mobile/app/index.tsx` tự điều hướng thẳng vào `/app` nếu đã hoàn tất onboarding.
-- [ ] **T008** Tạo `mobile/src/features/study-tracker/use-study-tracker.ts` ghi nhận `intervals` khi foreground (key `study`), tính `%` mục tiêu ngày, `current_streak`, `total_days`, `longest_streak`.
-- [ ] **T009** Xây dựng `mobile/app/(tabs)/app.tsx` (Hero Momo, Quick Search, thẻ `Mục tiêu hôm nay`, Heatmap 52 tuần × 7 ngày, 2 thẻ `Ôn tập hôm nay` & `Thử thách hôm nay`, nút `Bài học từ vựng`, lưới 2×2 `Luyện kỹ năng`, banner `HỌC CÙNG MOMO`).
-- [ ] **T010** Xây dựng `mobile/app/(tabs)/practice.tsx`, `mobile/app/plan.tsx`, và `mobile/app/(tabs)/profile.tsx` (4 thẻ thông tin + đăng xuất).
+- [X] T005 [US1] Implement 3-step onboarding flow (`JLPT level` -> `Primary goal` -> `Daily target`) in `mobile/app/onboarding.tsx` backed by `mobile/src/features/profile/profile-store.ts`.
+- [X] T006 [US1] Implement Home dashboard in `mobile/app/(tabs)/app.tsx` with personalized greeting, `ShibaAvatar`, quick lookup bar, daily goal progress ring, 52-week heatmap, due flashcards card, and 4-skill grid.
+- [X] T007 [US1] Implement active study heartbeat tracker in `mobile/src/features/study-tracker/use-study-tracker.ts` and 5-question daily challenge in `mobile/src/features/daily-challenge/daily-challenge.ts`.
 
----
+## Phase 4: US2 — Dictionary Lookup & Japanese Tokenization (P1)
 
-## Phase 3: Tích hợp Flashcard cũ, Bài học JLPT & Tra cứu (US2 & US3 — P1)
+- [X] T008 [US2] Implement Kuromoji morphological tokenizer and dictionary search service in `backend/src/services/tokenizer.service.ts`, `backend/src/services/dictionary.service.ts`, and `backend/src/routes/dictionary.routes.ts`.
+- [X] T009 [US2] Build Lookup screen in `mobile/app/(tabs)/lookup.tsx` supporting Japanese/kana/romaji/Vietnamese search, kanji details, and lookup history.
 
-- [ ] **T011** Di trú `mobile/src/FlashcardStudy.tsx` & `workspace-storage.ts` sang `mobile/app/flashcards/index.tsx`, `mobile/app/flashcards/new.tsx` (tái sử dụng `import-parser.ts`) và `mobile/app/flashcards/sessions/[uuid].tsx` với 4 nút SRS (`Chưa nhớ`, `Mơ hồ`, `Nhớ`, `Rất nhớ`) + modal lịch ôn 30 ngày.
-- [ ] **T012** Tạo `mobile/src/components/FuriganaText.tsx` và `mobile/src/components/InlineDictModal.tsx` (hỗ trợ `+ Lưu vào flashcard` trực tiếp vào `LocalFolder`/`LocalVocabulary` và `☆ Yêu thích`).
-- [ ] **T013** Xây dựng `mobile/app/(tabs)/lessons.tsx` (lọc `N5–N1`, lưới 3 cột) và `mobile/app/lessons/[id].tsx` (công tắc `Ẩn nghĩa để tự ôn`, phát âm `expo-speech`, Hán Việt, ví dụ & từ liên quan).
-- [ ] **T014** Xây dựng `mobile/app/(tabs)/lookup.tsx` (3 tab `Từ vựng`, `Hán tự`, `Video`, lịch sử tra cứu) và modal canvas `Viết tay` dùng `react-native-svg` trả về 5 ứng viên Kanji.
+## Phase 5: US3 — Curated JLPT Lessons (P1)
 
----
+- [X] T010 [US3] Implement lesson catalog, detail retrieval, material file download, and save-to-flashcards endpoints in `backend/src/services/lesson.service.ts`, `backend/src/controllers/lesson.controller.ts`, and `backend/src/routes/lesson.routes.ts`.
+- [X] T011 [US3] Implement lessons catalog and detail screens in `mobile/app/(tabs)/lessons.tsx`, `mobile/app/lessons/[id].tsx`, and `mobile/src/features/lessons/lessons-api.ts`.
 
-## Phase 4: Bốn Kỹ năng Chuyên sâu (US4 — P2)
+## Phase 6: US4 — Flashcard Decks & SM-2 Spaced Repetition (P1)
 
-- [ ] **T015** **Đọc:** Xây dựng `mobile/app/practice/reading/index.tsx` (lọc JLPT + 7 dạng bài) và `mobile/app/practice/reading/[id].tsx` (bật/tắt Furigana, bấm từ mở `InlineDictModal`, bấm câu xem cấu trúc, 3 tab `Câu hỏi`, `Phân tích`, `Tips đọc hiểu`).
-- [ ] **T016** **Viết:** Xây dựng `mobile/app/practice/writing/index.tsx` (3 tab `Bài tập` / `Bản nháp` / `Đã nộp`, lọc JLPT/chủ đề, `Viết tự do`, lưới giấy `Genkouyoushi` hỗ trợ ngang `yokogaki` ↔ dọc `tategaki`, tự lưu nháp, đồng hồ, rubric 100 điểm).
-- [ ] **T017** **Nghe:** Xây dựng `mobile/app/practice/listening/index.tsx` (thư viện video + import URL YouTube ≤ 20 phút) và `mobile/app/practice/listening/[uuid].tsx` (player `.web.tsx`/`.tsx`, chế độ `Shadowing` & `Nghe chép chính tả`, phụ đề Furigana bấm tra từ, bản dịch song ngữ, lặp đoạn/tốc độ).
-- [ ] **T018** **Nói:** Xây dựng `mobile/app/practice/speaking/index.tsx`, `mobile/app/practice/speaking/new.tsx` và `mobile/app/practice/speaking/scenarios/[uuid].tsx` (`Nói có gợi ý` vs `Tự nói`, lưu âm thanh nghe lại, lịch sử hội thoại).
+- [X] T012 [US4] Implement deck and SM-2 card review services in `backend/src/services/flashcard-deck.service.ts`, `backend/src/services/flashcard.service.ts`, `backend/src/services/srs.service.ts`, and `backend/src/routes/flashcard.routes.ts`.
+- [X] T013 [US4] Implement flashcard deck list, creation, AI extraction modal, SM-2 session runner, and flashcard quiz in `mobile/app/flashcards/index.tsx`, `mobile/app/flashcards/new.tsx`, `mobile/app/flashcards/sessions/[uuid].tsx`, `mobile/app/practice/flashcard-quiz.tsx`, `mobile/src/features/flashcards/quizlet-srs.ts`, and `AiFlashcardModal.tsx`.
 
----
+## Phase 7: US5 — Grammar, Reading & Learning Profile (P2)
 
-## Phase 5: Kho Game Từ vựng & Đồng bộ Backend (US5 — P3)
-
-- [ ] **T019** Xây dựng `mobile/app/games/index.tsx` (3 game), `mobile/app/games/bot.tsx` (`Công thành Momo`: 100 HP, 3 phút / 60 câu, phím `1–4`, `Q`/`E`, combo 3/5/10, `Ôn từ sai`) và `mobile/app/games/[roomCode].tsx` (phòng chờ mã 6 ký tự).
-- [ ] **T020** Nối API đồng bộ 2 chiều giữa `mobile/` và `backend/` (Fastify + Kysely + PostgreSQL 18) cho `daily_study_logs`, `flashcard_decks`, `flashcard_cards`, `writing_submissions` theo quy tắc Last-Write-Wins (`updated_at` + `deleted_at`).
-- [ ] **T021** Kiểm thử `npm run typecheck` trong `mobile/`, kiểm tra chạy thực tế trên Web (`npm run web`) và Mobile (Expo Go) cho toàn bộ các route chính.
+- [X] T014 [US5] Implement JLPT grammar catalog API and screens in `backend/src/services/grammar.service.ts`, `backend/src/routes/grammar.routes.ts`, `mobile/app/practice/grammar/index.tsx`, and `mobile/src/features/grammar/grammar-api.ts`.
+- [X] T015 [US5] Implement AI reading generation and SRS reinforcement in `backend/src/services/ai-study.service.ts`, `backend/src/routes/ai-study.routes.ts`, and `mobile/app/practice/reading/index.tsx`.
+- [X] T016 [US5] Implement Practice Hub and Profile/Learning Preferences screens in `mobile/app/(tabs)/practice.tsx`, `mobile/app/(tabs)/profile.tsx`, and `mobile/app/profile/learning.tsx`.

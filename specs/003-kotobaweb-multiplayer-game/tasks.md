@@ -1,21 +1,26 @@
-# Tasks: Auth/Role & KotobaWeb Multiplayer Game (`003-kotobaweb-multiplayer-game`)
+# Tasks: Authentication, RBAC & Real-Time Multiplayer Vocabulary Games
 
-## Phase 1: Auth, RBAC & Di trú dữ liệu `user1@gmail.com`
-- [ ] **T001** Cập nhật `docs/database/schema.sql` thêm cột `password_hash`, `display_name`, `role` vào bảng `users` và áp dụng lên PostgreSQL `kanji_nest`.
-- [ ] **T002** Tạo script `backend/src/scripts/migrate-user1.ts` tạo tài khoản `user1@gmail.com` (mật khẩu `luong123` hash bằng `scrypt`, `role = 'admin'`) và gán toàn bộ `folders`/`vocabularies` hiện có sang tài khoản này.
-- [ ] **T003** Xây dựng `backend/src/services/auth.service.ts`, `auth.controller.ts`, `auth.routes.ts` (`/api/auth/register`, `/api/auth/login`, `/api/auth/me`) và `auth.middleware.ts` (`requireAuth`, `requireRole`).
-- [ ] **T004** Xây dựng `mobile/app/login.tsx`, `mobile/app/register.tsx`, `mobile/src/features/auth/auth-store.ts`, đính kèm Bearer token vào API client và thêm nút Đăng xuất ở `profile.tsx`.
+Use the [spec](spec.md) and [plan](plan.md). All paths are relative to the repository root.
 
-## Phase 2: Kho Bộ Từ Game (JLPT + Thư mục cá nhân)
-- [ ] **T005** Tạo bảng `game_decks`, `game_cards`, `game_matches` trong `docs/database/schema.sql` và PostgreSQL.
-- [ ] **T006** Viết script seed bộ từ JLPT N5–N1 (từ nguồn mở Tanos/JMdict + bộ 880 từ hiện có) vào `game_decks` & `game_cards`.
+## Phase 1: Setup & Legacy Ownership Migration
 
-## Phase 3: Backend WebSocket Game Engine (KotobaWeb Clone)
-- [ ] **T007** Cài `@fastify/websocket` trong `backend/` và đăng ký plugin tại `server.ts`.
-- [ ] **T008** Xây dựng `backend/src/services/game-room.service.ts` (tạo phòng, ghép nhiều deck, vòng lặp câu hỏi + timer, bộ chuyển Romaji→Hiragana, chấm điểm người nhanh nhất, bảng xếp hạng, tổng kết từ sai).
-- [ ] **T009** Tạo `backend/src/routes/game.routes.ts` (REST lấy danh sách phòng/deck + WebSocket `/api/games/ws/:roomCode`).
+- [X] T001 Register `@fastify/websocket` in `backend/src/server.ts` and verify CORS/origin rules for web and Expo clients.
+- [X] T002 Implement idempotent legacy data migration in `backend/src/scripts/migrate-user1.ts` to assign unowned records to the default user account.
 
-## Phase 4: Giao diện Game Đối Kháng Đa Nền Tảng (`mobile/app/games/*`)
-- [ ] **T010** Xây dựng `mobile/app/games/index.tsx` (sảnh phòng công khai + nhập mã phòng 6 ký tự + nút Tạo phòng).
-- [ ] **T011** Xây dựng `mobile/app/games/create.tsx` (chọn nhiều bộ từ, chế độ Reading/Meaning/Mixed, Score limit, Time limit, Delay).
-- [ ] **T012** Xây dựng `mobile/app/games/[roomCode].tsx` (phòng đấu real-time: Bảng điểm, Thẻ câu hỏi + thanh đếm ngược, Ô gõ đáp án nhanh, Luồng chat, Tổng kết + nút Lưu từ sai vào Flashcard).
+## Phase 2: US1 — Authentication, Google OAuth & RBAC (P1)
+
+- [X] T003 [P] [US1] Implement `scrypt` salted password hashing, JWT token issuance/verification, Google login verification, and role checks (`user` / `admin`) in `backend/src/services/auth.service.ts`.
+- [X] T004 [P] [US1] Expose `/api/auth/register`, `/api/auth/login`, `/api/auth/google`, `/api/auth/admin/login`, and `/api/auth/me` in `backend/src/controllers/auth.controller.ts` and `backend/src/routes/auth.routes.ts`.
+- [X] T005 [US1] Build login, registration, Google OAuth web redirect handling, and client auth store in `mobile/app/login.tsx`, `mobile/app/register.tsx`, and `mobile/src/features/auth/auth-store.ts`.
+
+## Phase 3: US2 — KotobaWeb Real-Time Multiplayer Rooms (P1)
+
+- [X] T006 [US2] Implement deck aggregation (JLPT `N5`–`N1`, Kana, user folders), room creation, public room listing, and WebSocket match engine in `backend/src/services/game-room.service.ts` and `backend/src/routes/game.routes.ts`.
+- [X] T007 [US2] Build Games Lobby and Multi-Deck Room Creator in `mobile/app/games/index.tsx`, `mobile/app/games/create.tsx`, and `mobile/src/components/GameDeckSelector.tsx`.
+- [X] T008 [US2] Build real-time WebSocket match room UI with live scores, answer input, round feedback, and AFK prompt in `mobile/app/games/[roomCode].tsx` and `mobile/src/components/AntiAfkPromptModal.tsx`.
+
+## Phase 4: US3 — Single-Player Arcade Modes (P2)
+
+- [X] T009 [P] [US3] Implement shared game vocabulary loader in `mobile/src/features/games/use-game-vocab.ts`.
+- [X] T010 [P] [US3] Build Shiba Boss Raid bot battle in `mobile/app/games/bot.tsx` with manual pronunciation triggers and no automatic TTS playback on answer clicks.
+- [X] T011 [P] [US3] Build Sushi Conveyor Belt matching game in `mobile/app/games/sushi.tsx` with score tracking and daily reward claim integration.
