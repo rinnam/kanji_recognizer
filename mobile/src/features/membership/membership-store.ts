@@ -549,8 +549,10 @@ export async function startSpeakingSession(scenarioId: string): Promise<{
 }
 
 export function useMembership() {
+  const initialUid = getCachedAuthSession()?.user.id ?? readWebSessionUidSync() ?? activeUid;
+  const initialCached = readCachedSummarySync(initialUid);
   const [, setVersion] = useState(0);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => Boolean(initialCached));
 
   useEffect(() => {
     let active = true;
@@ -559,7 +561,7 @@ export function useMembership() {
     };
     listeners.add(listener);
     void refreshMembership().finally(() => {
-      if (active) setLoaded(true);
+      if (active) setLoaded((prev) => (prev ? prev : true));
     });
     return () => {
       active = false;

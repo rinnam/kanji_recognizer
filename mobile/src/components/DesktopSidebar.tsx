@@ -35,6 +35,8 @@ const QUICK_PRACTICE_NAV = [
   { label: 'Ngữ pháp JLPT', route: '/practice/grammar' as const },
 ];
 
+const MAIN_TAB_PATHS = new Set(['/', '/app', '/practice', '/lookup', '/lessons', '/profile']);
+
 export function DesktopSidebar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -57,9 +59,17 @@ export function DesktopSidebar() {
   };
 
   const navigateIfNeeded = (route: Parameters<typeof router.push>[0]) => {
-    if (pathname !== route) {
-      router.push(route);
+    const target = typeof route === 'string' ? route : '';
+    if (target && pathname === target) return;
+    if (target && MAIN_TAB_PATHS.has(target)) {
+      router.navigate(route);
+      return;
     }
+    if (!MAIN_TAB_PATHS.has(pathname)) {
+      router.replace(route);
+      return;
+    }
+    router.push(route);
   };
 
   return (
@@ -82,7 +92,7 @@ export function DesktopSidebar() {
             return (
               <Pressable
                 key={item.route}
-                style={[styles.navItem, active && styles.navItemActive]}
+                style={({ pressed }) => [styles.navItem, active && styles.navItemActive, pressed && styles.itemPressed]}
                 onPress={() => navigateIfNeeded(item.route)}
               >
                 <View style={styles.navLeft}>
@@ -104,7 +114,7 @@ export function DesktopSidebar() {
             return (
               <Pressable
                 key={item.route}
-                style={[styles.subNavItem, active && styles.navItemActive]}
+                style={({ pressed }) => [styles.subNavItem, active && styles.navItemActive, pressed && styles.itemPressed]}
                 onPress={() => navigateIfNeeded(item.route)}
               >
                 <Text style={[styles.subNavText, active && styles.navTextActive]}>{item.label}</Text>
@@ -121,7 +131,7 @@ export function DesktopSidebar() {
             return (
               <Pressable
                 key={item.route}
-                style={[styles.subNavItem, active && styles.navItemActive]}
+                style={({ pressed }) => [styles.subNavItem, active && styles.navItemActive, pressed && styles.itemPressed]}
                 onPress={() => navigateIfNeeded(item.route)}
               >
                 <Text style={[styles.subNavText, active && styles.navTextActive]}>{item.label}</Text>
@@ -132,16 +142,16 @@ export function DesktopSidebar() {
         </View>
 
         <Pressable
-          style={[styles.billingCard, isActive('/billing') && styles.billingCardActive]}
+          style={({ pressed }) => [styles.billingCard, isActive('/billing') && styles.billingCardActive, pressed && styles.itemPressed]}
           onPress={() => navigateIfNeeded('/billing')}
         >
           <View style={styles.billingTop}>
             <View style={styles.billingBadgeRow}>
-              <CrownIcon size={15} color={nihongoTheme.colors.accentHover} />
+              <CrownIcon size={15} color={nihongoTheme.colors.warning} />
               <Text style={styles.billingTierText}>{tierLabel}</Text>
             </View>
             <View style={styles.billingKsRow}>
-              <CoinKsIcon size={14} color={nihongoTheme.colors.accentHover} />
+              <CoinKsIcon size={14} color={nihongoTheme.colors.warning} />
               <Text style={styles.billingKsText}>{ksBalance.toLocaleString('vi-VN')} KS</Text>
             </View>
           </View>
@@ -155,9 +165,9 @@ export function DesktopSidebar() {
 const styles = StyleSheet.create({
   sidebar: {
     width: 236,
-    backgroundColor: nihongoTheme.colors.surface,
+    backgroundColor: nihongoTheme.colors.sidebarGlass,
     borderRightWidth: 1,
-    borderRightColor: nihongoTheme.colors.borderWarm,
+    borderRightColor: 'rgba(186, 214, 198, 0.65)',
     paddingHorizontal: 16,
     paddingTop: 22,
     paddingBottom: 20,
@@ -203,6 +213,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 11,
     borderRadius: 14,
+    ...nihongoTheme.motion.pressable,
   },
   navItemActive: {
     backgroundColor: nihongoTheme.colors.accentSoft,
@@ -233,30 +244,36 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 14,
+    ...nihongoTheme.motion.pressable,
   },
   subNavText: {
     fontSize: 13,
     fontWeight: '600',
     color: nihongoTheme.colors.textSecondary,
   },
+  itemPressed: {
+    opacity: 0.92,
+    transform: [{ scale: 0.985 }],
+  },
   activeDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: nihongoTheme.colors.accent,
+    backgroundColor: nihongoTheme.colors.highlight,
   },
   billingCard: {
     marginTop: 14,
-    backgroundColor: nihongoTheme.colors.accentSoft,
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: nihongoTheme.colors.borderWarm,
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 11,
     gap: 5,
+    ...nihongoTheme.motion.pressable,
   },
   billingCardActive: {
-    borderColor: nihongoTheme.colors.accent,
+    borderColor: nihongoTheme.colors.warning,
   },
   billingTop: {
     flexDirection: 'row',
@@ -272,7 +289,7 @@ const styles = StyleSheet.create({
   billingTierText: {
     fontSize: 11,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   billingKsRow: {
     flexDirection: 'row',

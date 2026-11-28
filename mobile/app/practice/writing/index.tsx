@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,7 +15,12 @@ import { AppShell } from '../../../src/components/AppShell';
 import { TopHeader } from '../../../src/components/TopHeader';
 import { nihongoTheme } from '../../../src/theme/nihongo-theme';
 import { libraryEndpoint } from '../../../src/library-source';
-import { getUserScopedKey, readAuthSession } from '../../../src/features/auth/auth-store';
+import {
+  getCachedAuthSession,
+  getUserScopedKey,
+  getUserScopedKeySync,
+  readAuthSession,
+} from '../../../src/features/auth/auth-store';
 import { useMembership } from '../../../src/features/membership/membership-store';
 import { recordMeaningfulStudyAction } from '../../../src/features/study-tracker/use-study-tracker';
 import { speakJapanese } from '../../../src/utils/speak-japanese';
@@ -51,6 +57,53 @@ interface SavedEntry {
 const DRAFTS_KEY = 'kanji_nest_writing_drafts_v1';
 const SUBMITTED_KEY = 'kanji_nest_writing_submitted_v1';
 const LIVE_DRAFT_KEY = 'kanji_smart_writing_live_text_v1';
+
+interface CachedWritingEntry {
+  drafts: SavedEntry[];
+  submitted: SavedEntry[];
+  text: string;
+  result: GradedResult | null;
+}
+
+const cachedWritingStateByUid = new Map<string, CachedWritingEntry>();
+
+function getWritingCacheUid(): string {
+  const cached = getCachedAuthSession();
+  if (cached?.user.id) return cached.user.id;
+  const scoped = getUserScopedKeySync('writing');
+  const idx = scoped.indexOf(':');
+  return idx >= 0 ? scoped.slice(idx + 1) : 'guest';
+}
+
+function getInitialWritingStateSync(): CachedWritingEntry {
+  const uid = getWritingCacheUid();
+  const inMem = cachedWritingStateByUid.get(uid);
+  if (inMem) return inMem;
+  let drafts: SavedEntry[] = [];
+  let submitted: SavedEntry[] = [];
+  let text = '';
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const dRaw = window.localStorage.getItem(getUserScopedKeySync(DRAFTS_KEY));
+      if (dRaw) {
+        const parsed = JSON.parse(dRaw);
+        if (Array.isArray(parsed)) drafts = parsed as SavedEntry[];
+      }
+      const sRaw = window.localStorage.getItem(getUserScopedKeySync(SUBMITTED_KEY));
+      if (sRaw) {
+        const parsed = JSON.parse(sRaw);
+        if (Array.isArray(parsed)) submitted = parsed as SavedEntry[];
+      }
+      const tRaw = window.localStorage.getItem(getUserScopedKeySync(LIVE_DRAFT_KEY));
+      if (tRaw) text = tRaw;
+    } catch {
+      // ignore storage errors
+    }
+  }
+  const entry: CachedWritingEntry = { drafts, submitted, text, result: null };
+  cachedWritingStateByUid.set(uid, entry);
+  return entry;
+}
 
 const WRITING_PROMPTS = [
   {
@@ -94,20 +147,40 @@ const STYLES = [
 export default function WritingScreen() {
   const router = useRouter();
   const { summary, tier, refresh: refreshMembership } = useMembership();
+
+  const initWritingRef = useRef<CachedWritingEntry | undefined>(undefined);
+  if (initWritingRef.current === undefined) {
+    initWritingRef.current = getInitialWritingStateSync();
+  }
+  const initialWriting = initWritingRef.current;
+
   const [tab, setTab] = useState<'prompts' | 'drafts' | 'submitted'>('prompts');
   const [selectedPrompt, setSelectedPrompt] = useState<(typeof WRITING_PROMPTS)[number]>(WRITING_PROMPTS[0]);
   const [style, setStyle] = useState<string>(WRITING_PROMPTS[0].style);
-  const [text, setText] = useState('');
+  const [text, setText] = useState<string>(() => initialWriting.text);
   const [grading, setGrading] = useState(false);
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
-  const [result, setResult] = useState<GradedResult | null>(null);
+  const [result, setResult] = useState<GradedResult | null>(() => initialWriting.result);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [quotaBlocked, setQuotaBlocked] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [drafts, setDrafts] = useState<SavedEntry[]>([]);
-  const [submitted, setSubmitted] = useState<SavedEntry[]>([]);
+  const [drafts, setDrafts] = useState<SavedEntry[]>(() => initialWriting.drafts);
+  const [submitted, setSubmitted] = useState<SavedEntry[]>(() => initialWriting.submitted);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const resultImprovedRef = useRef<string | null>(result?.improvedJa ?? null);
+  resultImprovedRef.current = result?.improvedJa ?? null;
+
+  const patchWritingCache = (patch: Partial<CachedWritingEntry>) => {
+    const uid = getWritingCacheUid();
+    const prev = cachedWritingStateByUid.get(uid) ?? {
+      drafts,
+      submitted,
+      text,
+      result,
+    };
+    cachedWritingStateByUid.set(uid, { ...prev, ...patch });
+  };
 
   const stopPolling = () => {
     if (pollTimerRef.current) {
@@ -121,8 +194,13 @@ export default function WritingScreen() {
     meta?: { promptTitle?: string; style?: string; text?: string } | null,
   ) => {
     setResult(graded);
+    patchWritingCache({ result: graded });
     if (meta?.text) {
-      setText((prev) => (prev.trim() ? prev : meta.text || ''));
+      setText((prev) => {
+        const nextText = prev.trim() ? prev : meta.text || '';
+        if (nextText !== prev) patchWritingCache({ text: nextText });
+        return nextText;
+      });
     }
     setSubmitted((prev) => {
       if (prev.some((e) => e.grade?.improvedJa === graded.improvedJa)) return prev;
@@ -135,6 +213,7 @@ export default function WritingScreen() {
         grade: graded,
       };
       const nextSub = [entry, ...prev].slice(0, 20);
+      patchWritingCache({ submitted: nextSub });
       void getUserScopedKey(SUBMITTED_KEY).then((k) =>
         AsyncStorage.setItem(k, JSON.stringify(nextSub)),
       );
@@ -181,31 +260,45 @@ export default function WritingScreen() {
 
   useEffect(() => {
     let active = true;
-    void getUserScopedKey(DRAFTS_KEY)
-      .then((k) => AsyncStorage.getItem(k))
-      .then((raw) => {
-        if (!raw || !active) return;
+    void Promise.all([
+      getUserScopedKey(DRAFTS_KEY),
+      getUserScopedKey(SUBMITTED_KEY),
+      getUserScopedKey(LIVE_DRAFT_KEY),
+    ]).then(async ([dKey, sKey, lKey]) => {
+      const [dRaw, sRaw, lRaw] = await Promise.all([
+        AsyncStorage.getItem(dKey),
+        AsyncStorage.getItem(sKey),
+        AsyncStorage.getItem(lKey),
+      ]);
+      if (!active) return;
+      if (dRaw) {
         try {
-          setDrafts(JSON.parse(raw) as SavedEntry[]);
+          const nextDrafts = JSON.parse(dRaw) as SavedEntry[];
+          const nextJson = JSON.stringify(nextDrafts);
+          patchWritingCache({ drafts: nextDrafts });
+          setDrafts((prev) => (JSON.stringify(prev) === nextJson ? prev : nextDrafts));
         } catch {
           // ignore
         }
-      });
-    void getUserScopedKey(SUBMITTED_KEY)
-      .then((k) => AsyncStorage.getItem(k))
-      .then((raw) => {
-        if (!raw || !active) return;
+      }
+      if (sRaw) {
         try {
-          setSubmitted(JSON.parse(raw) as SavedEntry[]);
+          const nextSub = JSON.parse(sRaw) as SavedEntry[];
+          const nextJson = JSON.stringify(nextSub);
+          patchWritingCache({ submitted: nextSub });
+          setSubmitted((prev) => (JSON.stringify(prev) === nextJson ? prev : nextSub));
         } catch {
           // ignore
         }
-      });
-    void getUserScopedKey(LIVE_DRAFT_KEY)
-      .then((k) => AsyncStorage.getItem(k))
-      .then((raw) => {
-        if (raw && active) setText((prev) => (prev ? prev : raw));
-      });
+      }
+      if (lRaw) {
+        setText((prev) => {
+          if (prev) return prev;
+          patchWritingCache({ text: lRaw });
+          return lRaw;
+        });
+      }
+    });
 
     void (async () => {
       try {
@@ -231,7 +324,9 @@ export default function WritingScreen() {
           );
           startPollingLatest();
         } else if (job.status === 'ready' && job.result) {
-          applyLatestGrade(job.result, job.payloadMeta);
+          if (job.result.improvedJa !== resultImprovedRef.current) {
+            applyLatestGrade(job.result, job.payloadMeta);
+          }
         }
       } catch {
         // offline
@@ -255,6 +350,7 @@ export default function WritingScreen() {
     };
     const next = [entry, ...drafts].slice(0, 20);
     setDrafts(next);
+    patchWritingCache({ drafts: next });
     void getUserScopedKey(DRAFTS_KEY).then((k) => AsyncStorage.setItem(k, JSON.stringify(next)));
     setNotice('Đã lưu vào mục Bản nháp!');
   };
@@ -408,6 +504,7 @@ export default function WritingScreen() {
               onChangeText={(val) => {
                 recordMeaningfulStudyAction('writing_typing');
                 setText(val);
+                patchWritingCache({ text: val });
                 void getUserScopedKey(LIVE_DRAFT_KEY)
                   .then((k) => AsyncStorage.setItem(k, val))
                   .catch(() => undefined);
@@ -684,9 +781,9 @@ const styles = StyleSheet.create({
   },
   editor: {
     minHeight: 150,
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderWidth: 1.2,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     borderRadius: nihongoTheme.radius.md,
     padding: 14,
     fontSize: 15,
@@ -697,12 +794,12 @@ const styles = StyleSheet.create({
   noticeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
   },
   errorText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   footerRow: {
     flexDirection: 'row',
@@ -730,7 +827,7 @@ const styles = StyleSheet.create({
     borderRadius: nihongoTheme.radius.button,
   },
   btnDisabled: {
-    backgroundColor: '#E5DDD4',
+    backgroundColor: nihongoTheme.colors.trackNeutral,
     opacity: 1,
   },
   primaryBtnText: {
@@ -739,13 +836,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   primaryBtnTextDisabled: {
-    color: '#7C6D60',
+    color: nihongoTheme.colors.textMuted,
   },
   resultCard: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderRadius: nihongoTheme.radius.card,
     borderWidth: 1.2,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 18,
     gap: 12,
   },
@@ -774,7 +871,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: nihongoTheme.radius.md,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     paddingVertical: 10,
     alignItems: 'center',
   },
@@ -800,18 +897,18 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: nihongoTheme.radius.md,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     padding: 11,
     gap: 3,
   },
   corrOrig: {
     fontSize: 13,
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '700',
   },
   corrFixed: {
     fontSize: 13,
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
     fontWeight: '800',
   },
   corrReason: {
@@ -822,14 +919,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: nihongoTheme.radius.md,
     borderWidth: 1,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 14,
     gap: 6,
   },
   improvedLabel: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   listenLink: {
     fontSize: 12,
@@ -881,9 +978,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -892,7 +989,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     fontWeight: '700',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
     lineHeight: 18,
   },
 });

@@ -735,7 +735,7 @@ const styles = StyleSheet.create({
     width: '72%',
     maxWidth: 28,
     borderRadius: 5,
-    backgroundColor: '#F59E0B',
+    backgroundColor: adminTheme.colors.accent,
   },
   barFillEmpty: { backgroundColor: adminTheme.colors.border },
   barFillSelected: { backgroundColor: adminTheme.colors.accentHover },

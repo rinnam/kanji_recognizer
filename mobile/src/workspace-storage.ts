@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import type { FolderDto, PullResult, VocabularyDto } from '../../packages/contracts/src/study';
-import { getUserScopedKey } from './features/auth/auth-store';
+import { getUserScopedKey, getUserScopedKeySync } from './features/auth/auth-store';
 
 export type WordInput = Pick<VocabularyDto, 'word' | 'meaning' | 'reading' | 'jlptLevel'>;
 export interface LocalWorkspace {
@@ -11,6 +12,29 @@ export interface LocalWorkspace {
 const localKey = 'kanji-nest.expo.local.v2';
 const cacheKey = 'kanji-nest.expo.server-cache.v2';
 export const emptyWorkspace: LocalWorkspace = { folders: [], vocabularies: [] };
+const memoryServerCache = new Map<string, PullResult>();
+
+export function getCachedServerLibrarySync(endpoint: string | undefined): PullResult | undefined {
+  if (!endpoint) return undefined;
+  const key = getUserScopedKeySync(cacheKey);
+  const memKey = `${key}|${endpoint}`;
+  const inMem = memoryServerCache.get(memKey);
+  if (inMem) return inMem;
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const value = window.localStorage.getItem(key);
+      if (!value) return undefined;
+      const cached: { endpoint: string; library: PullResult } = JSON.parse(value);
+      if (cached.endpoint === endpoint && cached.library) {
+        memoryServerCache.set(memKey, cached.library);
+        return cached.library;
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return undefined;
+}
 
 export async function readLocalWorkspace(): Promise<LocalWorkspace> {
   const key = await getUserScopedKey(localKey);
@@ -30,14 +54,22 @@ export async function saveLocalWorkspace(workspace: LocalWorkspace) {
 
 export async function readServerCache(endpoint: string): Promise<PullResult | undefined> {
   const key = await getUserScopedKey(cacheKey);
+  const memKey = `${key}|${endpoint}`;
+  const inMem = memoryServerCache.get(memKey);
+  if (inMem) return inMem;
   const value = await AsyncStorage.getItem(key);
   if (!value) return undefined;
   const cached: { endpoint: string; library: PullResult } = JSON.parse(value);
-  return cached.endpoint === endpoint ? cached.library : undefined;
+  if (cached.endpoint === endpoint && cached.library) {
+    memoryServerCache.set(memKey, cached.library);
+    return cached.library;
+  }
+  return undefined;
 }
 
 export async function saveServerCache(endpoint: string, library: PullResult) {
   const key = await getUserScopedKey(cacheKey);
+  memoryServerCache.set(`${key}|${endpoint}`, library);
   await AsyncStorage.setItem(key, JSON.stringify({ endpoint, library }));
 }
 

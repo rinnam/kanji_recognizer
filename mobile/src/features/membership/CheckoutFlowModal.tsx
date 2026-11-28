@@ -114,7 +114,7 @@ function QrSvgCode({ seed }: { seed: string }) {
       <Rect x={0} y={0} width={21} height={21} fill="#FFFFFF" />
       {matrix.map((row, r) =>
         row.map((filled, c) =>
-          filled ? <Rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#18181B" /> : null,
+          filled ? <Rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#15291E" /> : null,
         ),
       )}
     </Svg>
@@ -472,7 +472,7 @@ export function CheckoutFlowModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(24, 24, 27, 0.5)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 16,
@@ -715,7 +715,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   actionsRow: {
     flexDirection: 'row',

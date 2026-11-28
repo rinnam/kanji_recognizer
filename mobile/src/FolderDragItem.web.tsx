@@ -12,7 +12,7 @@ export function FolderDragItem({ id, disabled, children, onMoveInto, onMoveBefor
   return <div role="treeitem">
     <div
       aria-hidden
-      style={{ height: 6, borderRadius: 3, background: over === 'before' ? '#b4532a' : 'transparent' }}
+      style={{ height: 6, borderRadius: 3, background: over === 'before' ? '#188547' : 'transparent' }}
       onDragOver={event => { event.preventDefault(); setOver('before'); }}
       onDragLeave={() => setOver(undefined)}
       onDrop={event => {
@@ -24,7 +24,7 @@ export function FolderDragItem({ id, disabled, children, onMoveInto, onMoveBefor
     />
     <div
       draggable={!disabled}
-      style={{ borderRadius: 8, outline: over === 'into' ? '2px solid #b4532a' : 'none', outlineOffset: -2 }}
+      style={{ borderRadius: 8, outline: over === 'into' ? '2px solid #188547' : 'none', outlineOffset: -2 }}
       onDragStart={event => {
         event.dataTransfer.setData(MIME, id);
         event.dataTransfer.effectAllowed = 'move';
@@ -45,7 +45,7 @@ export function FolderDragItem({ id, disabled, children, onMoveInto, onMoveBefor
 export function RootDropTarget({ children, onMoveRoot }: { children: ReactNode; onMoveRoot: (draggedId: string) => void }) {
   const [over, setOver] = useState(false);
   return <div
-    style={{ borderRadius: 6, outline: over ? '2px solid #b4532a' : 'none', outlineOffset: -2 }}
+    style={{ borderRadius: 6, outline: over ? '2px solid #188547' : 'none', outlineOffset: -2 }}
     onDragOver={event => { event.preventDefault(); setOver(true); }}
     onDragLeave={() => setOver(false)}
     onDrop={event => {

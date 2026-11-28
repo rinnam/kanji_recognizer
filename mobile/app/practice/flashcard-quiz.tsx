@@ -29,13 +29,14 @@ import { sampleLibrary } from '../../src/sample-library';
 import {
   createLocalFolder,
   createLocalWord,
+  getCachedServerLibrarySync,
   readLocalWorkspace,
   readServerCache,
   saveLocalWorkspace,
   saveServerCache,
 } from '../../src/workspace-storage';
 import { libraryEndpoint, loadLibrary, pushLibrary } from '../../src/library-source';
-import { getUserScopedKey } from '../../src/features/auth/auth-store';
+import { getUserScopedKey, getUserScopedKeySync } from '../../src/features/auth/auth-store';
 import { recordMeaningfulStudyAction } from '../../src/features/study-tracker/use-study-tracker';
 import { deletionPreview, folderWrites, type FolderAction } from '../../src/folder-actions';
 import { overlayPending } from '../../src/sync-merge';
@@ -91,27 +92,143 @@ const DEFAULT_OPTIONS: QuizletOptionsConfig = {
   frontSide: 'japanese',
 };
 
+interface CachedSrsSession {
+  states: Record<string, QuizletCardState>;
+  batchNewCount: number;
+  currentCardId: string | null;
+  folderId: string | null;
+}
+
+let cachedAdminDecks: PublicFlashcardDeckSummary[] | null = null;
+const cachedRecentDecksByKey = new Map<string, RecentFlashcardDeck[]>();
+const cachedSrsSessionByKey = new Map<string, CachedSrsSession>();
+const cachedQuizletOptionsByKey = new Map<string, QuizletOptionsConfig>();
+
+function readWebJsonSync<T>(scopedKey: string): T | null {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof window.localStorage === 'undefined') {
+    return null;
+  }
+  try {
+    const raw = window.localStorage.getItem(scopedKey);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function flashcardLibrarySignature(
+  folders: readonly FolderDto[],
+  words: readonly VocabularyDto[],
+): string {
+  return (
+    `${folders.length}:${words.length}:` +
+    folders.map((f) => `${f.id}@${f.updatedAt}`).join('|') +
+    ':' +
+    words.map((w) => `${w.id}@${w.updatedAt}`).join('|')
+  );
+}
+
+function getInitialFlashcardBoot() {
+  const srsKey = getUserScopedKeySync(SRS_SESSION_STORAGE_KEY);
+  let srs = cachedSrsSessionByKey.get(srsKey) ?? null;
+  if (!srs) {
+    const parsed = readWebJsonSync<Partial<CachedSrsSession>>(srsKey);
+    if (parsed) {
+      srs = {
+        states: parsed.states ?? {},
+        batchNewCount: parsed.batchNewCount ?? 0,
+        currentCardId: parsed.currentCardId ?? null,
+        folderId: parsed.folderId ?? null,
+      };
+      cachedSrsSessionByKey.set(srsKey, srs);
+    }
+  }
+
+  const optKey = getUserScopedKeySync(SRS_OPTIONS_STORAGE_KEY);
+  let opt = cachedQuizletOptionsByKey.get(optKey) ?? null;
+  if (!opt) {
+    const parsedOpt = readWebJsonSync<Partial<QuizletOptionsConfig>>(optKey);
+    if (parsedOpt) {
+      opt = { ...DEFAULT_OPTIONS, ...parsedOpt };
+      cachedQuizletOptionsByKey.set(optKey, opt);
+    }
+  }
+
+  const recentKey = getUserScopedKeySync(RECENT_DECKS_STORAGE_KEY);
+  let recent = cachedRecentDecksByKey.get(recentKey) ?? null;
+  if (!recent) {
+    const parsedRecent = readWebJsonSync<RecentFlashcardDeck[]>(recentKey);
+    if (Array.isArray(parsedRecent)) {
+      recent = parsedRecent;
+      cachedRecentDecksByKey.set(recentKey, recent);
+    }
+  }
+
+  const cachedLib = getCachedServerLibrarySync(libraryEndpoint);
+  const hasCachedLib = Boolean(cachedLib && cachedLib.vocabularies.length > 0);
+  const folders = hasCachedLib
+    ? cachedLib!.folders.filter((f) => !f.deletedAt)
+    : sampleLibrary.folders;
+  const words = hasCachedLib
+    ? cachedLib!.vocabularies.filter((v) => !v.deletedAt)
+    : sampleLibrary.vocabularies;
+
+  const validFolderId =
+    srs?.folderId && folders.some((f) => f.id === srs!.folderId) ? srs.folderId : null;
+
+  return {
+    hasCachedLib,
+    folders,
+    words,
+    srsStates: hasCachedLib ? hydrateQuizletStates(words, srs?.states ?? {}) : {},
+    batchNewCount: srs?.batchNewCount ?? 0,
+    currentCardId: srs?.currentCardId ?? null,
+    folderId: validFolderId,
+    options: opt ?? DEFAULT_OPTIONS,
+    recentDecks: recent ?? [],
+    adminDecks: cachedAdminDecks ?? [],
+    hasAdminCache: cachedAdminDecks !== null,
+  };
+}
+
 type Mode = 'flashcard' | 'quiz' | 'library';
 
 export default function FlashcardQuizPracticeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isCompact = width < 640;
+
+  const initBootRef = useRef<ReturnType<typeof getInitialFlashcardBoot> | undefined>(undefined);
+  if (initBootRef.current === undefined) {
+    initBootRef.current = getInitialFlashcardBoot();
+  }
+  const initBoot = initBootRef.current;
+
   const [mode, setMode] = useState<Mode>('flashcard');
   const [showLobby, setShowLobby] = useState(true);
   const [lobbyTab, setLobbyTab] = useState<'preset' | 'mine'>('mine');
-  const [adminDecks, setAdminDecks] = useState<PublicFlashcardDeckSummary[]>([]);
+  const [adminDecks, setAdminDecks] = useState<PublicFlashcardDeckSummary[]>(() => initBoot.adminDecks);
   const [loadingAdminDecks, setLoadingAdminDecks] = useState(false);
   const [activeAdminDeck, setActiveAdminDeck] = useState<ActiveAdminDeck | null>(null);
   const [openingDeckId, setOpeningDeckId] = useState<string | null>(null);
   const [savingDeckId, setSavingDeckId] = useState<string | null>(null);
   const [lobbyNotice, setLobbyNotice] = useState<string | null>(null);
-  const [recentDecks, setRecentDecks] = useState<RecentFlashcardDeck[]>([]);
-  const [folders, setFolders] = useState<FolderDto[]>(sampleLibrary.folders);
-  const [words, setWords] = useState<VocabularyDto[]>(sampleLibrary.vocabularies);
-  const [folderId, setFolderId] = useState<string | null>(null);
-  const [syncStatus, setSyncStatus] = useState<string>('Đang kết nối backend…');
-  const [connected, setConnected] = useState(false);
+  const [recentDecks, setRecentDecks] = useState<RecentFlashcardDeck[]>(() => initBoot.recentDecks);
+  const [folders, setFolders] = useState<FolderDto[]>(() => initBoot.folders);
+  const [words, setWords] = useState<VocabularyDto[]>(() => initBoot.words);
+  const [folderId, setFolderId] = useState<string | null>(() => initBoot.folderId);
+  const [syncStatus, setSyncStatus] = useState<string>(() =>
+    initBoot.hasCachedLib ? `Đã nối Backend (${libraryEndpoint ?? 'local'})` : 'Đang kết nối backend…',
+  );
+  const [connected, setConnected] = useState<boolean>(() => initBoot.hasCachedLib);
+
+  const librarySigRef = useRef<string>(
+    initBoot.hasCachedLib ? flashcardLibrarySignature(initBoot.folders, initBoot.words) : '',
+  );
+  const adminDecksJsonRef = useRef<string>(
+    initBoot.hasAdminCache ? JSON.stringify(initBoot.adminDecks) : '',
+  );
 
   // Folder manager modal state
   const [folderModalOpen, setFolderModalOpen] = useState(false);
@@ -140,16 +257,27 @@ export default function FlashcardQuizPracticeScreen() {
   const [libLimit, setLibLimit] = useState(40);
 
   // Exact Quizlet Spaced Repetition session state
-  const [srsStates, setSrsStates] = useState<Record<string, QuizletCardState>>({});
-  const [currentCardId, setCurrentCardId] = useState<string | null>(null);
-  const [batchNewCount, setBatchNewCount] = useState(0);
+  const [srsStates, setSrsStates] = useState<Record<string, QuizletCardState>>(() => initBoot.srsStates);
+  const [currentCardId, setCurrentCardId] = useState<string | null>(() => initBoot.currentCardId);
+  const [batchNewCount, setBatchNewCount] = useState(() => initBoot.batchNewCount);
   const [flipped, setFlipped] = useState(false);
   const [srsFeedback, setSrsFeedback] = useState<string | null>(null);
 
   // Quizlet Options modal state
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [options, setOptions] = useState<QuizletOptionsConfig>(DEFAULT_OPTIONS);
-  const [newCardsInput, setNewCardsInput] = useState(String(DEFAULT_OPTIONS.newCardsPerDay));
+  const [options, setOptions] = useState<QuizletOptionsConfig>(() => initBoot.options);
+  const [newCardsInput, setNewCardsInput] = useState(() => String(initBoot.options.newCardsPerDay));
+
+  const srsJsonRef = useRef<string>(
+    initBoot.hasCachedLib
+      ? JSON.stringify({
+          states: initBoot.srsStates,
+          batchNewCount: initBoot.batchNewCount,
+          currentCardId: initBoot.currentCardId,
+          folderId: initBoot.folderId,
+        })
+      : '',
+  );
 
   // Quiz state
   const [quizMode, setQuizMode] = useState<'random' | 'jp_to_vi' | 'vi_to_jp'>('random');
@@ -171,15 +299,16 @@ export default function FlashcardQuizPracticeScreen() {
     ) => {
       try {
         const sessionKey = await getUserScopedKey(SRS_SESSION_STORAGE_KEY);
-        await AsyncStorage.setItem(
-          sessionKey,
-          JSON.stringify({
-            states: nextStates,
-            batchNewCount: nextBatch,
-            currentCardId: nextCardId,
-            folderId: nextFolderId,
-          }),
-        );
+        const payload: CachedSrsSession = {
+          states: nextStates,
+          batchNewCount: nextBatch,
+          currentCardId: nextCardId,
+          folderId: nextFolderId,
+        };
+        const serialized = JSON.stringify(payload);
+        cachedSrsSessionByKey.set(sessionKey, payload);
+        srsJsonRef.current = serialized;
+        await AsyncStorage.setItem(sessionKey, serialized);
       } catch {
         // ignore storage errors
       }
@@ -189,7 +318,9 @@ export default function FlashcardQuizPracticeScreen() {
 
   const fetchFromBackend = useCallback(async () => {
     const controller = new AbortController();
-    setSyncStatus('Đang tải từ backend…');
+    if (!librarySigRef.current) {
+      setSyncStatus((prev) => (prev === 'Đang tải từ backend…' ? prev : 'Đang tải từ backend…'));
+    }
     let savedLocal: Record<string, QuizletCardState> = {};
     let savedBatch = 0;
     let savedCurrentId: string | null = null;
@@ -198,35 +329,60 @@ export default function FlashcardQuizPracticeScreen() {
       const sessionKey = await getUserScopedKey(SRS_SESSION_STORAGE_KEY);
       const raw = await AsyncStorage.getItem(sessionKey);
       if (raw) {
-        const parsed = JSON.parse(raw) as {
-          states?: Record<string, QuizletCardState>;
-          batchNewCount?: number;
-          currentCardId?: string | null;
-          folderId?: string | null;
-        };
+        const parsed = JSON.parse(raw) as Partial<CachedSrsSession>;
         savedLocal = parsed.states ?? {};
         savedBatch = parsed.batchNewCount ?? 0;
         savedCurrentId = parsed.currentCardId ?? null;
         savedFolderId = parsed.folderId ?? null;
+        cachedSrsSessionByKey.set(sessionKey, {
+          states: savedLocal,
+          batchNewCount: savedBatch,
+          currentCardId: savedCurrentId,
+          folderId: savedFolderId,
+        });
       }
     } catch {
       // ignore malformed storage
     }
 
+    const applyLibrarySnapshot = (
+      nextFolders: FolderDto[],
+      nextWords: VocabularyDto[],
+    ) => {
+      const nextSig = flashcardLibrarySignature(nextFolders, nextWords);
+      if (nextSig !== librarySigRef.current) {
+        librarySigRef.current = nextSig;
+        setFolders(nextFolders);
+        setWords(nextWords);
+      }
+      const hydratedStates = hydrateQuizletStates(nextWords, savedLocal);
+      const validFolder =
+        savedFolderId && nextFolders.some((f) => f.id === savedFolderId) ? savedFolderId : null;
+      const nextSrsJson = JSON.stringify({
+        states: hydratedStates,
+        batchNewCount: savedBatch,
+        currentCardId: savedCurrentId,
+        folderId: validFolder,
+      });
+      if (nextSrsJson !== srsJsonRef.current) {
+        srsJsonRef.current = nextSrsJson;
+        setSrsStates(hydratedStates);
+        setBatchNewCount(savedBatch);
+        setCurrentCardId(savedCurrentId);
+        if (validFolder) {
+          setFolderId(validFolder);
+        }
+      }
+    };
+
     // 1) Local-First: load cached library from device storage immediately (works 100% offline)
     if (libraryEndpoint) {
       const cached = await readServerCache(libraryEndpoint).catch(() => undefined);
       if (cached && cached.vocabularies.length > 0) {
-        const cachedFolders = cached.folders.filter((f) => !f.deletedAt);
-        const cachedWords = cached.vocabularies.filter((v) => !v.deletedAt);
-        setFolders(cachedFolders);
-        setWords(cachedWords);
-        setSrsStates(hydrateQuizletStates(cachedWords, savedLocal));
-        setBatchNewCount(savedBatch);
-        setCurrentCardId(savedCurrentId);
-        if (savedFolderId && cachedFolders.some((f) => f.id === savedFolderId)) {
-          setFolderId(savedFolderId);
-        }
+        applyLibrarySnapshot(
+          cached.folders.filter((f) => !f.deletedAt),
+          cached.vocabularies.filter((v) => !v.deletedAt),
+        );
       }
     }
 
@@ -236,42 +392,47 @@ export default function FlashcardQuizPracticeScreen() {
       if (libraryEndpoint) {
         void saveServerCache(libraryEndpoint, result).catch(() => undefined);
       }
-      const liveFolders = result.folders.filter((f) => !f.deletedAt);
-      const liveWords = result.vocabularies.filter((v) => !v.deletedAt);
-      setFolders(liveFolders);
-      setWords(liveWords);
-      setSrsStates(hydrateQuizletStates(liveWords, savedLocal));
-      setBatchNewCount(savedBatch);
-      setCurrentCardId(savedCurrentId);
-      if (savedFolderId && liveFolders.some((f) => f.id === savedFolderId)) {
-        setFolderId(savedFolderId);
-      }
-      setConnected(true);
-      setSyncStatus(`Đã nối Backend (${libraryEndpoint ?? 'local'})`);
+      applyLibrarySnapshot(
+        result.folders.filter((f) => !f.deletedAt),
+        result.vocabularies.filter((v) => !v.deletedAt),
+      );
+      setConnected((prev) => (prev ? prev : true));
+      const nextMsg = `Đã nối Backend (${libraryEndpoint ?? 'local'})`;
+      setSyncStatus((prev) => (prev === nextMsg ? prev : nextMsg));
     } catch {
-      setConnected(false);
-      setSyncStatus('Chế độ offline (dùng dữ liệu lưu trên máy)');
+      setConnected((prev) => (prev ? false : prev));
+      const offMsg = 'Chế độ offline (dùng dữ liệu lưu trên máy)';
+      setSyncStatus((prev) => (prev === offMsg ? prev : offMsg));
       const local = await readLocalWorkspace().catch(() => undefined);
       if (local && local.vocabularies.length > 0) {
-        const localWords = local.vocabularies.filter((v) => !v.deletedAt);
-        setWords(localWords);
-        setSrsStates(hydrateQuizletStates(localWords, savedLocal));
+        applyLibrarySnapshot(
+          local.folders.filter((f) => !f.deletedAt),
+          local.vocabularies.filter((v) => !v.deletedAt),
+        );
       }
     }
   }, []);
 
   const fetchAdminDecks = useCallback(async () => {
-    setLoadingAdminDecks(true);
+    if (cachedAdminDecks === null) {
+      setLoadingAdminDecks(true);
+    }
     try {
       const base = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
       const res = await fetch(`${base}/flashcards/decks`);
       if (!res.ok) return;
       const data = (await res.json()) as { decks?: PublicFlashcardDeckSummary[] };
-      setAdminDecks(data.decks ?? []);
+      const nextDecks = data.decks ?? [];
+      cachedAdminDecks = nextDecks;
+      const nextJson = JSON.stringify(nextDecks);
+      if (nextJson !== adminDecksJsonRef.current) {
+        adminDecksJsonRef.current = nextJson;
+        setAdminDecks(nextDecks);
+      }
     } catch {
       // ignore offline
     } finally {
-      setLoadingAdminDecks(false);
+      setLoadingAdminDecks((prev) => (prev ? false : prev));
     }
   }, []);
 
@@ -282,7 +443,10 @@ export default function FlashcardQuizPracticeScreen() {
         const filtered = prev.filter((item) => !(item.kind === entry.kind && item.id === entry.id));
         const next = [nextItem, ...filtered].slice(0, 6);
         void getUserScopedKey(RECENT_DECKS_STORAGE_KEY)
-          .then((k) => AsyncStorage.setItem(k, JSON.stringify(next)))
+          .then((k) => {
+            cachedRecentDecksByKey.set(k, next);
+            return AsyncStorage.setItem(k, JSON.stringify(next));
+          })
           .catch(() => undefined);
         return next;
       });
@@ -471,11 +635,15 @@ export default function FlashcardQuizPracticeScreen() {
       void fetchFromBackend();
       void fetchAdminDecks();
       void getUserScopedKey(RECENT_DECKS_STORAGE_KEY)
-        .then((k) => AsyncStorage.getItem(k))
-        .then((raw) => {
+        .then(async (k) => ({ key: k, raw: await AsyncStorage.getItem(k) }))
+        .then(({ key, raw }) => {
           if (!raw) return;
           const parsed = JSON.parse(raw) as RecentFlashcardDeck[];
-          if (Array.isArray(parsed)) setRecentDecks(parsed);
+          if (Array.isArray(parsed)) {
+            cachedRecentDecksByKey.set(key, parsed);
+            const nextJson = JSON.stringify(parsed);
+            setRecentDecks((prev) => (JSON.stringify(prev) === nextJson ? prev : parsed));
+          }
         })
         .catch(() => undefined);
     }, [fetchFromBackend, fetchAdminDecks]),
@@ -483,13 +651,16 @@ export default function FlashcardQuizPracticeScreen() {
 
   useEffect(() => {
     void getUserScopedKey(SRS_OPTIONS_STORAGE_KEY)
-      .then((optKey) => AsyncStorage.getItem(optKey))
-      .then((raw) => {
+      .then(async (optKey) => ({ optKey, raw: await AsyncStorage.getItem(optKey) }))
+      .then(({ optKey, raw }) => {
         if (!raw) return;
         const parsed = JSON.parse(raw) as Partial<QuizletOptionsConfig>;
         const merged: QuizletOptionsConfig = { ...DEFAULT_OPTIONS, ...parsed };
-        setOptions(merged);
-        setNewCardsInput(String(merged.newCardsPerDay));
+        cachedQuizletOptionsByKey.set(optKey, merged);
+        const mergedJson = JSON.stringify(merged);
+        setOptions((prev) => (JSON.stringify(prev) === mergedJson ? prev : merged));
+        const nextStr = String(merged.newCardsPerDay);
+        setNewCardsInput((prev) => (prev === nextStr ? prev : nextStr));
       })
       .catch(() => undefined);
   }, []);
@@ -498,7 +669,10 @@ export default function FlashcardQuizPracticeScreen() {
     setOptions((prev) => {
       const next = { ...prev, ...patch };
       void getUserScopedKey(SRS_OPTIONS_STORAGE_KEY)
-        .then((optKey) => AsyncStorage.setItem(optKey, JSON.stringify(next)))
+        .then((optKey) => {
+          cachedQuizletOptionsByKey.set(optKey, next);
+          return AsyncStorage.setItem(optKey, JSON.stringify(next));
+        })
         .catch(() => undefined);
       return next;
     });
@@ -1137,7 +1311,7 @@ export default function FlashcardQuizPracticeScreen() {
               <Switch
                 value={options.autoTts}
                 onValueChange={(v) => updateOptions({ autoTts: v })}
-                trackColor={{ false: '#E5DDD4', true: nihongoTheme.colors.accent }}
+                trackColor={{ false: nihongoTheme.colors.trackNeutral, true: nihongoTheme.colors.accent }}
               />
             </View>
 
@@ -1462,7 +1636,7 @@ export default function FlashcardQuizPracticeScreen() {
                 }}
               >
                 <View pointerEvents="none" style={styles.catFrameOverlay}>
-                  <CatFrame color="#A89A8E" />
+                  <CatFrame color={nihongoTheme.colors.borderStrong} />
                 </View>
 
                 <View style={styles.cardTopRow}>
@@ -1579,7 +1753,7 @@ export default function FlashcardQuizPracticeScreen() {
         <View style={styles.section}>
           <View style={[styles.quizCatCard, isCompact && styles.quizCatCardCompact]}>
             <View pointerEvents="none" style={styles.catFrameOverlay}>
-              <CatFrame color="#A89A8E" />
+              <CatFrame color={nihongoTheme.colors.borderStrong} />
             </View>
 
             <View style={styles.quizTopBar}>
@@ -1621,17 +1795,17 @@ export default function FlashcardQuizPracticeScreen() {
                   }}
                   accessibilityLabel="Xáo trộn câu hỏi"
                 >
-                  <ShuffleIcon size={16} color={quizShuffled ? '#A64B24' : '#4A3E35'} />
+                  <ShuffleIcon size={16} color={quizShuffled ? nihongoTheme.colors.accentHover : nihongoTheme.colors.textSecondary} />
                 </Pressable>
                 <Pressable
                   style={styles.toolIconBtn}
                   onPress={handleResetQuiz}
                   accessibilityLabel="Reset Quiz"
                 >
-                  <ResetIcon size={16} color="#4A3E35" />
+                  <ResetIcon size={16} color={nihongoTheme.colors.textSecondary} />
                 </Pressable>
                 <View style={styles.timerBox}>
-                  <ClockIcon size={15} color="#6E6055" />
+                  <ClockIcon size={15} color={nihongoTheme.colors.textMuted} />
                   <TextInput
                     value={quizAutoSecInput}
                     onChangeText={(val) => setQuizAutoSecInput(val.replace(/[^0-9]/g, '').slice(0, 2))}
@@ -2073,7 +2247,7 @@ const styles = StyleSheet.create({
   resetDangerText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   tabsRow: {
     flexDirection: 'row',
@@ -2150,7 +2324,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(20, 16, 12, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
@@ -2237,7 +2411,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 12,
-    color: '#B91C1C',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '600',
   },
   modalList: {
@@ -2293,7 +2467,7 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textSecondary,
   },
   deleteText: {
-    color: '#C62828',
+    color: nihongoTheme.colors.dangerText,
   },
   editRow: {
     flex: 1,
@@ -2342,7 +2516,7 @@ const styles = StyleSheet.create({
   planNumReview: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#2563EB',
+    color: nihongoTheme.colors.info,
   },
   planNumNew: {
     fontSize: 18,
@@ -2361,7 +2535,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   reviewPill: {
-    backgroundColor: '#DBEAFE',
+    backgroundColor: nihongoTheme.colors.infoBg,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -2369,7 +2543,7 @@ const styles = StyleSheet.create({
   reviewPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#1D4ED8',
+    color: nihongoTheme.colors.infoText,
   },
   srsProgressWrap: {
     gap: 8,
@@ -2382,7 +2556,7 @@ const styles = StyleSheet.create({
   segmentedTrack: {
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#EAE4DD',
+    backgroundColor: nihongoTheme.colors.trackNeutral,
     overflow: 'hidden',
     position: 'relative',
   },
@@ -2391,7 +2565,7 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: '#FF983A',
+    backgroundColor: nihongoTheme.colors.warning,
     borderRadius: 5,
   },
   segmentedCompleted: {
@@ -2399,7 +2573,7 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: '#18AE79',
+    backgroundColor: nihongoTheme.colors.accent,
     borderRadius: 5,
   },
   feedbackCaption: {
@@ -2466,10 +2640,10 @@ const styles = StyleSheet.create({
   },
   flashcard: {
     minHeight: 360,
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderRadius: 20,
     borderWidth: 1.2,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 22,
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -2494,7 +2668,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,
-    color: '#7A6F66',
+    color: nihongoTheme.colors.textMuted,
   },
   cardCenter: {
     width: '100%',
@@ -2521,9 +2695,9 @@ const styles = StyleSheet.create({
     marginTop: 10,
     width: '100%',
     maxWidth: 480,
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
     borderWidth: 1,
-    borderColor: '#E6DCD1',
+    borderColor: nihongoTheme.colors.borderWarm,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -2533,7 +2707,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
-    color: '#8C7E72',
+    color: nihongoTheme.colors.textMuted,
   },
   exampleJp: {
     fontSize: 14,
@@ -2636,7 +2810,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#F6C892',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.button,
     paddingVertical: 15,
     alignItems: 'center',
@@ -2650,7 +2824,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: nihongoTheme.colors.successBg,
     borderWidth: 1,
-    borderColor: '#A5D6A7',
+    borderColor: nihongoTheme.colors.successBorder,
     borderRadius: nihongoTheme.radius.button,
     paddingVertical: 15,
     alignItems: 'center',
@@ -2687,10 +2861,10 @@ const styles = StyleSheet.create({
   },
   quizCatCard: {
     minHeight: 350,
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderRadius: 20,
     borderWidth: 1.2,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 22,
     gap: 12,
     justifyContent: 'space-between',
@@ -2720,21 +2894,21 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#D6C7B8',
-    backgroundColor: 'rgba(255,255,255,0.65)',
+    borderColor: nihongoTheme.colors.borderStrong,
+    backgroundColor: 'rgba(255,255,255,0.75)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   toolIconBtnActive: {
-    backgroundColor: '#F3D9C6',
-    borderColor: '#C87D55',
+    backgroundColor: nihongoTheme.colors.accentPill,
+    borderColor: nihongoTheme.colors.accent,
   },
   toolIconText: {
     fontSize: 16,
     color: nihongoTheme.colors.textPrimary,
   },
   toolIconTextActive: {
-    color: '#A64B24',
+    color: nihongoTheme.colors.accentHover,
   },
   timerBox: {
     flexDirection: 'row',
@@ -2744,8 +2918,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#D6C7B8',
-    backgroundColor: 'rgba(255,255,255,0.65)',
+    borderColor: nihongoTheme.colors.borderStrong,
+    backgroundColor: 'rgba(255,255,255,0.75)',
   },
   timerIcon: {
     fontSize: 13,
@@ -2755,7 +2929,7 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#D6C7B8',
+    borderColor: nihongoTheme.colors.borderStrong,
     backgroundColor: '#FFFFFF',
     textAlign: 'center',
     fontSize: 13,
@@ -2815,9 +2989,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   quizInputOutside: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surface,
     borderWidth: 1.5,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     borderRadius: nihongoTheme.radius.button,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -3003,7 +3177,7 @@ const styles = StyleSheet.create({
     borderRadius: nihongoTheme.radius.pill,
   },
   deckSourceAdmin: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: nihongoTheme.colors.infoBg,
   },
   deckSourceMine: {
     backgroundColor: nihongoTheme.colors.accentSoft,
@@ -3013,7 +3187,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   deckSourceAdminText: {
-    color: '#1D4ED8',
+    color: nihongoTheme.colors.infoText,
   },
   deckSourceMineText: {
     color: nihongoTheme.colors.accentHover,

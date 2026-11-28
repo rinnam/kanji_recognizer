@@ -134,9 +134,9 @@ export default function BillingScreen() {
   };
 
   const tierColors: Record<SubscriptionTier, { bg: string; border: string; text: string }> = {
-    free: { bg: '#F7F3EE', border: nihongoTheme.colors.borderWarm, text: nihongoTheme.colors.textSecondary },
-    plus: { bg: '#FFF7ED', border: '#F59E0B', text: '#C25E00' },
-    pro: { bg: '#FFF0DF', border: nihongoTheme.colors.accent, text: nihongoTheme.colors.accentHover },
+    free: { bg: nihongoTheme.colors.surfaceMuted, border: nihongoTheme.colors.borderWarm, text: nihongoTheme.colors.textSecondary },
+    plus: { bg: nihongoTheme.colors.warningBg, border: nihongoTheme.colors.warningBorder, text: nihongoTheme.colors.warningText },
+    pro: { bg: nihongoTheme.colors.accentSoft, border: nihongoTheme.colors.accent, text: nihongoTheme.colors.accentHover },
   };
 
   const activePlanDef = summary.plans.find((p) => p.tier === tier);
@@ -786,7 +786,7 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.successText,
   },
   errorBox: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -795,7 +795,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   tabsRow: {
     flexDirection: 'row',
@@ -874,7 +874,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   planCardCurrent: {
-    backgroundColor: '#FFFCF8',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
   },
   planTopRow: {
     flexDirection: 'row',
@@ -1023,7 +1023,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   claimSmallBtnDisabled: {
-    backgroundColor: '#E8E0D8',
+    backgroundColor: nihongoTheme.colors.trackNeutral,
   },
   claimSmallBtnText: {
     color: '#FFFFFF',
@@ -1031,7 +1031,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   claimSmallBtnTextDisabled: {
-    color: '#6E6055',
+    color: nihongoTheme.colors.textMuted,
   },
   outlineSmallBtn: {
     marginTop: 4,
@@ -1160,8 +1160,8 @@ const styles = StyleSheet.create({
     width: '48.8%',
   },
   proLockedShopCard: {
-    backgroundColor: '#FFF7ED',
-    borderColor: nihongoTheme.colors.accent,
+    backgroundColor: nihongoTheme.colors.accentSoft,
+    borderColor: nihongoTheme.colors.accentBorder,
   },
   shopTop: {
     flexDirection: 'row',
@@ -1240,7 +1240,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   redeemBtnDisabled: {
-    backgroundColor: '#D6CFC7',
+    backgroundColor: nihongoTheme.colors.accentDisabled,
   },
   redeemBtnText: {
     color: '#FFFFFF',
@@ -1297,11 +1297,11 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.successText,
   },
   txMinus: {
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(30, 30, 30, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,

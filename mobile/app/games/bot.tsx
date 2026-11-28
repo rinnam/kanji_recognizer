@@ -632,7 +632,7 @@ export default function BotGameScreen() {
   }, []);
 
   const bossName = BOSS_NAMES[wave - 1] ?? BOSS_NAMES[0]!;
-  const timerColor = qTimeRatio > 0.5 ? '#1B873F' : qTimeRatio > 0.25 ? '#D97706' : '#DC2626';
+  const timerColor = qTimeRatio > 0.5 ? nihongoTheme.colors.success : qTimeRatio > 0.25 ? nihongoTheme.colors.warning : nihongoTheme.colors.danger;
 
   return (
     <AppShell>
@@ -646,7 +646,7 @@ export default function BotGameScreen() {
         }
         rightSlot={
           <View style={styles.headerBadge}>
-            <BossSwordIcon size={15} color="#DC2626" />
+            <BossSwordIcon size={15} color={nihongoTheme.colors.danger} />
             <Text style={styles.headerBadgeText}>{questionLimitSec}s/câu</Text>
           </View>
         }
@@ -684,7 +684,7 @@ export default function BotGameScreen() {
             folders={folders}
             value={deckSelection}
             onChange={handleDeckChange}
-            accentColor="#DC2626"
+            accentColor={nihongoTheme.colors.danger}
           />
 
           <View style={styles.rulesCard}>
@@ -782,12 +782,12 @@ export default function BotGameScreen() {
             <View style={[styles.barsRow, isPhone && styles.barsRowPhone]}>
               <View style={[styles.barCol, isPhone && styles.barColPhone]}>
                 <View style={styles.barHeaderRow}>
-                  <HeartIcon size={13} color="#1B873F" />
+                  <HeartIcon size={13} color={nihongoTheme.colors.success} />
                   <Text style={styles.barLabel}>Bạn: {playerHp}/100</Text>
                 </View>
                 <SmoothProgressBar
                   progress={playerHpAnim}
-                  color="#1B873F"
+                  color={nihongoTheme.colors.success}
                   trackColor={nihongoTheme.colors.chipNeutralBg}
                   height={isPhone ? 8 : 11}
                   borderRadius={6}
@@ -795,12 +795,12 @@ export default function BotGameScreen() {
               </View>
               <View style={[styles.barCol, isPhone && styles.barColPhone]}>
                 <View style={styles.barHeaderRow}>
-                  <BossSwordIcon size={13} color="#DC2626" />
+                  <BossSwordIcon size={13} color={nihongoTheme.colors.danger} />
                   <Text style={styles.barLabel}>Boss: {bossHp}/{bossMaxHp}</Text>
                 </View>
                 <SmoothProgressBar
                   progress={bossHpAnim}
-                  color="#DC2626"
+                  color={nihongoTheme.colors.danger}
                   trackColor={nihongoTheme.colors.chipNeutralBg}
                   height={isPhone ? 8 : 11}
                   borderRadius={6}
@@ -834,7 +834,7 @@ export default function BotGameScreen() {
               >
                 <ShieldCheckIcon
                   size={15}
-                  color={shieldActive ? '#1B873F' : nihongoTheme.colors.accentHover}
+                  color={shieldActive ? nihongoTheme.colors.success : nihongoTheme.colors.accentHover}
                 />
                 <Text style={[styles.skillBtnText, shieldActive && styles.skillTextActive]}>
                   Khiên{!isPhone ? ' [E]' : ''} {shieldActive ? 'Đang bật' : shieldCooldown > 0 ? `(Hồi ${shieldCooldown})` : '· Sẵn sàng'}
@@ -957,7 +957,7 @@ export default function BotGameScreen() {
 
           {ksMsg ? (
             <View style={styles.ksBanner}>
-              <CoinKsIcon size={15} color={nihongoTheme.colors.accentHover} />
+              <CoinKsIcon size={15} color={nihongoTheme.colors.warningText} />
               <Text style={styles.ksBannerText}>{ksMsg}</Text>
             </View>
           ) : null}
@@ -1007,9 +1007,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: nihongoTheme.colors.dangerBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 11,
     paddingVertical: 6,
@@ -1017,7 +1017,7 @@ const styles = StyleSheet.create({
   headerBadgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   card: {
     backgroundColor: nihongoTheme.colors.surface,
@@ -1046,7 +1046,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.chipNeutralBg,
   },
   chipActive: {
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   chipText: {
     fontWeight: '700',
@@ -1070,7 +1070,7 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textSecondary,
   },
   primaryBtn: {
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
     borderRadius: nihongoTheme.radius.button,
     paddingVertical: 13,
     paddingHorizontal: 16,
@@ -1101,7 +1101,7 @@ const styles = StyleSheet.create({
   broadNotice: {
     backgroundColor: nihongoTheme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: '#FAD7B5',
+    borderColor: nihongoTheme.colors.accentBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1122,13 +1122,13 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   floatCrit: {
-    backgroundColor: '#D97706',
+    backgroundColor: nihongoTheme.colors.warning,
   },
   floatBlock: {
-    backgroundColor: '#0D9488',
+    backgroundColor: nihongoTheme.colors.teal,
   },
   floatMiss: {
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   floatPopupText: {
     color: '#FFFFFF',
@@ -1155,10 +1155,10 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.chipNeutralBg,
   },
   wavePipCleared: {
-    backgroundColor: '#1B873F',
+    backgroundColor: nihongoTheme.colors.success,
   },
   wavePipCurrent: {
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   wavePipText: {
     fontSize: 11,
@@ -1210,11 +1210,11 @@ const styles = StyleSheet.create({
   },
   hpPlayerFill: {
     height: '100%',
-    backgroundColor: '#1B873F',
+    backgroundColor: nihongoTheme.colors.success,
   },
   hpBossFill: {
     height: '100%',
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   skillsRow: {
     flexDirection: 'row',
@@ -1247,7 +1247,7 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.accentHover,
   },
   skillTextActive: {
-    color: '#1B873F',
+    color: nihongoTheme.colors.successText,
   },
   battleLog: {
     fontSize: 12.5,
@@ -1280,8 +1280,8 @@ const styles = StyleSheet.create({
   critHint: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#D97706',
-    backgroundColor: '#FFFBEB',
+    color: nihongoTheme.colors.warningText,
+    backgroundColor: nihongoTheme.colors.warningBg,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: nihongoTheme.radius.pill,
@@ -1302,9 +1302,9 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.accentHover,
   },
   comboPill: {
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -1312,7 +1312,7 @@ const styles = StyleSheet.create({
   comboText: {
     fontSize: 11.5,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   qMain: {
     fontSize: 30,
@@ -1369,8 +1369,8 @@ const styles = StyleSheet.create({
     borderColor: nihongoTheme.colors.successText,
   },
   optBad: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.dangerBg,
+    borderColor: nihongoTheme.colors.danger,
   },
   optNum: {
     width: 24,
@@ -1414,9 +1414,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -1425,7 +1425,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   missedBox: {
     gap: 8,
@@ -1434,7 +1434,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -1446,7 +1446,7 @@ const styles = StyleSheet.create({
   },
   missedMean: {
     fontSize: 12.5,
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   sectionGapPhone: {
     gap: 8,

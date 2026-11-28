@@ -14,6 +14,14 @@ import { useIsMobilePhone } from '../../src/utils/device';
 
 const LEVELS: readonly JlptLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
 
+const JLPT_BADGE_STYLES: Record<JlptLevel, { bg: string; text: string }> = {
+  N5: { bg: nihongoTheme.colors.accentSoft, text: nihongoTheme.colors.accentHover },
+  N4: { bg: nihongoTheme.colors.infoBg, text: nihongoTheme.colors.infoText },
+  N3: { bg: nihongoTheme.colors.highlightSoft, text: nihongoTheme.colors.highlightHover },
+  N2: { bg: nihongoTheme.colors.indigoBg, text: nihongoTheme.colors.indigoText },
+  N1: { bg: nihongoTheme.colors.warningBg, text: nihongoTheme.colors.warningText },
+};
+
 export default function LessonsScreen() {
   const router = useRouter();
   const isPhone = useIsMobilePhone();
@@ -63,10 +71,16 @@ export default function LessonsScreen() {
         showBack={false}
         rightSlot={
           <View style={styles.headerActions}>
-            <Pressable style={styles.softPill} onPress={() => router.push('/practice/flashcard-quiz')}>
-              <Text style={styles.softPillText}>Flashcard</Text>
+            <Pressable
+              style={({ pressed }) => [styles.softPill, styles.highlightSoftPill, pressed && styles.cardPressed]}
+              onPress={() => router.push('/practice/flashcard-quiz')}
+            >
+              <Text style={[styles.softPillText, styles.highlightSoftPillText]}>Flashcard</Text>
             </Pressable>
-            <Pressable style={styles.softPill} onPress={() => router.push('/lookup')}>
+            <Pressable
+              style={({ pressed }) => [styles.softPill, pressed && styles.cardPressed]}
+              onPress={() => router.push('/lookup')}
+            >
               <Text style={styles.softPillText}>Tra cứu</Text>
             </Pressable>
           </View>
@@ -80,7 +94,7 @@ export default function LessonsScreen() {
         contentContainerStyle={styles.levelRow}
       >
         <Pressable
-          style={[styles.levelChip, level === 'ALL' && styles.levelChipActive]}
+          style={({ pressed }) => [styles.levelChip, level === 'ALL' && styles.levelChipActive, pressed && styles.cardPressed]}
           onPress={() => setLevel('ALL')}
         >
           <Text style={[styles.levelText, level === 'ALL' && styles.levelTextActive]}>
@@ -92,7 +106,7 @@ export default function LessonsScreen() {
           return (
             <Pressable
               key={lv}
-              style={[styles.levelChip, active && styles.levelChipActive]}
+              style={({ pressed }) => [styles.levelChip, active && styles.levelChipActive, pressed && styles.cardPressed]}
               onPress={() => setLevel(lv)}
             >
               <Text style={[styles.levelText, active && styles.levelTextActive]}>
@@ -127,60 +141,63 @@ export default function LessonsScreen() {
         </View>
       ) : (
         <View style={styles.grid}>
-          {lessons.map((item) => (
-            <Pressable
-              key={item.id}
-              style={({ pressed }) => [
-                styles.lessonCard,
-                colMode === 3 && styles.lessonCard3,
-                colMode === 2 && styles.lessonCard2,
-                colMode === 1 && styles.lessonCard1,
-                item.locked && styles.lessonCardLocked,
-                pressed && styles.cardPressed,
-              ]}
-              onPress={() => router.push(`/lessons/${encodeURIComponent(item.id)}`)}
-            >
-              <View style={styles.cardTopRow}>
-                <View style={styles.badgePair}>
-                  <View style={styles.jlptBadge}>
-                    <Text style={styles.jlptBadgeText}>{item.jlptLevel}</Text>
+          {lessons.map((item) => {
+            const badgeStyle = JLPT_BADGE_STYLES[item.jlptLevel];
+            return (
+              <Pressable
+                key={item.id}
+                style={({ pressed }) => [
+                  styles.lessonCard,
+                  colMode === 3 && styles.lessonCard3,
+                  colMode === 2 && styles.lessonCard2,
+                  colMode === 1 && styles.lessonCard1,
+                  item.locked && styles.lessonCardLocked,
+                  pressed && styles.cardPressed,
+                ]}
+                onPress={() => router.push(`/lessons/${encodeURIComponent(item.id)}`)}
+              >
+                <View style={styles.cardTopRow}>
+                  <View style={styles.badgePair}>
+                    <View style={[styles.jlptBadge, { backgroundColor: badgeStyle.bg }]}>
+                      <Text style={[styles.jlptBadgeText, { color: badgeStyle.text }]}>{item.jlptLevel}</Text>
+                    </View>
+                    <View style={styles.catBadge}>
+                      <Text style={styles.catBadgeText}>{item.category}</Text>
+                    </View>
                   </View>
-                  <View style={styles.catBadge}>
-                    <Text style={styles.catBadgeText}>{item.category}</Text>
+                  <View style={styles.tierRow}>
+                    {item.locked ? (
+                      <LockClosedIcon size={13} color={nihongoTheme.colors.warningText} />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.tierText,
+                        item.locked && styles.tierTextLocked,
+                      ]}
+                    >
+                      {item.accessTier === 'free' ? 'Miễn phí' : item.accessTier.toUpperCase()}
+                    </Text>
                   </View>
                 </View>
-                <View style={styles.tierRow}>
-                  {item.locked ? (
-                    <LockClosedIcon size={13} color={nihongoTheme.colors.warningText} />
-                  ) : null}
-                  <Text
-                    style={[
-                      styles.tierText,
-                      item.locked && styles.tierTextLocked,
-                    ]}
-                  >
-                    {item.accessTier === 'free' ? 'Miễn phí' : item.accessTier.toUpperCase()}
+
+                <Text style={styles.lessonTitle} numberOfLines={2}>
+                  {item.title}
+                </Text>
+                {item.summary ? (
+                  <Text style={styles.lessonSummary} numberOfLines={2}>
+                    {item.summary}
                   </Text>
+                ) : null}
+
+                <View style={styles.cardFooter}>
+                  <Text style={styles.metaText}>
+                    {item.itemCount} từ vựng · {item.materialCount} tài liệu
+                  </Text>
+                  <Text style={styles.openText}>{item.locked ? 'Mở khóa →' : 'Học bài →'}</Text>
                 </View>
-              </View>
-
-              <Text style={styles.lessonTitle} numberOfLines={2}>
-                {item.title}
-              </Text>
-              {item.summary ? (
-                <Text style={styles.lessonSummary} numberOfLines={2}>
-                  {item.summary}
-                </Text>
-              ) : null}
-
-              <View style={styles.cardFooter}>
-                <Text style={styles.metaText}>
-                  {item.itemCount} từ vựng · {item.materialCount} tài liệu
-                </Text>
-                <Text style={styles.openText}>{item.locked ? 'Mở khóa →' : 'Học bài →'}</Text>
-              </View>
-            </Pressable>
-          ))}
+              </Pressable>
+            );
+          })}
         </View>
       )}
     </AppShell>
@@ -194,8 +211,15 @@ const styles = StyleSheet.create({
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 7,
+    ...nihongoTheme.motion.pressable,
+  },
+  highlightSoftPill: {
+    backgroundColor: nihongoTheme.colors.highlightSoft,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.highlightBorder,
   },
   softPillText: { color: nihongoTheme.colors.accentHover, fontWeight: '700', fontSize: 12 },
+  highlightSoftPillText: { color: nihongoTheme.colors.highlightHover },
   levelScroll: { flexGrow: 0, marginBottom: 14 },
   levelRow: { flexDirection: 'row', gap: 8, paddingRight: 4 },
   levelChip: {
@@ -205,6 +229,7 @@ const styles = StyleSheet.create({
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 9,
+    ...nihongoTheme.motion.pressable,
   },
   levelChipActive: {
     backgroundColor: nihongoTheme.colors.accent,
@@ -213,14 +238,14 @@ const styles = StyleSheet.create({
   levelText: { fontSize: 13, fontWeight: '700', color: nihongoTheme.colors.textPrimary },
   levelTextActive: { color: '#FFFFFF' },
   errorCard: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: nihongoTheme.colors.dangerBorder,
     borderRadius: nihongoTheme.radius.md,
     padding: 12,
     marginBottom: 12,
   },
-  errorText: { color: '#DC2626', fontSize: 13, fontWeight: '600' },
+  errorText: { color: nihongoTheme.colors.dangerText, fontSize: 13, fontWeight: '600' },
   emptyCard: {
     backgroundColor: nihongoTheme.colors.surface,
     borderRadius: nihongoTheme.radius.card,
@@ -243,12 +268,13 @@ const styles = StyleSheet.create({
     gap: 8,
     justifyContent: 'space-between',
     ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   lessonCard3: { width: '32%' },
   lessonCard2: { width: '48.8%' },
   lessonCard1: { width: '100%' },
-  lessonCardLocked: { backgroundColor: '#FAF7F3' },
-  cardPressed: { opacity: 0.92 },
+  lessonCardLocked: { backgroundColor: nihongoTheme.colors.surfaceMuted },
+  cardPressed: { opacity: 0.92, transform: [{ scale: 0.985 }] },
   cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   badgePair: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   jlptBadge: {
@@ -266,7 +292,7 @@ const styles = StyleSheet.create({
   },
   catBadgeText: { fontSize: 11, fontWeight: '700', color: nihongoTheme.colors.textSecondary },
   tierRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  tierText: { fontSize: 11, fontWeight: '700', color: '#1B873F' },
+  tierText: { fontSize: 11, fontWeight: '700', color: nihongoTheme.colors.successText },
   tierTextLocked: { color: nihongoTheme.colors.warningText },
   lessonTitle: { fontSize: 15, fontWeight: '800', color: nihongoTheme.colors.textPrimary, lineHeight: 21 },
   lessonSummary: { fontSize: 12, color: nihongoTheme.colors.textSecondary, lineHeight: 18 },

@@ -6,7 +6,12 @@ import { AppShell } from '../../../src/components/AppShell';
 import { TopHeader } from '../../../src/components/TopHeader';
 import { nihongoTheme } from '../../../src/theme/nihongo-theme';
 import { libraryEndpoint } from '../../../src/library-source';
-import { getUserScopedKey, readAuthSession } from '../../../src/features/auth/auth-store';
+import {
+  getCachedAuthSession,
+  getUserScopedKey,
+  getUserScopedKeySync,
+  readAuthSession,
+} from '../../../src/features/auth/auth-store';
 import { useMembership } from '../../../src/features/membership/membership-store';
 import { recordMeaningfulStudyAction } from '../../../src/features/study-tracker/use-study-tracker';
 import { speakJapanese } from '../../../src/utils/speak-japanese';
@@ -33,6 +38,22 @@ interface GeneratedReading {
   questions: ReadingQuestion[];
 }
 
+interface CachedReadingEntry {
+  reading: GeneratedReading | null;
+  selectedAnswers: Record<number, number>;
+  checked: boolean;
+}
+
+const cachedReadingStateByUid = new Map<string, CachedReadingEntry>();
+
+function getReadingCacheUid(): string {
+  const cached = getCachedAuthSession();
+  if (cached?.user.id) return cached.user.id;
+  const scoped = getUserScopedKeySync('reading');
+  const idx = scoped.indexOf(':');
+  return idx >= 0 ? scoped.slice(idx + 1) : 'guest';
+}
+
 const LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const;
 const GENRES = ['Đoản văn', 'Email công sở', 'Tin tức ngắn', 'Hội thoại đời sống'] as const;
 
@@ -40,19 +61,28 @@ export default function ReadingScreen() {
   const router = useRouter();
   const isPhone = useIsMobilePhone();
   const { summary, tier, refresh: refreshMembership } = useMembership();
+
+  const initialReadingRef = useRef<CachedReadingEntry | null | undefined>(undefined);
+  if (initialReadingRef.current === undefined) {
+    initialReadingRef.current = cachedReadingStateByUid.get(getReadingCacheUid()) ?? null;
+  }
+  const initialCached = initialReadingRef.current;
+
   const [level, setLevel] = useState<(typeof LEVELS)[number]>('N3');
   const [genre, setGenre] = useState<(typeof GENRES)[number]>('Đoản văn');
   const [loading, setLoading] = useState(false);
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [quotaBlocked, setQuotaBlocked] = useState(false);
-  const [reading, setReading] = useState<GeneratedReading | null>(null);
-  const [configOpen, setConfigOpen] = useState(true);
+  const [reading, setReading] = useState<GeneratedReading | null>(() => initialCached?.reading ?? null);
+  const [configOpen, setConfigOpen] = useState<boolean>(() => !initialCached?.reading);
 
   const [showKana, setShowKana] = useState(false);
   const [showVi, setShowVi] = useState(false);
-  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
-  const [checked, setChecked] = useState(false);
+  const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>(
+    () => initialCached?.selectedAnswers ?? {},
+  );
+  const [checked, setChecked] = useState<boolean>(() => initialCached?.checked ?? false);
   const [srsUpdating, setSrsUpdating] = useState(false);
   const [srsDoneCount, setSrsDoneCount] = useState<number | null>(null);
   const [srsUpdatedWords, setSrsUpdatedWords] = useState<
@@ -60,6 +90,20 @@ export default function ReadingScreen() {
   >([]);
   const [srsError, setSrsError] = useState<string | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const readingTitleRef = useRef<string | null>(reading?.titleJa ?? null);
+  readingTitleRef.current = reading?.titleJa ?? null;
+
+  const updateReadingCache = (
+    nextReading: GeneratedReading | null,
+    nextAnswers: Record<number, number>,
+    nextChecked: boolean,
+  ) => {
+    cachedReadingStateByUid.set(getReadingCacheUid(), {
+      reading: nextReading,
+      selectedAnswers: nextAnswers,
+      checked: nextChecked,
+    });
+  };
 
   const stopPolling = () => {
     if (pollTimerRef.current) {
@@ -71,6 +115,8 @@ export default function ReadingScreen() {
   const applyRestoredReading = async (data: GeneratedReading) => {
     setReading(data);
     setConfigOpen(false);
+    let restoredAnswers: Record<number, number> = {};
+    let restoredChecked = false;
     try {
       const pKey = await getUserScopedKey(READING_PROGRESS_KEY);
       const raw = await AsyncStorage.getItem(pKey);
@@ -81,16 +127,16 @@ export default function ReadingScreen() {
           checked?: boolean;
         };
         if (saved.titleJa === data.titleJa) {
-          setSelectedAnswers(saved.selectedAnswers ?? {});
-          setChecked(Boolean(saved.checked));
-          return;
+          restoredAnswers = saved.selectedAnswers ?? {};
+          restoredChecked = Boolean(saved.checked);
         }
       }
     } catch {
       // ignore local cache read error
     }
-    setSelectedAnswers({});
-    setChecked(false);
+    setSelectedAnswers(restoredAnswers);
+    setChecked(restoredChecked);
+    updateReadingCache(data, restoredAnswers, restoredChecked);
   };
 
   const startPollingLatest = () => {
@@ -153,7 +199,9 @@ export default function ReadingScreen() {
           );
           startPollingLatest();
         } else if (job.status === 'ready' && job.result) {
-          await applyRestoredReading(job.result);
+          if (job.result.titleJa !== readingTitleRef.current) {
+            await applyRestoredReading(job.result);
+          }
         }
       } catch {
         // offline
@@ -203,7 +251,12 @@ export default function ReadingScreen() {
     titleJa: string,
     answers: Record<number, number>,
     isChecked: boolean,
+    nextReading?: GeneratedReading | null,
   ) => {
+    const targetReading = nextReading !== undefined ? nextReading : reading;
+    if (targetReading) {
+      updateReadingCache(targetReading, answers, isChecked);
+    }
     void getUserScopedKey(READING_PROGRESS_KEY)
       .then((pKey) =>
         AsyncStorage.setItem(
@@ -259,7 +312,7 @@ export default function ReadingScreen() {
       }
       const data = (await res.json()) as GeneratedReading;
       setReading(data);
-      persistReadingProgress(data.titleJa, {}, false);
+      persistReadingProgress(data.titleJa, {}, false, data);
       void refreshMembership();
     } catch {
       setErrorMsg('Hệ thống AI đang bận, vui lòng thử lại sau vài giây.');
@@ -656,13 +709,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   errorCard: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderRadius: nihongoTheme.radius.md,
     padding: 12,
     marginBottom: 12,
   },
   errorText: {
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '700',
     fontSize: 13,
   },
@@ -675,21 +728,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
   wordPillReviewed: {
     backgroundColor: nihongoTheme.colors.successBg,
-    borderColor: '#86EFAC',
+    borderColor: nihongoTheme.colors.successBorder,
   },
   wordPillCheck: {
     fontSize: 12,
     fontWeight: '900',
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
   },
   wordPillMain: {
     fontSize: 13,
@@ -706,10 +759,10 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textSecondary,
   },
   passageCard: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderRadius: nihongoTheme.radius.card,
     borderWidth: 1.2,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 18,
     gap: 14,
     marginBottom: 14,
@@ -750,7 +803,7 @@ const styles = StyleSheet.create({
   genreBadge: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: nihongoTheme.radius.pill,
@@ -758,7 +811,7 @@ const styles = StyleSheet.create({
   genreBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   passageTitle: {
     fontSize: 18,
@@ -780,7 +833,7 @@ const styles = StyleSheet.create({
     borderRadius: nihongoTheme.radius.pill,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
   },
   toolBtnActive: {
     backgroundColor: nihongoTheme.colors.accent,
@@ -809,7 +862,7 @@ const styles = StyleSheet.create({
   auxLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   auxKana: {
     fontSize: 13,
@@ -840,7 +893,7 @@ const styles = StyleSheet.create({
   scoreBadgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
   },
   questionBox: {
     backgroundColor: nihongoTheme.colors.surfaceSubtle,
@@ -868,12 +921,12 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.accentSoft,
   },
   optionCorrect: {
-    borderColor: '#22C55E',
+    borderColor: nihongoTheme.colors.success,
     backgroundColor: nihongoTheme.colors.successBg,
   },
   optionWrong: {
-    borderColor: '#EF4444',
-    backgroundColor: '#FEF2F2',
+    borderColor: nihongoTheme.colors.danger,
+    backgroundColor: nihongoTheme.colors.dangerBg,
   },
   optionText: {
     fontSize: 13,
@@ -882,34 +935,34 @@ const styles = StyleSheet.create({
   },
   explainText: {
     fontSize: 12,
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
     fontWeight: '600',
     lineHeight: 18,
   },
   srsDoneBox: {
     backgroundColor: nihongoTheme.colors.successBg,
     borderWidth: 1,
-    borderColor: '#86EFAC',
+    borderColor: nihongoTheme.colors.successBorder,
     borderRadius: nihongoTheme.radius.md,
     padding: 12,
   },
   srsDoneText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
     lineHeight: 19,
   },
   srsScheduleDetail: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#166534',
+    color: nihongoTheme.colors.accentDeep,
     marginTop: 4,
     lineHeight: 18,
   },
   srsManualBtn: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderWidth: 1,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     borderRadius: nihongoTheme.radius.button,
     paddingVertical: 11,
     alignItems: 'center',
@@ -917,7 +970,7 @@ const styles = StyleSheet.create({
   srsManualText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   emptyCard: {
     backgroundColor: nihongoTheme.colors.surface,
@@ -1006,9 +1059,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -1018,7 +1071,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     fontWeight: '700',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
     lineHeight: 18,
   },
 });

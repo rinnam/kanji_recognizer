@@ -75,6 +75,47 @@ export interface PublicGrammarSummaryResponse {
 const CATALOG_CACHE_KEY = 'kanji_smart_grammar_catalog_cache_v1';
 const SUMMARY_CACHE_KEY = 'kanji_smart_grammar_summary_cache_v1';
 
+let memoryGrammarCatalog: PublicGrammarCatalogResponse | null = null;
+let memoryGrammarSummary: PublicGrammarSummaryResponse | null = null;
+
+export function getCachedGrammarCatalogSync(): PublicGrammarCatalogResponse | null {
+  if (memoryGrammarCatalog) return memoryGrammarCatalog;
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const cachedRaw = window.localStorage.getItem(CATALOG_CACHE_KEY);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as PublicGrammarCatalogResponse;
+        if (parsed && Array.isArray(parsed.points)) {
+          memoryGrammarCatalog = parsed;
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return null;
+}
+
+export function getCachedGrammarSummarySync(): PublicGrammarSummaryResponse | null {
+  if (memoryGrammarSummary) return memoryGrammarSummary;
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const cachedRaw = window.localStorage.getItem(SUMMARY_CACHE_KEY);
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as PublicGrammarSummaryResponse;
+        if (parsed && typeof parsed.totalPoints === 'number') {
+          memoryGrammarSummary = parsed;
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return null;
+}
+
 function resolveApiBase(): string {
   return (
     libraryEndpoint ||
@@ -93,14 +134,18 @@ export async function fetchPublicGrammarCatalog(
     }
     const data = (await resp.json()) as PublicGrammarCatalogResponse;
     if (level === 'ALL') {
+      memoryGrammarCatalog = data;
       void AsyncStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(data)).catch(() => undefined);
     }
     return data;
   } catch (err) {
     if (level === 'ALL') {
+      if (memoryGrammarCatalog) return memoryGrammarCatalog;
       const cachedRaw = await AsyncStorage.getItem(CATALOG_CACHE_KEY).catch(() => null);
       if (cachedRaw) {
-        return JSON.parse(cachedRaw) as PublicGrammarCatalogResponse;
+        const parsed = JSON.parse(cachedRaw) as PublicGrammarCatalogResponse;
+        memoryGrammarCatalog = parsed;
+        return parsed;
       }
     }
     throw err instanceof Error ? err : new Error('Không thể kết nối máy chủ ngữ pháp.');
@@ -114,13 +159,17 @@ export async function fetchPublicGrammarSummary(): Promise<PublicGrammarSummaryR
       throw new Error(`HTTP ${resp.status}`);
     }
     const data = (await resp.json()) as PublicGrammarSummaryResponse;
+    memoryGrammarSummary = data;
     void AsyncStorage.setItem(SUMMARY_CACHE_KEY, JSON.stringify(data)).catch(() => undefined);
     return data;
   } catch {
+    if (memoryGrammarSummary) return memoryGrammarSummary;
     const cachedRaw = await AsyncStorage.getItem(SUMMARY_CACHE_KEY).catch(() => null);
     if (cachedRaw) {
       try {
-        return JSON.parse(cachedRaw) as PublicGrammarSummaryResponse;
+        const parsed = JSON.parse(cachedRaw) as PublicGrammarSummaryResponse;
+        memoryGrammarSummary = parsed;
+        return parsed;
       } catch {
         // ignore corrupt cache
       }

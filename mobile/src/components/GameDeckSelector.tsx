@@ -261,7 +261,7 @@ export function GameDeckSelector({
                   style={[
                     styles.modalRowItem,
                     value.folderIds.length === 0 && {
-                      backgroundColor: '#FFF7ED',
+                      backgroundColor: nihongoTheme.colors.accentSoft,
                       borderColor: accentColor,
                     },
                   ]}
@@ -281,7 +281,7 @@ export function GameDeckSelector({
                       style={[
                         styles.modalRowItem,
                         active && {
-                          backgroundColor: '#FFF7ED',
+                          backgroundColor: nihongoTheme.colors.accentSoft,
                           borderColor: accentColor,
                         },
                       ]}
@@ -475,14 +475,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: nihongoTheme.radius.pill,
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: nihongoTheme.colors.warningBorder,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
   resetFilterText: {
     fontSize: 11.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: nihongoTheme.colors.warningText,
   },
   modalTriggerBtn: {
     flexDirection: 'row',
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     justifyContent: 'flex-end',
   },
   modalSheet: {

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname, useRouter } from 'expo-router';
 import { nihongoTheme } from '../theme/nihongo-theme';
@@ -19,6 +19,52 @@ const TABS = [
   { key: 'lessons', label: 'Bài học', Icon: LessonsNavIcon, route: '/lessons' as const },
   { key: 'profile', label: 'Cá nhân', Icon: ProfileNavIcon, route: '/profile' as const },
 ];
+
+function DockTabItem({
+  tab,
+  active,
+  onPress,
+}: {
+  tab: (typeof TABS)[number];
+  active: boolean;
+  onPress: () => void;
+}) {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const prevActive = useRef(active);
+
+  useEffect(() => {
+    if (active && !prevActive.current) {
+      scaleAnim.setValue(0.9);
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        friction: 7,
+        tension: 150,
+        useNativeDriver: true,
+      }).start();
+    }
+    prevActive.current = active;
+  }, [active, scaleAnim]);
+
+  const color = active ? nihongoTheme.colors.accentHover : nihongoTheme.colors.textSecondary;
+  const IconComp = tab.Icon;
+
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={active ? { selected: true } : {}}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tabItem, pressed && styles.tabItemPressed]}
+    >
+      <Animated.View style={[styles.iconPill, active && styles.iconPillActive, { transform: [{ scale: scaleAnim }] }]}>
+        <IconComp size={20} color={color} active={active} />
+      </Animated.View>
+      <Text numberOfLines={1} style={[styles.label, active && styles.activeText]}>
+        {tab.label}
+      </Text>
+      {active ? <View style={styles.activeDot} /> : null}
+    </Pressable>
+  );
+}
 
 export function FloatingBottomDock() {
   const { width } = useWindowDimensions();
@@ -54,27 +100,17 @@ export function FloatingBottomDock() {
       <View style={styles.barInner} accessibilityRole="tablist">
         {TABS.map((tab) => {
           const active = isActive(tab.key);
-          const color = active ? nihongoTheme.colors.accentHover : nihongoTheme.colors.textSecondary;
-          const IconComp = tab.Icon;
           return (
-            <Pressable
+            <DockTabItem
               key={tab.key}
-              accessibilityRole="tab"
-              accessibilityState={active ? { selected: true } : {}}
+              tab={tab}
+              active={active}
               onPress={() => {
                 if (pathname !== tab.route) {
                   router.replace(tab.route);
                 }
               }}
-              style={styles.tabItem}
-            >
-              <View style={[styles.iconPill, active && styles.iconPillActive]}>
-                <IconComp size={20} color={color} active={active} />
-              </View>
-              <Text numberOfLines={1} style={[styles.label, active && styles.activeText]}>
-                {tab.label}
-              </Text>
-            </Pressable>
+            />
           );
         })}
       </View>
@@ -83,9 +119,9 @@ export function FloatingBottomDock() {
 }
 
 const topBarShadow = Platform.select<ViewStyle>({
-  web: { boxShadow: '0 -4px 16px rgba(30, 30, 30, 0.06)' } as ViewStyle,
+  web: { boxShadow: '0 -4px 16px rgba(21, 41, 30, 0.06)' } as ViewStyle,
   default: {
-    shadowColor: '#1E1E1E',
+    shadowColor: '#15291E',
     shadowOffset: { width: 0, height: -3 },
     shadowOpacity: 0.06,
     shadowRadius: 10,
@@ -117,7 +153,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 2,
-    gap: 3,
+    gap: 2,
+    ...nihongoTheme.motion.pressable,
+  },
+  tabItemPressed: {
+    opacity: 0.9,
+    transform: [{ scale: 0.94 }],
   },
   iconPill: {
     paddingHorizontal: 14,
@@ -137,5 +178,11 @@ const styles = StyleSheet.create({
   activeText: {
     color: nihongoTheme.colors.accentHover,
     fontWeight: '800',
+  },
+  activeDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: nihongoTheme.colors.highlight,
   },
 });
