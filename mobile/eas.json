@@ -15,6 +15,9 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_KANJI_API_BASE_URL": "https://kanji-nest-backend.onrender.com/api"
       }
     },
     "production": {}
