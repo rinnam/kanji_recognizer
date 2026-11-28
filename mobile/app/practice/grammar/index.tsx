@@ -30,6 +30,7 @@ import {
 import { nihongoTheme } from '../../../src/theme/nihongo-theme';
 import {
   fetchPublicGrammarCatalog,
+  getCachedGrammarCatalogSync,
   GRAMMAR_CATEGORIES,
   type GrammarBlitzQuestion,
   type GrammarCategory,
@@ -37,7 +38,7 @@ import {
   type JlptLevelFilter,
   type StarSentenceQuestion,
 } from '../../../src/features/grammar/grammar-api';
-import { getUserScopedKey } from '../../../src/features/auth/auth-store';
+import { getUserScopedKey, getUserScopedKeySync } from '../../../src/features/auth/auth-store';
 import { claimDailyGameReward } from '../../../src/features/membership/membership-store';
 import { recordMeaningfulStudyAction } from '../../../src/features/study-tracker/use-study-tracker';
 import { useIsMobilePhone } from '../../../src/utils/device';
@@ -56,11 +57,11 @@ const BLITZ_Q_LIMIT_SEC = 8;
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
 const LEVEL_COLORS: Record<'N5' | 'N4' | 'N3' | 'N2' | 'N1', { bg: string; text: string }> = {
-  N5: { bg: '#E8F5E9', text: '#1B873F' },
-  N4: { bg: '#E0F2FE', text: '#0369A1' },
-  N3: { bg: '#FFF3E6', text: '#EA7A1E' },
-  N2: { bg: '#EEF2FF', text: '#4F46E5' },
-  N1: { bg: '#FEF2F2', text: '#DC2626' },
+  N5: { bg: nihongoTheme.colors.successBg, text: nihongoTheme.colors.successText },
+  N4: { bg: nihongoTheme.colors.infoBg, text: nihongoTheme.colors.infoText },
+  N3: { bg: nihongoTheme.colors.warningBg, text: nihongoTheme.colors.warningText },
+  N2: { bg: nihongoTheme.colors.indigoBg, text: nihongoTheme.colors.indigoText },
+  N1: { bg: nihongoTheme.colors.dangerBg, text: nihongoTheme.colors.dangerText },
 };
 
 const CATEGORY_LABEL_MAP: Record<GrammarCategory, string> = Object.fromEntries(
@@ -78,6 +79,67 @@ function shuffleArray<T>(items: readonly T[]): T[] {
   return copy;
 }
 
+const cachedGrammarProgressByKey = new Map<string, Record<string, ProgressMark>>();
+const cachedGrammarBlitzBestByKey = new Map<string, number>();
+
+function readInitialGrammarProgressSync(): Record<string, ProgressMark> {
+  const scopedKey = getUserScopedKeySync(PROGRESS_KEY);
+  const inMem = cachedGrammarProgressByKey.get(scopedKey);
+  if (inMem) return inMem;
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(scopedKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, ProgressMark>;
+        if (parsed && typeof parsed === 'object') {
+          cachedGrammarProgressByKey.set(scopedKey, parsed);
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return {};
+}
+
+function readInitialBlitzBestSync(): number {
+  const scopedKey = getUserScopedKeySync(BLITZ_BEST_KEY);
+  const inMem = cachedGrammarBlitzBestByKey.get(scopedKey);
+  if (inMem !== undefined) return inMem;
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(scopedKey);
+      if (raw) {
+        const n = Number(raw);
+        if (Number.isFinite(n)) {
+          cachedGrammarBlitzBestByKey.set(scopedKey, n);
+          return n;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return 0;
+}
+
+function grammarCatalogSig(
+  points: readonly GrammarPoint[],
+  stars: readonly StarSentenceQuestion[],
+  particles: readonly GrammarBlitzQuestion[],
+  conjs: readonly GrammarBlitzQuestion[],
+): string {
+  return [
+    points.length,
+    points[0]?.id ?? '',
+    points[points.length - 1]?.id ?? '',
+    stars.length,
+    particles.length,
+    conjs.length,
+  ].join(':');
+}
+
 export default function GrammarPracticeScreen() {
   const router = useRouter();
   const isPhone = useIsMobilePhone();
@@ -87,26 +149,57 @@ export default function GrammarPracticeScreen() {
   );
   const [levelFilter, setLevelFilter] = useState<JlptLevelFilter>('ALL');
 
+  const initialCatalogRef = useRef<ReturnType<typeof getCachedGrammarCatalogSync> | undefined>(undefined);
+  if (initialCatalogRef.current === undefined) {
+    initialCatalogRef.current = getCachedGrammarCatalogSync();
+  }
+  const initialCatalog = initialCatalogRef.current;
+
   // Dynamic Catalog fetched from PostgreSQL via backend API
-  const [grammarPoints, setGrammarPoints] = useState<GrammarPoint[]>([]);
-  const [starSentences, setStarSentences] = useState<StarSentenceQuestion[]>([]);
-  const [particleBlitzQuestions, setParticleBlitzQuestions] = useState<GrammarBlitzQuestion[]>([]);
-  const [conjugationBlitzQuestions, setConjugationBlitzQuestions] = useState<GrammarBlitzQuestion[]>([]);
-  const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [grammarPoints, setGrammarPoints] = useState<GrammarPoint[]>(() => initialCatalog?.points ?? []);
+  const [starSentences, setStarSentences] = useState<StarSentenceQuestion[]>(
+    () => initialCatalog?.starSentences ?? [],
+  );
+  const [particleBlitzQuestions, setParticleBlitzQuestions] = useState<GrammarBlitzQuestion[]>(
+    () => initialCatalog?.particleBlitz ?? [],
+  );
+  const [conjugationBlitzQuestions, setConjugationBlitzQuestions] = useState<GrammarBlitzQuestion[]>(
+    () => initialCatalog?.conjugationBlitz ?? [],
+  );
+  const [loadingCatalog, setLoadingCatalog] = useState<boolean>(() => !initialCatalog);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const catalogSigRef = useRef<string>(
+    initialCatalog
+      ? grammarCatalogSig(
+          initialCatalog.points,
+          initialCatalog.starSentences,
+          initialCatalog.particleBlitz,
+          initialCatalog.conjugationBlitz,
+        )
+      : '',
+  );
 
   const loadGrammarCatalog = useCallback(async () => {
-    setCatalogError(null);
+    setCatalogError((prev) => (prev === null ? prev : null));
     try {
       const data = await fetchPublicGrammarCatalog('ALL');
-      setGrammarPoints(data.points);
-      setStarSentences(data.starSentences);
-      setParticleBlitzQuestions(data.particleBlitz);
-      setConjugationBlitzQuestions(data.conjugationBlitz);
+      const nextSig = grammarCatalogSig(
+        data.points,
+        data.starSentences,
+        data.particleBlitz,
+        data.conjugationBlitz,
+      );
+      if (nextSig !== catalogSigRef.current) {
+        catalogSigRef.current = nextSig;
+        setGrammarPoints(data.points);
+        setStarSentences(data.starSentences);
+        setParticleBlitzQuestions(data.particleBlitz);
+        setConjugationBlitzQuestions(data.conjugationBlitz);
+      }
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : 'Không tải được dữ liệu ngữ pháp.');
     } finally {
-      setLoadingCatalog(false);
+      setLoadingCatalog((prev) => (prev ? false : prev));
     }
   }, []);
 
@@ -121,7 +214,9 @@ export default function GrammarPracticeScreen() {
   const [categoryFilter, setCategoryFilter] = useState<'all' | GrammarCategory>('all');
   const [progressFilter, setProgressFilter] = useState<ProgressFilter>('all');
   const [filterModalOpen, setFilterModalOpen] = useState(false);
-  const [progressMap, setProgressMap] = useState<Record<string, ProgressMark>>({});
+  const [progressMap, setProgressMap] = useState<Record<string, ProgressMark>>(() =>
+    readInitialGrammarProgressSync(),
+  );
   const [visibleCount, setVisibleCount] = useState(18);
   const activeFilterCount = (categoryFilter !== 'all' ? 1 : 0) + (progressFilter !== 'all' ? 1 : 0);
 
@@ -170,7 +265,7 @@ export default function GrammarPracticeScreen() {
   const [blitzHearts, setBlitzHearts] = useState(3);
   const [blitzScore, setBlitzScore] = useState(0);
   const [blitzCombo, setBlitzCombo] = useState(0);
-  const [blitzBest, setBlitzBest] = useState(0);
+  const [blitzBest, setBlitzBest] = useState<number>(() => readInitialBlitzBestSync());
   const [blitzPicked, setBlitzPicked] = useState<string | null>(null);
   const [blitzTip, setBlitzTip] = useState<string | null>(null);
   const [blitzMissed, setBlitzMissed] = useState<GrammarBlitzQuestion[]>([]);
@@ -198,25 +293,35 @@ export default function GrammarPracticeScreen() {
   }, [params.tab]);
 
   useEffect(() => {
-    void getUserScopedKey(PROGRESS_KEY)
-      .then((k) => AsyncStorage.getItem(k))
-      .then((raw) => {
-        if (!raw) return;
-        try {
-          setProgressMap(JSON.parse(raw) as Record<string, ProgressMark>);
-        } catch {
-          // ignore
+    let active = true;
+    void Promise.all([getUserScopedKey(PROGRESS_KEY), getUserScopedKey(BLITZ_BEST_KEY)]).then(
+      async ([progKey, bestKey]) => {
+        const [progRaw, bestRaw] = await Promise.all([
+          AsyncStorage.getItem(progKey),
+          AsyncStorage.getItem(bestKey),
+        ]);
+        if (!active) return;
+        if (progRaw) {
+          try {
+            const parsed = JSON.parse(progRaw) as Record<string, ProgressMark>;
+            cachedGrammarProgressByKey.set(progKey, parsed);
+            const nextJson = JSON.stringify(parsed);
+            setProgressMap((prev) => (JSON.stringify(prev) === nextJson ? prev : parsed));
+          } catch {
+            // ignore
+          }
         }
-      });
-    void getUserScopedKey(BLITZ_BEST_KEY)
-      .then((k) => AsyncStorage.getItem(k))
-      .then((raw) => {
-        if (raw) {
-          const n = Number(raw);
-          if (Number.isFinite(n)) setBlitzBest(n);
+        if (bestRaw) {
+          const n = Number(bestRaw);
+          if (Number.isFinite(n)) {
+            cachedGrammarBlitzBestByKey.set(bestKey, n);
+            setBlitzBest((prev) => (prev === n ? prev : n));
+          }
         }
-      });
+      },
+    );
     return () => {
+      active = false;
       if (blitzFeedbackTimer.current) clearTimeout(blitzFeedbackTimer.current);
       if (starRafRef.current !== null && typeof cancelAnimationFrame !== 'undefined') {
         cancelAnimationFrame(starRafRef.current);
@@ -284,7 +389,10 @@ export default function GrammarPracticeScreen() {
     setProgressMap((prev) => {
       const next = { ...prev, [id]: status };
       void getUserScopedKey(PROGRESS_KEY)
-        .then((k) => AsyncStorage.setItem(k, JSON.stringify(next)))
+        .then((k) => {
+          cachedGrammarProgressByKey.set(k, next);
+          return AsyncStorage.setItem(k, JSON.stringify(next));
+        })
         .catch(() => undefined);
       return next;
     });
@@ -825,9 +933,9 @@ export default function GrammarPracticeScreen() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const starTimerColor = starTimeRatio > 0.5 ? '#1B873F' : starTimeRatio > 0.25 ? '#D97706' : '#DC2626';
+  const starTimerColor = starTimeRatio > 0.5 ? nihongoTheme.colors.success : starTimeRatio > 0.25 ? nihongoTheme.colors.warning : nihongoTheme.colors.danger;
 
-  const blitzTimerColor = blitzQTimeRatio > 0.5 ? '#1B873F' : blitzQTimeRatio > 0.25 ? '#D97706' : '#DC2626';
+  const blitzTimerColor = blitzQTimeRatio > 0.5 ? nihongoTheme.colors.success : blitzQTimeRatio > 0.25 ? nihongoTheme.colors.warning : nihongoTheme.colors.danger;
 
   const filterProgressPct =
     filteredPoints.length > 0
@@ -860,9 +968,9 @@ export default function GrammarPracticeScreen() {
             }}
           >
             {key === 'star' ? (
-              <StarPuzzleIcon size={14} color={activeTab === key ? '#FFFFFF' : '#D97706'} />
+              <StarPuzzleIcon size={14} color={activeTab === key ? '#FFFFFF' : nihongoTheme.colors.warning} />
             ) : key === 'blitz' ? (
-              <LightningBoltIcon size={14} color={activeTab === key ? '#FFFFFF' : '#4F46E5'} />
+              <LightningBoltIcon size={14} color={activeTab === key ? '#FFFFFF' : nihongoTheme.colors.indigo} />
             ) : null}
             <Text style={[styles.tabText, activeTab === key && styles.tabTextActive]} numberOfLines={1}>
               {label}
@@ -1281,7 +1389,7 @@ export default function GrammarPracticeScreen() {
                         setStarReflexMode(v);
                         if (v) resetStarTimer();
                       }}
-                      trackColor={{ false: '#E5DDD4', true: '#D97706' }}
+                      trackColor={{ false: nihongoTheme.colors.trackNeutral, true: nihongoTheme.colors.warning }}
                     />
                   </View>
                   <Text style={styles.scoreLabel}>Điểm: {starScore}</Text>
@@ -1304,7 +1412,7 @@ export default function GrammarPracticeScreen() {
                   <SmoothProgressBar
                     progress={starTimerAnim}
                     color={starTimerColor}
-                    trackColor="#F2EBE3"
+                    trackColor={nihongoTheme.colors.trackNeutral}
                     height={7}
                     borderRadius={5}
                   />
@@ -1458,7 +1566,7 @@ export default function GrammarPracticeScreen() {
                 ))}
               </View>
 
-              <Pressable style={[styles.primaryBtn, { backgroundColor: '#4F46E5' }]} onPress={startBlitz}>
+              <Pressable style={[styles.primaryBtn, { backgroundColor: nihongoTheme.colors.indigo }]} onPress={startBlitz}>
                 <Text style={styles.primaryBtnText}>Bắt đầu 60 giây</Text>
               </Pressable>
             </View>
@@ -1508,7 +1616,7 @@ export default function GrammarPracticeScreen() {
                       <HeartIcon
                         key={i}
                         size={14}
-                        color={i < blitzHearts ? '#DC2626' : '#D6CCC2'}
+                        color={i < blitzHearts ? nihongoTheme.colors.danger : nihongoTheme.colors.trackNeutral}
                         filled={i < blitzHearts}
                       />
                     ))}
@@ -1540,7 +1648,7 @@ export default function GrammarPracticeScreen() {
                 <SmoothProgressBar
                   progress={blitzQTimerAnim}
                   color={blitzTimerColor}
-                  trackColor="#F2EBE3"
+                  trackColor={nihongoTheme.colors.trackNeutral}
                   height={7}
                   borderRadius={5}
                 />
@@ -1601,7 +1709,7 @@ export default function GrammarPracticeScreen() {
               <Text style={styles.doneScore}>Kỷ lục cá nhân: {blitzBest} điểm</Text>
               {blitzKsMsg ? (
                 <View style={styles.ksBanner}>
-                  <CoinKsIcon size={15} color={nihongoTheme.colors.accentHover} />
+                  <CoinKsIcon size={15} color={nihongoTheme.colors.warningText} />
                   <Text style={styles.ksBannerText}>{blitzKsMsg}</Text>
                 </View>
               ) : null}
@@ -1627,7 +1735,7 @@ export default function GrammarPracticeScreen() {
                   <Text style={styles.outlineBtnText}>Đổi chế độ</Text>
                 </Pressable>
                 <Pressable
-                  style={[styles.primaryBtn, { flex: 1, backgroundColor: '#4F46E5' }]}
+                  style={[styles.primaryBtn, { flex: 1, backgroundColor: nihongoTheme.colors.indigo }]}
                   onPress={startBlitz}
                 >
                   <Text style={styles.primaryBtnText}>Chơi lại 60s</Text>
@@ -1741,7 +1849,7 @@ const styles = StyleSheet.create({
   },
   libProgressFill: {
     height: '100%',
-    backgroundColor: '#1B873F',
+    backgroundColor: nihongoTheme.colors.success,
     borderRadius: 4,
   },
   quickGameBtn: {
@@ -1820,7 +1928,7 @@ const styles = StyleSheet.create({
   },
   filterModalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(20, 16, 12, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -1918,7 +2026,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   progChipActive: {
-    backgroundColor: '#1E1E1E',
+    backgroundColor: nihongoTheme.colors.textPrimary,
   },
   progChipText: {
     fontSize: 11.5,
@@ -2093,13 +2201,13 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   floatOk: {
-    backgroundColor: '#1B873F',
+    backgroundColor: nihongoTheme.colors.success,
   },
   floatFast: {
-    backgroundColor: '#4F46E5',
+    backgroundColor: nihongoTheme.colors.indigo,
   },
   floatMiss: {
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   floatPopupText: {
     color: '#FFFFFF',
@@ -2107,9 +2215,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   comboPill: {
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 9,
     paddingVertical: 3,
@@ -2117,7 +2225,7 @@ const styles = StyleSheet.create({
   comboText: {
     fontSize: 11.5,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   starRightHud: {
     flexDirection: 'row',
@@ -2155,8 +2263,8 @@ const styles = StyleSheet.create({
   fastBonusHint: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#4F46E5',
-    backgroundColor: '#EEF2FF',
+    color: nihongoTheme.colors.indigoText,
+    backgroundColor: nihongoTheme.colors.indigoBg,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: nihongoTheme.radius.pill,
@@ -2209,7 +2317,7 @@ const styles = StyleSheet.create({
   },
   slotBoxStar: {
     borderColor: nihongoTheme.colors.accent,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.accentSoft,
   },
   slotBoxFilled: {
     borderStyle: 'solid',
@@ -2220,8 +2328,8 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.successBg,
   },
   slotWrong: {
-    borderColor: '#DC2626',
-    backgroundColor: '#FEF2F2',
+    borderColor: nihongoTheme.colors.danger,
+    backgroundColor: nihongoTheme.colors.dangerBg,
   },
   slotText: {
     fontSize: 14,
@@ -2273,7 +2381,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.successBg,
   },
   feedbackBad: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
   },
   feedbackTitle: {
     fontSize: 13.5,
@@ -2303,10 +2411,10 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   primaryBtnTextDisabled: {
-    color: '#7C6D60',
+    color: nihongoTheme.colors.textMuted,
   },
   btnDisabled: {
-    backgroundColor: '#E5DDD4',
+    backgroundColor: nihongoTheme.colors.trackNeutral,
     opacity: 1,
   },
   outlineBtn: {
@@ -2340,9 +2448,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -2351,7 +2459,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   label: {
     fontSize: 13,
@@ -2382,8 +2490,8 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   hudFever: {
-    backgroundColor: '#FFF7ED',
-    borderColor: nihongoTheme.colors.accent,
+    backgroundColor: nihongoTheme.colors.warningBg,
+    borderColor: nihongoTheme.colors.warning,
   },
   hudText: {
     fontSize: 13,
@@ -2393,7 +2501,7 @@ const styles = StyleSheet.create({
   stopText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   blitzPrompt: {
     fontSize: 22,
@@ -2447,8 +2555,8 @@ const styles = StyleSheet.create({
     borderColor: nihongoTheme.colors.successText,
   },
   blitzChoiceBad: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.dangerBg,
+    borderColor: nihongoTheme.colors.danger,
   },
   blitzChoiceText: {
     flex: 1,
@@ -2471,7 +2579,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   missedRow: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderRadius: 12,
     padding: 10,
     gap: 3,
@@ -2483,7 +2591,7 @@ const styles = StyleSheet.create({
   },
   missedAns: {
     fontSize: 12,
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '600',
   },
   cardPhone: {

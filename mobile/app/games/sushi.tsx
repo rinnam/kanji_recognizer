@@ -63,7 +63,12 @@ interface SushiPlate {
 }
 
 const SUSHI_BEST_KEY = 'kanji_smart_sushi_best_v1';
-const PLATE_COLORS = ['#EA580C', '#E11D48', '#0D9488', '#D97706'];
+const PLATE_COLORS = [
+  nihongoTheme.colors.accent,
+  nihongoTheme.colors.danger,
+  nihongoTheme.colors.teal,
+  nihongoTheme.colors.warning,
+];
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const MIN_PLATE_GAP_PX = 195;
 const EXIT_X = -170;
@@ -213,7 +218,7 @@ const OrderCountdownBadge = memo(function OrderCountdownBadge({
   }, [running, orderRunId, limitSec]);
 
   const ratio = limitSec > 0 ? secLeft / limitSec : 0;
-  const timerColor = ratio > 0.5 ? '#1B873F' : ratio > 0.25 ? '#D97706' : '#DC2626';
+  const timerColor = ratio > 0.5 ? nihongoTheme.colors.success : ratio > 0.25 ? nihongoTheme.colors.warning : nihongoTheme.colors.danger;
 
   return (
     <View style={styles.orderTimerTextWrap}>
@@ -261,13 +266,13 @@ const OrderProgressBar = memo(function OrderProgressBar({
     };
   }, [running, orderRunId, limitSec, orderTimerAnim]);
 
-  const barColor = zone === 'high' ? '#1B873F' : zone === 'mid' ? '#D97706' : '#DC2626';
+  const barColor = zone === 'high' ? nihongoTheme.colors.success : zone === 'mid' ? nihongoTheme.colors.warning : nihongoTheme.colors.danger;
 
   return (
     <SmoothProgressBar
       progress={orderTimerAnim}
       color={barColor}
-      trackColor="#FDEBD6"
+      trackColor={nihongoTheme.colors.trackNeutral}
       height={6}
       borderRadius={4}
       style={{ marginTop: 3 }}
@@ -912,7 +917,7 @@ export default function KaitenSushiScreen() {
         }
         rightSlot={
           <View style={styles.headerBadge}>
-            <SushiPlateIcon size={15} color="#0D9488" />
+            <SushiPlateIcon size={15} color={nihongoTheme.colors.teal} />
             <Text style={styles.headerBadgeText}>{orderLimitSec}s/đơn</Text>
           </View>
         }
@@ -925,7 +930,7 @@ export default function KaitenSushiScreen() {
             folders={folders}
             value={deckSelection}
             onChange={handleDeckChange}
-            accentColor="#0D9488"
+            accentColor={nihongoTheme.colors.teal}
           />
 
           <Text style={styles.label}>Tốc độ băng chuyền &amp; Thời gian mỗi đơn</Text>
@@ -954,7 +959,7 @@ export default function KaitenSushiScreen() {
             <Switch
               value={showKana}
               onValueChange={setShowKana}
-              trackColor={{ false: '#E5DDD4', true: '#0D9488' }}
+              trackColor={{ false: nihongoTheme.colors.trackNeutral, true: nihongoTheme.colors.teal }}
             />
           </View>
 
@@ -1022,7 +1027,7 @@ export default function KaitenSushiScreen() {
                   <HeartIcon
                     key={i}
                     size={16}
-                    color={i < hearts ? '#DC2626' : '#D6CCC2'}
+                    color={i < hearts ? nihongoTheme.colors.danger : nihongoTheme.colors.trackNeutral}
                     filled={i < hearts}
                   />
                 ))}
@@ -1117,7 +1122,7 @@ export default function KaitenSushiScreen() {
 
           {ksMsg ? (
             <View style={styles.ksBanner}>
-              <CoinKsIcon size={15} color={nihongoTheme.colors.accentHover} />
+              <CoinKsIcon size={15} color={nihongoTheme.colors.warningText} />
               <Text style={styles.ksBannerText}>{ksMsg}</Text>
             </View>
           ) : null}
@@ -1167,9 +1172,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: nihongoTheme.colors.tealBg,
     borderWidth: 1,
-    borderColor: '#99F6E4',
+    borderColor: nihongoTheme.colors.tealBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 11,
     paddingVertical: 6,
@@ -1177,7 +1182,7 @@ const styles = StyleSheet.create({
   headerBadgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#0D9488',
+    color: nihongoTheme.colors.teal,
   },
   card: {
     backgroundColor: nihongoTheme.colors.surface,
@@ -1190,7 +1195,7 @@ const styles = StyleSheet.create({
     ...nihongoTheme.shadow.card,
   },
   cardFever: {
-    borderColor: '#F59E0B',
+    borderColor: nihongoTheme.colors.warning,
     borderWidth: 1.5,
   },
   label: {
@@ -1210,7 +1215,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.chipNeutralBg,
   },
   chipActive: {
-    backgroundColor: '#0D9488',
+    backgroundColor: nihongoTheme.colors.teal,
   },
   chipText: {
     fontWeight: '700',
@@ -1246,7 +1251,7 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textSecondary,
   },
   primaryBtn: {
-    backgroundColor: '#0D9488',
+    backgroundColor: nihongoTheme.colors.teal,
     borderRadius: nihongoTheme.radius.button,
     paddingVertical: 13,
     paddingHorizontal: 16,
@@ -1275,9 +1280,9 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textPrimary,
   },
   broadNotice: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: nihongoTheme.colors.tealBg,
     borderWidth: 1,
-    borderColor: '#99F6E4',
+    borderColor: nihongoTheme.colors.tealBorder,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -1285,26 +1290,26 @@ const styles = StyleSheet.create({
   broadNoticeText: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: '#0D9488',
+    color: nihongoTheme.colors.teal,
   },
   floatPopup: {
     position: 'absolute',
     alignSelf: 'center',
     top: 10,
     zIndex: 20,
-    backgroundColor: '#0D9488',
+    backgroundColor: nihongoTheme.colors.teal,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
   floatFever: {
-    backgroundColor: '#D97706',
+    backgroundColor: nihongoTheme.colors.warning,
   },
   floatSpeed: {
-    backgroundColor: '#4F46E5',
+    backgroundColor: nihongoTheme.colors.indigo,
   },
   floatMiss: {
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   floatPopupText: {
     color: '#FFFFFF',
@@ -1334,9 +1339,9 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textPrimary,
   },
   feverPill: {
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: nihongoTheme.colors.warning,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -1344,12 +1349,12 @@ const styles = StyleSheet.create({
   feverText: {
     fontSize: 11.5,
     fontWeight: '800',
-    color: '#B45309',
+    color: nihongoTheme.colors.warningText,
   },
   comboPill: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: nihongoTheme.colors.tealBg,
     borderWidth: 1,
-    borderColor: '#99F6E4',
+    borderColor: nihongoTheme.colors.tealBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 9,
     paddingVertical: 3,
@@ -1357,12 +1362,12 @@ const styles = StyleSheet.create({
   comboText: {
     fontSize: 11.5,
     fontWeight: '800',
-    color: '#0D9488',
+    color: nihongoTheme.colors.teal,
   },
   stopText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   orderBubble: {
     flexDirection: 'row',
@@ -1371,7 +1376,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.accentSoft,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 13,
   },
   orderHeaderRow: {
@@ -1407,7 +1412,7 @@ const styles = StyleSheet.create({
   },
   orderTimerTrack: {
     height: 6,
-    backgroundColor: '#FDEBD6',
+    backgroundColor: nihongoTheme.colors.trackNeutral,
     borderRadius: 4,
     overflow: 'hidden',
     marginTop: 3,
@@ -1426,8 +1431,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   beltShellFever: {
-    borderColor: '#F59E0B',
-    backgroundColor: '#FFF7ED',
+    borderColor: nihongoTheme.colors.warning,
+    backgroundColor: nihongoTheme.colors.warningBg,
   },
   laneTrack: {
     height: 86,
@@ -1496,9 +1501,9 @@ const styles = StyleSheet.create({
   },
   plateInnerRing: {
     borderRadius: 30,
-    backgroundColor: '#FFFDF9',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#EFE6DC',
+    borderColor: nihongoTheme.colors.borderLight,
     paddingHorizontal: 14,
     paddingVertical: 6,
     alignItems: 'center',
@@ -1536,15 +1541,15 @@ const styles = StyleSheet.create({
   summarySub: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#0D9488',
+    color: nihongoTheme.colors.teal,
   },
   ksBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -1553,7 +1558,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12.5,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   missedBox: {
     gap: 8,
@@ -1562,7 +1567,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -1574,7 +1579,7 @@ const styles = StyleSheet.create({
   },
   missedMean: {
     fontSize: 12.5,
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   sectionGapPhone: {
     gap: 8,

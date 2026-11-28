@@ -105,7 +105,7 @@ export default function CreateKotobaRoomScreen() {
           <Switch
             value={isPrivate}
             onValueChange={setIsPrivate}
-            trackColor={{ false: '#E5DDD4', true: nihongoTheme.colors.accent }}
+            trackColor={{ false: nihongoTheme.colors.trackNeutral, true: nihongoTheme.colors.accent }}
           />
         </View>
 

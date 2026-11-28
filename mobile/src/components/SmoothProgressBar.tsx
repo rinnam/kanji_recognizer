@@ -1,5 +1,6 @@
 import React, { memo, useMemo, useState } from 'react';
 import { Animated, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { nihongoTheme } from '../theme/nihongo-theme';
 
 interface SmoothProgressBarProps {
   progress: Animated.Value;
@@ -13,7 +14,7 @@ interface SmoothProgressBarProps {
 export const SmoothProgressBar = memo(function SmoothProgressBar({
   progress,
   color,
-  trackColor = '#F4F2EF',
+  trackColor = nihongoTheme.colors.trackNeutral,
   height = 7,
   borderRadius = 5,
   style,

@@ -55,10 +55,42 @@ import { useIsMobilePhone } from '../../src/utils/device';
 const DAILY_CHALLENGE_KEY = 'kanji_nest_daily_challenge_v2';
 
 const SKILLS = [
-  { key: 'listening', title: 'Nghe', desc: 'Hội thoại và phát âm', Icon: HeadphonesSkillIcon, route: '/practice/listening' as const },
-  { key: 'speaking', title: 'Nói', desc: 'Luyện nói theo tình huống', Icon: SpeakingSkillIcon, route: '/practice/speaking' as const },
-  { key: 'reading', title: 'Đọc', desc: 'Đoạn văn theo cấp độ', Icon: ReadingSkillIcon, route: '/practice/reading' as const },
-  { key: 'writing', title: 'Viết', desc: 'Kana, Kanji và viết câu', Icon: WritingSkillIcon, route: '/practice/writing' as const },
+  {
+    key: 'listening',
+    title: 'Nghe',
+    desc: 'Hội thoại và phát âm',
+    Icon: HeadphonesSkillIcon,
+    iconBg: nihongoTheme.colors.infoBg,
+    iconColor: nihongoTheme.colors.infoText,
+    route: '/practice/listening' as const,
+  },
+  {
+    key: 'speaking',
+    title: 'Nói',
+    desc: 'Luyện nói theo tình huống',
+    Icon: SpeakingSkillIcon,
+    iconBg: nihongoTheme.colors.highlightSoft,
+    iconColor: nihongoTheme.colors.highlightHover,
+    route: '/practice/speaking' as const,
+  },
+  {
+    key: 'reading',
+    title: 'Đọc',
+    desc: 'Đoạn văn theo cấp độ',
+    Icon: ReadingSkillIcon,
+    iconBg: nihongoTheme.colors.accentSoft,
+    iconColor: nihongoTheme.colors.accentHover,
+    route: '/practice/reading' as const,
+  },
+  {
+    key: 'writing',
+    title: 'Viết',
+    desc: 'Kana, Kanji và viết câu',
+    Icon: WritingSkillIcon,
+    iconBg: nihongoTheme.colors.indigoBg,
+    iconColor: nihongoTheme.colors.indigoText,
+    route: '/practice/writing' as const,
+  },
 ];
 
 export default function HomeScreen() {
@@ -366,7 +398,7 @@ export default function HomeScreen() {
           <Text style={styles.cardTitle}>Mục tiêu hôm nay</Text>
           <View style={styles.goalBadgesRow}>
             <View style={styles.ksRewardBadge}>
-              <CoinKsIcon size={12} color={nihongoTheme.colors.accentHover} />
+              <CoinKsIcon size={12} color={nihongoTheme.colors.warningText} />
               <Text style={styles.ksRewardBadgeText}>+{membership.todayGoalStatus.rewardKs} KS</Text>
             </View>
             <View style={styles.softBadge}>
@@ -383,7 +415,7 @@ export default function HomeScreen() {
         <View style={styles.streakHintRow}>
           <FlameStreakIcon
             size={15}
-            color={study.streakActiveToday ? nihongoTheme.colors.accent : nihongoTheme.colors.textMuted}
+            color={study.streakActiveToday ? nihongoTheme.colors.highlight : nihongoTheme.colors.textMuted}
           />
           <Text style={styles.streakHintText}>
             {study.streakActiveToday
@@ -444,9 +476,9 @@ export default function HomeScreen() {
         </View>
 
         <View style={[styles.kpiRow, isPhone && styles.kpiRowPhone]}>
-          <View style={[styles.kpiBox, isPhone && styles.kpiBoxPhone]}>
-            <Text style={styles.kpiValue}>{study.currentStreak}</Text>
-            <Text style={[styles.kpiLabel, isPhone && styles.kpiLabelPhone]}>Ngày liên tiếp</Text>
+          <View style={[styles.kpiBox, styles.kpiBoxHighlight, isPhone && styles.kpiBoxPhone]}>
+            <Text style={[styles.kpiValue, styles.kpiValueHighlight]}>{study.currentStreak}</Text>
+            <Text style={[styles.kpiLabel, styles.kpiLabelHighlight, isPhone && styles.kpiLabelPhone]}>Ngày liên tiếp</Text>
           </View>
           <View style={[styles.kpiBox, isPhone && styles.kpiBoxPhone]}>
             <Text style={styles.kpiValue}>{displayedYearDays}</Text>
@@ -454,9 +486,9 @@ export default function HomeScreen() {
               {year === currentYear ? 'Ngày đã học' : `Ngày học (${year})`}
             </Text>
           </View>
-          <View style={[styles.kpiBox, isPhone && styles.kpiBoxPhone]}>
-            <Text style={styles.kpiValue}>{study.longestStreak}</Text>
-            <Text style={[styles.kpiLabel, isPhone && styles.kpiLabelPhone]}>Chuỗi dài nhất</Text>
+          <View style={[styles.kpiBox, styles.kpiBoxGold, isPhone && styles.kpiBoxPhone]}>
+            <Text style={[styles.kpiValue, styles.kpiValueGold]}>{study.longestStreak}</Text>
+            <Text style={[styles.kpiLabel, styles.kpiLabelGold, isPhone && styles.kpiLabelPhone]}>Chuỗi dài nhất</Text>
           </View>
         </View>
 
@@ -483,12 +515,12 @@ export default function HomeScreen() {
                 const cell = heatmapCells[colIdx * 7 + rowIdx];
                 const bg =
                   cell?.level === 3
-                    ? '#1B873F'
+                    ? '#146C38'
                     : cell?.level === 2
-                      ? '#4CAF50'
+                      ? '#2EA05B'
                       : cell?.level === 1
-                        ? '#A5D6A7'
-                        : '#F3EEE8';
+                        ? '#9FD6B5'
+                        : nihongoTheme.colors.surfaceMuted;
                 return <View key={colIdx} style={[styles.heatmapCell, { backgroundColor: bg }]} />;
               })}
             </View>
@@ -507,7 +539,10 @@ export default function HomeScreen() {
                 : 'Chưa có bộ thẻ nào đang học.'}
             </Text>
           </View>
-          <Pressable style={styles.primaryBtn} onPress={() => router.push('/practice/flashcard-quiz')}>
+          <Pressable
+            style={({ pressed }) => [styles.primaryBtn, pressed && styles.cardPressed]}
+            onPress={() => router.push('/practice/flashcard-quiz')}
+          >
             <Text style={styles.primaryBtnText}>Tiếp tục flashcard</Text>
           </Pressable>
         </View>
@@ -517,7 +552,7 @@ export default function HomeScreen() {
             <View style={styles.rowBetween}>
               <Text style={styles.cardTitle}>Thử thách hôm nay</Text>
               <View style={styles.ksRewardBadge}>
-                <CoinKsIcon size={12} color={nihongoTheme.colors.accentHover} />
+                <CoinKsIcon size={12} color={nihongoTheme.colors.warningText} />
                 <Text style={styles.ksRewardBadgeText}>Tới 30+ KS</Text>
               </View>
             </View>
@@ -530,7 +565,12 @@ export default function HomeScreen() {
             </Text>
           </View>
           <Pressable
-            style={[styles.primaryBtn, !canStartChallenge && styles.disabledBtn]}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              styles.highlightBtn,
+              !canStartChallenge && styles.disabledBtn,
+              pressed && canStartChallenge && styles.cardPressed,
+            ]}
             disabled={!canStartChallenge}
             onPress={startChallenge}
           >
@@ -542,11 +582,17 @@ export default function HomeScreen() {
       </View>
 
       {/* Quick Vocabulary & Grammar Bars */}
-      <Pressable style={styles.quickVocabBar} onPress={() => router.push('/lessons')}>
+      <Pressable
+        style={({ pressed }) => [styles.quickVocabBar, pressed && styles.cardPressed]}
+        onPress={() => router.push('/lessons')}
+      >
         <Text style={styles.quickVocabText}>Bài học từ vựng</Text>
         <Text style={styles.quickVocabArrow}>→</Text>
       </Pressable>
-      <Pressable style={styles.quickVocabBar} onPress={() => router.push('/practice/grammar')}>
+      <Pressable
+        style={({ pressed }) => [styles.quickVocabBar, pressed && styles.cardPressed]}
+        onPress={() => router.push('/practice/grammar')}
+      >
         <Text style={styles.quickVocabText}>Ngữ pháp JLPT &amp; Game Xếp câu ★</Text>
         <Text style={styles.quickVocabArrow}>→</Text>
       </Pressable>
@@ -554,7 +600,10 @@ export default function HomeScreen() {
       {/* Skill Grid */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Luyện kỹ năng</Text>
-        <Pressable style={styles.outlinePill} onPress={() => router.push('/games')}>
+        <Pressable
+          style={({ pressed }) => [styles.outlinePill, pressed && styles.cardPressed]}
+          onPress={() => router.push('/games')}
+        >
           <Text style={styles.outlinePillText}>Trung tâm Game</Text>
         </Pressable>
       </View>
@@ -575,10 +624,11 @@ export default function HomeScreen() {
           return (
             <Pressable
               key={skill.key}
-              style={[
+              style={({ pressed }) => [
                 styles.skillCard,
                 isPhone && styles.skillCardPhone,
                 lockedOnPhone && styles.skillCardLocked,
+                pressed && styles.cardPressed,
               ]}
               onPress={() => {
                 if (lockedOnPhone) {
@@ -589,11 +639,11 @@ export default function HomeScreen() {
               }}
             >
               <View style={styles.rowBetween}>
-                <View style={styles.skillBadge}>
+                <View style={[styles.skillBadge, !lockedOnPhone && { backgroundColor: skill.iconBg }]}>
                   {lockedOnPhone ? (
                     <LockClosedIcon size={20} color={nihongoTheme.colors.textMuted} />
                   ) : (
-                    <SkillIcon size={22} color={nihongoTheme.colors.accentHover} />
+                    <SkillIcon size={22} color={skill.iconColor} />
                   )}
                 </View>
                 {lockedOnPhone ? (
@@ -612,7 +662,10 @@ export default function HomeScreen() {
       </View>
 
       {/* Study Plan Banner */}
-      <Pressable style={styles.planBanner} onPress={() => router.push('/plan')}>
+      <Pressable
+        style={({ pressed }) => [styles.planBanner, pressed && styles.cardPressed]}
+        onPress={() => router.push('/plan')}
+      >
         <View style={styles.planLeft}>
           <Text style={styles.planEyebrow}>HỌC CÙNG MOMO</Text>
           <Text style={styles.planTitle}>Một lộ trình vừa sức dành cho bạn</Text>
@@ -743,6 +796,14 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     alignItems: 'center',
     justifyContent: 'center',
+    ...nihongoTheme.motion.pressable,
+  },
+  highlightBtn: {
+    backgroundColor: nihongoTheme.colors.highlight,
+  },
+  cardPressed: {
+    opacity: 0.92,
+    transform: [{ scale: 0.985 }],
   },
   disabledBtn: {
     backgroundColor: nihongoTheme.colors.accentDisabled,
@@ -758,13 +819,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   softBadge: {
-    backgroundColor: nihongoTheme.colors.accentSoft,
+    backgroundColor: nihongoTheme.colors.warningBg,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: nihongoTheme.radius.pill,
   },
   softBadgeText: {
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
     fontWeight: '800',
     fontSize: 13,
   },
@@ -796,6 +857,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.surfaceSubtle,
     alignItems: 'center',
     justifyContent: 'center',
+    ...nihongoTheme.motion.pressable,
   },
   yearBtnText: {
     fontSize: 16,
@@ -818,15 +880,33 @@ const styles = StyleSheet.create({
     padding: 12,
     alignItems: 'center',
   },
+  kpiBoxHighlight: {
+    backgroundColor: nihongoTheme.colors.highlightSoft,
+  },
+  kpiBoxGold: {
+    backgroundColor: nihongoTheme.colors.warningBg,
+  },
   kpiValue: {
     fontSize: 20,
     fontWeight: '800',
     color: nihongoTheme.colors.successText,
   },
+  kpiValueHighlight: {
+    color: nihongoTheme.colors.highlightHover,
+  },
+  kpiValueGold: {
+    color: nihongoTheme.colors.warningText,
+  },
   kpiLabel: {
     fontSize: 12,
     color: nihongoTheme.colors.successText,
     marginTop: 2,
+  },
+  kpiLabelHighlight: {
+    color: nihongoTheme.colors.highlightHover,
+  },
+  kpiLabelGold: {
+    color: nihongoTheme.colors.warningText,
   },
   heatmapPlaceholder: {
     gap: 4,
@@ -874,6 +954,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   quickVocabText: {
     fontSize: 15,
@@ -897,13 +978,16 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textPrimary,
   },
   outlinePill: {
-    backgroundColor: nihongoTheme.colors.accentSoft,
+    backgroundColor: nihongoTheme.colors.warningBg,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 7,
+    ...nihongoTheme.motion.pressable,
   },
   outlinePillText: {
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
     fontWeight: '700',
     fontSize: 13,
   },
@@ -923,6 +1007,7 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 6,
     ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   skillBadge: {
     width: 44,
@@ -946,14 +1031,16 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textSecondary,
   },
   planBanner: {
-    backgroundColor: nihongoTheme.colors.accentSoft,
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderRadius: nihongoTheme.radius.card,
     borderWidth: 1,
-    borderColor: nihongoTheme.colors.accentPill,
+    borderColor: nihongoTheme.colors.warningBorder,
     padding: 18,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   planLeft: {
     gap: 4,
@@ -963,7 +1050,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.8,
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   planTitle: {
     fontSize: 16,
@@ -972,7 +1059,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(20, 16, 12, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
@@ -1111,9 +1198,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 9,
     paddingVertical: 3,
@@ -1121,7 +1208,7 @@ const styles = StyleSheet.create({
   ksRewardBadgeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   antiAfkStrip: {
     flexDirection: 'row',

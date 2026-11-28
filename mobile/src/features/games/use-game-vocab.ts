@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FolderDto, VocabularyDto } from '../../../../packages/contracts/src/study';
 import { libraryEndpoint, loadLibrary } from '../../library-source';
 import { sampleLibrary } from '../../sample-library';
-import { readServerCache, saveServerCache } from '../../workspace-storage';
+import { getCachedServerLibrarySync, readServerCache, saveServerCache } from '../../workspace-storage';
 
 export type SrsFocusMode = 'all' | 'due' | 'new_learning';
 
@@ -334,10 +334,41 @@ export function selectGameDeck(
   };
 }
 
+function vocabSignature(
+  folders: readonly FolderDto[],
+  words: readonly VocabularyDto[],
+): string {
+  return (
+    `${folders.length}:${words.length}:` +
+    folders.map((f) => `${f.id}@${f.updatedAt}`).join('|') +
+    ':' +
+    words.map((w) => `${w.id}@${w.updatedAt}`).join('|')
+  );
+}
+
 export function useGameVocabulary() {
-  const [words, setWords] = useState<VocabularyDto[]>(FALLBACK_VOCAB);
-  const [folders, setFolders] = useState<FolderDto[]>(sampleLibrary.folders);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState<{
+    words: VocabularyDto[];
+    folders: FolderDto[];
+    loading: boolean;
+  }>(() => {
+    const cached = getCachedServerLibrarySync(libraryEndpoint);
+    if (cached) {
+      const liveWords = cached.vocabularies.filter((v) => !v.deletedAt);
+      if (liveWords.length >= 4) {
+        return {
+          words: liveWords,
+          folders: cached.folders.filter((f) => !f.deletedAt),
+          loading: false,
+        };
+      }
+    }
+    return {
+      words: FALLBACK_VOCAB,
+      folders: sampleLibrary.folders,
+      loading: true,
+    };
+  });
 
   useEffect(() => {
     let active = true;
@@ -363,12 +394,23 @@ export function useGameVocabulary() {
             liveFolders = pulled.folders.filter((f) => !f.deletedAt);
           }
         }
-        if (active && liveWords.length >= 4) {
-          setWords(liveWords);
-          setFolders(liveFolders);
+        if (active) {
+          setState((prev) => {
+            if (liveWords.length < 4) {
+              return prev.loading ? { ...prev, loading: false } : prev;
+            }
+            const nextSig = vocabSignature(liveFolders, liveWords);
+            const prevSig = vocabSignature(prev.folders, prev.words);
+            if (!prev.loading && nextSig === prevSig) {
+              return prev;
+            }
+            return { words: liveWords, folders: liveFolders, loading: false };
+          });
         }
-      } finally {
-        if (active) setLoading(false);
+      } catch {
+        if (active) {
+          setState((prev) => (prev.loading ? { ...prev, loading: false } : prev));
+        }
       }
     };
     void load();
@@ -377,5 +419,5 @@ export function useGameVocabulary() {
     };
   }, []);
 
-  return { words, folders, loading };
+  return state;
 }

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { nihongoTheme } from '../theme/nihongo-theme';
 import { useIsMobilePhone } from '../utils/device';
 
@@ -7,32 +7,60 @@ export function FloatingUtilityDock() {
   const isPhone = useIsMobilePhone();
   const [collapsed, setCollapsed] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
+  const pillAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    pillAnim.setValue(0.86);
+    Animated.timing(pillAnim, {
+      toValue: 1,
+      duration: 170,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [collapsed, pillAnim]);
 
   // Hide floating corner pill on mobile phones so it never overlaps bottom dock or action buttons
   if (isPhone) return null;
 
+  const animatedPillStyle = {
+    opacity: pillAnim,
+    transform: [{ scale: pillAnim }],
+  };
+
   if (collapsed) {
     return (
-      <View style={styles.container}>
-        <Pressable style={styles.collapsedBtn} onPress={() => setCollapsed(false)} accessibilityLabel="Mở tiện ích">
+      <Animated.View style={[styles.container, animatedPillStyle]}>
+        <Pressable
+          style={({ pressed }) => [styles.collapsedBtn, pressed && styles.pressed]}
+          onPress={() => setCollapsed(false)}
+          accessibilityLabel="Mở tiện ích"
+        >
           <Text style={styles.collapsedText}>⋯</Text>
         </Pressable>
-      </View>
+      </Animated.View>
     );
   }
 
   return (
     <>
-      <View style={styles.container}>
+      <Animated.View style={[styles.container, animatedPillStyle]}>
         <View style={styles.pill}>
-          <Pressable style={styles.iconBtn} onPress={() => setHelpOpen(true)} accessibilityLabel="Hướng dẫn">
+          <Pressable
+            style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+            onPress={() => setHelpOpen(true)}
+            accessibilityLabel="Hướng dẫn"
+          >
             <Text style={styles.iconText}>?</Text>
           </Pressable>
-          <Pressable style={styles.closeBtn} onPress={() => setCollapsed(true)} accessibilityLabel="Ẩn tiện ích">
+          <Pressable
+            style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+            onPress={() => setCollapsed(true)}
+            accessibilityLabel="Ẩn tiện ích"
+          >
             <Text style={styles.closeText}>×</Text>
           </Pressable>
         </View>
-      </View>
+      </Animated.View>
 
       <Modal visible={helpOpen} transparent animationType="fade" onRequestClose={() => setHelpOpen(false)}>
         <View style={styles.modalOverlay}>
@@ -45,7 +73,10 @@ export function FloatingUtilityDock() {
               • Học đủ tối thiểu 1 phút mỗi ngày để giữ chuỗi ngày liên tiếp!
             </Text>
             <Text style={styles.modalHint}>Mở nút ? để xem lại phím tắt bất cứ lúc nào.</Text>
-            <Pressable style={styles.primaryBtn} onPress={() => setHelpOpen(false)}>
+            <Pressable
+              style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+              onPress={() => setHelpOpen(false)}
+            >
               <Text style={styles.primaryBtnText}>Đã hiểu</Text>
             </Pressable>
           </View>
@@ -81,6 +112,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.accentSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    ...nihongoTheme.motion.pressable,
   },
   iconText: {
     color: nihongoTheme.colors.accentHover,
@@ -93,6 +125,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    ...nihongoTheme.motion.pressable,
   },
   closeText: {
     color: nihongoTheme.colors.textSecondary,
@@ -109,15 +142,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...nihongoTheme.shadow.dock,
+    ...nihongoTheme.motion.pressable,
   },
   collapsedText: {
     color: nihongoTheme.colors.textPrimary,
     fontWeight: '700',
     fontSize: 16,
   },
+  pressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.94 }],
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(20, 16, 12, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
@@ -161,6 +199,7 @@ const styles = StyleSheet.create({
     borderRadius: nihongoTheme.radius.button,
     paddingVertical: 12,
     alignItems: 'center',
+    ...nihongoTheme.motion.pressable,
   },
   primaryBtnText: {
     color: '#FFFFFF',

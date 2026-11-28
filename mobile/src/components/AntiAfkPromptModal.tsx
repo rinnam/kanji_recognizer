@@ -48,7 +48,7 @@ export function AntiAfkPromptModal() {
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(30, 30, 30, 0.42)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   pauseBtn: {
     alignSelf: 'center',

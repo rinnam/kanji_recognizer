@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   primaryBtn: {
     backgroundColor: nihongoTheme.colors.accent,

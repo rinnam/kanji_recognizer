@@ -203,7 +203,7 @@ export function AiFlashcardModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(28, 25, 23, 0.35)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 18,
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   pickBtn: {
     backgroundColor: nihongoTheme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.accentBorder,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: nihongoTheme.radius.pill,
@@ -263,7 +263,7 @@ const styles = StyleSheet.create({
   clearLink: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   textarea: {
     minHeight: 88,
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   primaryBtn: {
     backgroundColor: nihongoTheme.colors.accent,
@@ -310,10 +310,10 @@ const styles = StyleSheet.create({
     maxHeight: 190,
   },
   previewItem: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     padding: 10,
     marginBottom: 6,
     gap: 3,
@@ -331,14 +331,14 @@ const styles = StyleSheet.create({
   previewSino: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   previewMean: {
     fontSize: 12,
     color: nihongoTheme.colors.textSecondary,
   },
   saveAllBtn: {
-    backgroundColor: '#15803D',
+    backgroundColor: nihongoTheme.colors.accentHover,
     borderRadius: nihongoTheme.radius.button,
     paddingVertical: 11,
     alignItems: 'center',

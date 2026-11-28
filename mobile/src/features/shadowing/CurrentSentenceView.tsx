@@ -18,14 +18,14 @@ interface CurrentSentenceViewProps {
 }
 
 const POS_COLORS: Record<string, { border: string; bg: string; text: string }> = {
-  particle: { border: '#0891B2', bg: '#ECFEFF', text: '#0E7490' },
-  noun: { border: '#2563EB', bg: '#EFF6FF', text: '#1D4ED8' },
-  verb: { border: '#059669', bg: '#ECFDF5', text: '#047857' },
-  adjective: { border: '#DB2777', bg: '#FDF2F8', text: '#BE123C' },
-  adverb: { border: '#D97706', bg: '#FFFBEB', text: '#B45309' },
-  conjunction: { border: '#7C3AED', bg: '#F5F3FF', text: '#6D28D9' },
-  symbol: { border: '#9CA3AF', bg: '#F9FAFB', text: '#4B5563' },
-  other: { border: '#6B7280', bg: '#F9FAFB', text: '#4B5563' },
+  particle: { border: '#0E7490', bg: '#EBF6F8', text: '#0E5F76' },
+  noun: { border: '#2F6396', bg: '#EDF4FA', text: '#234E78' },
+  verb: { border: '#188547', bg: '#EAF7EF', text: '#136B39' },
+  adjective: { border: '#B84A6F', bg: '#FDF1F5', text: '#963657' },
+  adverb: { border: '#B7791F', bg: '#FDF8E8', text: '#8F5B0B' },
+  conjunction: { border: '#645394', bg: '#F3F0FA', text: '#4E3E7A' },
+  symbol: { border: '#8CA396', bg: '#F4F9F5', text: '#476152' },
+  other: { border: '#8CA396', bg: '#F4F9F5', text: '#476152' },
 };
 
 const POS_VI_MAP: Record<string, string> = {
@@ -147,7 +147,7 @@ export function CurrentSentenceView({
             onPress={onToggleLoop}
             accessibilityLabel={isLooping ? 'Tắt lặp câu' : 'Lặp câu'}
           >
-            <RepeatIcon size={15} color={isLooping ? '#FFFFFF' : '#6E6055'} />
+            <RepeatIcon size={15} color={isLooping ? '#FFFFFF' : nihongoTheme.colors.textSecondary} />
           </Pressable>
 
           <Pressable
@@ -155,7 +155,7 @@ export function CurrentSentenceView({
             onPress={onReplayLine}
             accessibilityLabel="Nghe lại câu này"
           >
-            <ResetIcon size={15} color="#6E6055" />
+            <ResetIcon size={15} color={nihongoTheme.colors.textSecondary} />
           </Pressable>
 
           <Pressable

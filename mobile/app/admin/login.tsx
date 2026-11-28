@@ -53,7 +53,7 @@ export default function AdminLoginScreen() {
             value={email}
             onChangeText={setEmail}
             placeholder="Email quản trị viên"
-            placeholderTextColor="#71717A"
+            placeholderTextColor="#6F8778"
             autoCapitalize="none"
             keyboardType="email-address"
             style={styles.input}
@@ -62,7 +62,7 @@ export default function AdminLoginScreen() {
             value={password}
             onChangeText={setPassword}
             placeholder="Mật khẩu"
-            placeholderTextColor="#71717A"
+            placeholderTextColor="#6F8778"
             secureTextEntry
             onSubmitEditing={() => void handleAdminLogin()}
             style={styles.input}
@@ -92,7 +92,7 @@ export default function AdminLoginScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#111113',
+    backgroundColor: '#0D1912',
   },
   flex: {
     flex: 1,
@@ -108,10 +108,10 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
-    backgroundColor: '#18181B',
+    backgroundColor: '#132219',
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#27272A',
+    borderColor: '#243B2D',
     padding: 26,
     gap: 12,
   },
@@ -124,25 +124,25 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#F48A34',
+    backgroundColor: '#188547',
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     fontSize: 21,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#F4FAF6',
     textAlign: 'center',
   },
   input: {
-    backgroundColor: '#09090B',
+    backgroundColor: '#0B150F',
     borderWidth: 1,
-    borderColor: '#27272A',
+    borderColor: '#243B2D',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
-    color: '#FAFAFA',
+    color: '#F4FAF6',
   },
   errorText: {
     fontSize: 13,
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     color: '#FCA5A5',
   },
   primaryBtn: {
-    backgroundColor: '#F48A34',
+    backgroundColor: '#188547',
     borderRadius: 12,
     paddingVertical: 13,
     alignItems: 'center',
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   backText: {
-    color: '#A1A1AA',
+    color: '#9BB3A5',
     fontWeight: '600',
     fontSize: 12,
   },

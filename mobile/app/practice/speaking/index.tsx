@@ -142,19 +142,27 @@ async function assetToBase64(uri: string): Promise<string> {
   return FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
 }
 
+let cachedSpeakingScenarios: ScenarioItem[] | null = null;
+
 export default function SpeakingLobbyScreen() {
   const router = useRouter();
   const { summary, tier, ksBalance, refresh: refreshMembership } = useMembership();
-  const [scenarios, setScenarios] = useState<ScenarioItem[]>(FALLBACK_SCENARIOS);
+  const [scenarios, setScenarios] = useState<ScenarioItem[]>(
+    () => cachedSpeakingScenarios ?? FALLBACK_SCENARIOS,
+  );
   const [categoryTab, setCategoryTab] = useState<'interview' | 'roleplay'>('interview');
-  const [selectedId, setSelectedId] = useState<string>('it_engineer');
-  const [cvText, setCvText] = useState<string>(FALLBACK_SCENARIOS[0]!.defaultCv);
+  const [selectedId, setSelectedId] = useState<string>(
+    () => (cachedSpeakingScenarios ?? FALLBACK_SCENARIOS)[0]?.id ?? 'it_engineer',
+  );
+  const [cvText, setCvText] = useState<string>(
+    () => (cachedSpeakingScenarios ?? FALLBACK_SCENARIOS)[0]?.defaultCv ?? '',
+  );
   const [cvFileName, setCvFileName] = useState<string | null>(null);
   const [cvFocusTopics, setCvFocusTopics] = useState<string[]>([]);
   const [parsingCv, setParsingCv] = useState(false);
   const [startingBusy, setStartingBusy] = useState(false);
   const [cvError, setCvError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(() => cachedSpeakingScenarios === null);
   const [paywallModal, setPaywallModal] = useState<{
     open: boolean;
     title: string;
@@ -178,20 +186,32 @@ export default function SpeakingLobbyScreen() {
   };
 
   useEffect(() => {
+    let active = true;
     const base = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
     void fetch(`${base}/interview/scenarios`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { scenarios?: ScenarioItem[] } | null) => {
-        if (data?.scenarios && data.scenarios.length > 0) {
-          setScenarios(data.scenarios);
-          setSelectedId(data.scenarios[0]!.id);
-          setCvText(data.scenarios[0]!.defaultCv);
-        }
+        if (!active || !data?.scenarios || data.scenarios.length === 0) return;
+        const nextList = data.scenarios;
+        cachedSpeakingScenarios = nextList;
+        const nextJson = JSON.stringify(nextList);
+        setScenarios((prev) => (JSON.stringify(prev) === nextJson ? prev : nextList));
+        setSelectedId((prev) => {
+          if (nextList.some((s) => s.id === prev)) return prev;
+          const first = nextList[0]!;
+          setCvText(first.defaultCv);
+          return first.id;
+        });
       })
       .catch(() => {
         // use fallback scenarios
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading((prev) => (prev ? false : prev));
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleSelectScenario = (item: ScenarioItem) => {
@@ -358,7 +378,7 @@ export default function SpeakingLobbyScreen() {
         </View>
         <View style={styles.memberActions}>
           <Pressable style={styles.ksChipBtn} onPress={() => router.push('/billing?tab=shop')}>
-            <CoinKsIcon size={14} color={nihongoTheme.colors.accentHover} />
+            <CoinKsIcon size={14} color={nihongoTheme.colors.warningText} />
             <Text style={styles.ksChipText}>{ksBalance.toLocaleString('vi-VN')} KS</Text>
           </Pressable>
           <Pressable style={styles.upgradeSmallBtn} onPress={() => router.push('/billing?tab=plans')}>
@@ -637,10 +657,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   bannerCard: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderRadius: nihongoTheme.radius.card,
     borderWidth: 1.2,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 16,
     gap: 6,
     marginBottom: 16,
@@ -676,7 +696,7 @@ const styles = StyleSheet.create({
   },
   scenarioCardActive: {
     borderColor: nihongoTheme.colors.accent,
-    backgroundColor: '#FFFBF5',
+    backgroundColor: nihongoTheme.colors.accentSoft,
   },
   cardTop: {
     flexDirection: 'row',
@@ -749,7 +769,7 @@ const styles = StyleSheet.create({
   uploadBtn: {
     backgroundColor: nihongoTheme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.accentBorder,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: nihongoTheme.radius.pill,
@@ -787,7 +807,7 @@ const styles = StyleSheet.create({
   parsedBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
   },
   topicsWrap: {
     flexDirection: 'row',
@@ -795,9 +815,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   topicChip: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: nihongoTheme.radius.pill,
@@ -805,12 +825,12 @@ const styles = StyleSheet.create({
   topicText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   cvErrorText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   cvHint: {
     fontSize: 12,
@@ -898,9 +918,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 11,
     paddingVertical: 7,
@@ -908,7 +928,7 @@ const styles = StyleSheet.create({
   ksChipText: {
     fontSize: 12,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   upgradeSmallBtn: {
     backgroundColor: nihongoTheme.colors.accent,
@@ -923,7 +943,7 @@ const styles = StyleSheet.create({
   },
   scenarioCardLocked: {
     opacity: 0.85,
-    backgroundColor: '#FAF7F3',
+    backgroundColor: nihongoTheme.colors.surfaceMuted,
   },
   cardTopLeft: {
     flexDirection: 'row',
@@ -961,7 +981,7 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(30, 30, 30, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,

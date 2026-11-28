@@ -128,7 +128,7 @@ export function HandwritingModal({
 
     window.KanjiCanvas.init(canvasId);
     if (window.KanjiCanvas.strokeColors) {
-      window.KanjiCanvas.strokeColors = new Array(60).fill('#1E1E1E');
+      window.KanjiCanvas.strokeColors = new Array(60).fill('#15291E');
     }
 
     // Auto-recognize on mouseup or touchend
@@ -191,7 +191,7 @@ export function HandwritingModal({
             ) : loadError ? (
               <View style={styles.loadingBox}>
                 <View style={styles.errorRow}>
-                  <AlertCircleIcon size={16} color="#DC2626" />
+                  <AlertCircleIcon size={16} color={nihongoTheme.colors.dangerText} />
                   <Text style={styles.errorText}>{loadError}</Text>
                 </View>
               </View>
@@ -213,14 +213,14 @@ export function HandwritingModal({
                 style={{
                   width: '280px',
                   height: '280px',
-                  backgroundColor: '#FFFDF9',
+                  backgroundColor: '#FBFDFB',
                   border: `2px solid ${nihongoTheme.colors.borderWarm}`,
                   borderRadius: '16px',
                   cursor: 'crosshair',
                   touchAction: 'none',
                   backgroundImage: `
-                    linear-gradient(to right, transparent 49.5%, #EBE4DC 49.5%, #EBE4DC 50.5%, transparent 50.5%),
-                    linear-gradient(to bottom, transparent 49.5%, #EBE4DC 49.5%, #EBE4DC 50.5%, transparent 50.5%)
+                    linear-gradient(to right, transparent 49.5%, #DCE8DF 49.5%, #DCE8DF 50.5%, transparent 50.5%),
+                    linear-gradient(to bottom, transparent 49.5%, #DCE8DF 49.5%, #DCE8DF 50.5%, transparent 50.5%)
                   `,
                 }}
               />
@@ -229,8 +229,8 @@ export function HandwritingModal({
                   style={{
                     position: 'absolute',
                     pointerEvents: 'none',
-                    color: '#8A8078',
-                    backgroundColor: 'rgba(255, 253, 249, 0.94)',
+                    color: nihongoTheme.colors.textMuted,
+                    backgroundColor: 'rgba(251, 253, 251, 0.94)',
                     padding: '4px 10px',
                     borderRadius: '8px',
                     fontSize: '13px',
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
   },
   card: {
     width: '100%',
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 13,
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '600',
   },
   errorRow: {

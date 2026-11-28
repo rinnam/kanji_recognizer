@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { libraryEndpoint } from '../../library-source';
 
 export type AuthPortal = 'user' | 'admin';
@@ -105,6 +106,27 @@ export async function readAdminSession(): Promise<AuthSession | null> {
     cachedAdminSession = null;
     return null;
   }
+}
+
+export function getUserScopedKeySync(baseKey: string): string {
+  if (cachedSession !== undefined) {
+    return `${baseKey}:${cachedSession?.user.id || 'guest'}`;
+  }
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(AUTH_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as AuthSession;
+        if (parsed?.user?.id) {
+          cachedSession = parsed;
+          return `${baseKey}:${parsed.user.id}`;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return `${baseKey}:guest`;
 }
 
 export async function getUserScopedKey(baseKey: string): Promise<string> {

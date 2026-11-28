@@ -1196,7 +1196,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
-  itemRowHidden: { opacity: 0.72, backgroundColor: '#F4F4F5' },
+  itemRowHidden: { opacity: 0.72, backgroundColor: adminTheme.colors.chipBg },
   itemLeft: { flex: 1, minWidth: 220, gap: 4 },
   badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   levelBadge: {
