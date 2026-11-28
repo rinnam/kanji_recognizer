@@ -125,8 +125,8 @@ export default function ProfileScreen() {
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Số dư ví</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <CoinKsIcon size={15} color={nihongoTheme.colors.accentHover} />
-                <Text style={[styles.infoValue, { color: nihongoTheme.colors.accentHover }]}>
+                <CoinKsIcon size={15} color={nihongoTheme.colors.warning} />
+                <Text style={[styles.infoValue, { color: nihongoTheme.colors.warningText }]}>
                   {ksBalance.toLocaleString('vi-VN')} KS
                 </Text>
               </View>
@@ -142,7 +142,7 @@ export default function ProfileScreen() {
               </View>
             ) : null}
           </View>
-          <Pressable style={styles.primaryBtn} onPress={() => router.push('/billing')}>
+          <Pressable style={[styles.primaryBtn, styles.highlightBtn]} onPress={() => router.push('/billing')}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <CrownIcon size={15} color="#FFFFFF" />
               <Text style={styles.primaryBtnText}>Quản lý gói &amp; Đổi Xu KS →</Text>
@@ -260,13 +260,13 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textSecondary,
   },
   roleBadge: {
-    backgroundColor: nihongoTheme.colors.accentSoft,
+    backgroundColor: nihongoTheme.colors.highlightSoft,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 10,
     paddingVertical: 3,
   },
   roleBadgeText: {
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.highlightHover,
     fontWeight: '800',
     fontSize: 11,
   },
@@ -349,6 +349,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
   },
+  highlightBtn: {
+    backgroundColor: nihongoTheme.colors.highlight,
+  },
   primaryBtnText: {
     color: '#FFFFFF',
     fontWeight: '700',
@@ -367,15 +370,15 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   dangerBtn: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: nihongoTheme.colors.dangerBorder,
     borderRadius: nihongoTheme.radius.button,
     paddingVertical: 11,
     alignItems: 'center',
   },
   dangerBtnText: {
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '700',
     fontSize: 13,
   },

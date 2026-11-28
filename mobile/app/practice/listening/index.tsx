@@ -23,6 +23,7 @@ import { VideoCatalogView } from '../../../src/features/shadowing/VideoCatalogVi
 import {
   deleteMyShadowingVideoApi,
   fetchShadowingCatalog,
+  getCachedShadowingCatalogSync,
   saveMyShadowingVideoApi,
 } from '../../../src/features/shadowing/video-library-store';
 import {
@@ -41,20 +42,34 @@ export default function ListeningScreen() {
   // Screen mode: 'catalog' shows the list of videos + custom link input; 'player' shows the shadowing workspace
   const [screenMode, setScreenMode] = useState<'catalog' | 'player'>('catalog');
 
+  const initialCatalogRef = useRef<ReturnType<typeof getCachedShadowingCatalogSync> | undefined>(undefined);
+  if (initialCatalogRef.current === undefined) {
+    initialCatalogRef.current = getCachedShadowingCatalogSync();
+  }
+  const initialCatalog = initialCatalogRef.current;
+
   const [activeScope, setActiveScope] = useState<'all' | 'mine'>('all');
-  const [adminVideos, setAdminVideos] = useState<SampleVideoItem[]>([]);
-  const [myVideos, setMyVideos] = useState<SampleVideoItem[]>([]);
-  const [catalogLoading, setCatalogLoading] = useState<boolean>(true);
+  const [adminVideos, setAdminVideos] = useState<SampleVideoItem[]>(() => initialCatalog?.adminVideos ?? []);
+  const [myVideos, setMyVideos] = useState<SampleVideoItem[]>(() => initialCatalog?.myVideos ?? []);
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(() => !initialCatalog);
   const [deletingVideoId, setDeletingVideoId] = useState<string | null>(null);
   const [deleteConfirmVideo, setDeleteConfirmVideo] = useState<SampleVideoItem | null>(null);
 
   const loadCatalog = useCallback(async () => {
     try {
       const data = await fetchShadowingCatalog();
-      setAdminVideos(data.adminVideos);
-      setMyVideos(data.myVideos);
+      setAdminVideos((prev) => {
+        const prevSig = prev.map((v) => `${v.videoId}|${v.title}`).join(',');
+        const nextSig = data.adminVideos.map((v) => `${v.videoId}|${v.title}`).join(',');
+        return prevSig === nextSig ? prev : data.adminVideos;
+      });
+      setMyVideos((prev) => {
+        const prevSig = prev.map((v) => `${v.videoId}|${v.title}`).join(',');
+        const nextSig = data.myVideos.map((v) => `${v.videoId}|${v.title}`).join(',');
+        return prevSig === nextSig ? prev : data.myVideos;
+      });
     } finally {
-      setCatalogLoading(false);
+      setCatalogLoading((prev) => (prev ? false : prev));
     }
   }, []);
 
@@ -798,7 +813,7 @@ const styles = StyleSheet.create({
   },
   transcriptOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     justifyContent: 'flex-end',
   },
   transcriptOverlayDesktop: {
@@ -985,7 +1000,7 @@ const styles = StyleSheet.create({
   },
   deleteOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(24, 24, 27, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
@@ -1024,7 +1039,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: nihongoTheme.radius.button,
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   confirmDeleteText: {
     fontSize: 13,

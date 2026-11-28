@@ -25,6 +25,8 @@ const VOCAB_SHORTCUTS = [
     title: 'Bài học từ vựng',
     desc: 'Theo cấp độ JLPT',
     Icon: LessonsNavIcon,
+    iconBg: nihongoTheme.colors.accentSoft,
+    iconColor: nihongoTheme.colors.accentHover,
     route: '/lessons' as const,
   },
   {
@@ -32,6 +34,8 @@ const VOCAB_SHORTCUTS = [
     title: 'Flashcard & Quiz',
     desc: 'Ôn tập SRS mỗi ngày',
     Icon: PracticeNavIcon,
+    iconBg: nihongoTheme.colors.highlightSoft,
+    iconColor: nihongoTheme.colors.highlightHover,
     route: '/practice/flashcard-quiz' as const,
   },
 ];
@@ -43,10 +47,42 @@ const GAME_HUB = {
 };
 
 const CORE_SKILLS = [
-  { key: 'listening', title: 'Nghe', desc: 'Luyện nghe & Shadowing', Icon: HeadphonesSkillIcon, route: '/practice/listening' as const },
-  { key: 'speaking', title: 'Nói', desc: 'Hội thoại & Phỏng vấn AI', Icon: SpeakingSkillIcon, route: '/practice/speaking' as const },
-  { key: 'reading', title: 'Đọc', desc: 'Thư viện bài đọc JLPT', Icon: ReadingSkillIcon, route: '/practice/reading' as const },
-  { key: 'writing', title: 'Viết', desc: 'Luyện viết & sửa kính ngữ AI', Icon: WritingSkillIcon, route: '/practice/writing' as const },
+  {
+    key: 'listening',
+    title: 'Nghe',
+    desc: 'Luyện nghe & Shadowing',
+    Icon: HeadphonesSkillIcon,
+    iconBg: nihongoTheme.colors.infoBg,
+    iconColor: nihongoTheme.colors.infoText,
+    route: '/practice/listening' as const,
+  },
+  {
+    key: 'speaking',
+    title: 'Nói',
+    desc: 'Hội thoại & Phỏng vấn AI',
+    Icon: SpeakingSkillIcon,
+    iconBg: nihongoTheme.colors.highlightSoft,
+    iconColor: nihongoTheme.colors.highlightHover,
+    route: '/practice/speaking' as const,
+  },
+  {
+    key: 'reading',
+    title: 'Đọc',
+    desc: 'Thư viện bài đọc JLPT',
+    Icon: ReadingSkillIcon,
+    iconBg: nihongoTheme.colors.accentSoft,
+    iconColor: nihongoTheme.colors.accentHover,
+    route: '/practice/reading' as const,
+  },
+  {
+    key: 'writing',
+    title: 'Viết',
+    desc: 'Luyện viết & sửa kính ngữ AI',
+    Icon: WritingSkillIcon,
+    iconBg: nihongoTheme.colors.indigoBg,
+    iconColor: nihongoTheme.colors.indigoText,
+    route: '/practice/writing' as const,
+  },
 ];
 
 const GRAMMAR_SKILL = {
@@ -55,6 +91,8 @@ const GRAMMAR_SKILL = {
   desc: 'JLPT N5–N1 & Game ★',
   desktopDesc: 'Thư viện mẫu câu JLPT N5–N1 & Game Xếp câu ★',
   Icon: GrammarSkillIcon,
+  iconBg: nihongoTheme.colors.warningBg,
+  iconColor: nihongoTheme.colors.warningText,
   route: '/practice/grammar' as const,
 };
 
@@ -82,8 +120,8 @@ export default function PracticeScreen() {
         ]}
         onPress={() => router.push(skill.route)}
       >
-        <View style={styles.iconCircle}>
-          <SkillIcon size={22} color={nihongoTheme.colors.accentHover} />
+        <View style={[styles.iconCircle, { backgroundColor: skill.iconBg }]}>
+          <SkillIcon size={22} color={skill.iconColor} />
         </View>
         <Text style={styles.skillTitle}>{skill.title}</Text>
         <Text style={styles.skillDesc}>{skill.desc}</Text>
@@ -107,8 +145,8 @@ export default function PracticeScreen() {
                   style={({ pressed }) => [styles.vocabShortcutCard, pressed && styles.cardPressed]}
                   onPress={() => router.push(item.route)}
                 >
-                  <View style={styles.smallIconCircle}>
-                    <IconComp size={18} color={nihongoTheme.colors.accentHover} />
+                  <View style={[styles.smallIconCircle, { backgroundColor: item.iconBg }]}>
+                    <IconComp size={18} color={item.iconColor} />
                   </View>
                   <Text style={styles.vocabShortcutTitle}>{item.title}</Text>
                   <Text style={styles.vocabShortcutDesc}>{item.desc}</Text>
@@ -122,18 +160,18 @@ export default function PracticeScreen() {
             onPress={() => router.push(GAME_HUB.route)}
           >
             <View style={styles.gameIconCircle}>
-              <TrophyArenaIcon size={20} color={nihongoTheme.colors.accentHover} />
+              <TrophyArenaIcon size={20} color={nihongoTheme.colors.warning} />
             </View>
             <View style={styles.bannerMeta}>
               <Text style={styles.vocabShortcutTitle}>{GAME_HUB.title}</Text>
               <Text style={styles.vocabShortcutDesc}>{GAME_HUB.desc}</Text>
             </View>
             <View style={styles.bannerRightGroup}>
-              <View style={styles.ksPill}>
-                <CoinKsIcon size={12} color={nihongoTheme.colors.accentHover} />
-                <Text style={styles.ksPillText}>+Xu KS</Text>
+              <View style={[styles.ksPill, styles.gameKsPill]}>
+                <CoinKsIcon size={12} color={nihongoTheme.colors.highlightHover} />
+                <Text style={[styles.ksPillText, styles.gameKsPillText]}>+Xu KS</Text>
               </View>
-              <ChevronRightIcon size={16} color={nihongoTheme.colors.accentHover} />
+              <ChevronRightIcon size={16} color={nihongoTheme.colors.warningText} />
             </View>
           </Pressable>
         </View>
@@ -147,8 +185,8 @@ export default function PracticeScreen() {
                 style={({ pressed }) => [styles.vocabDesktopCard, pressed && styles.cardPressed]}
                 onPress={() => router.push(item.route)}
               >
-                <View style={styles.smallIconCircle}>
-                  <IconComp size={18} color={nihongoTheme.colors.accentHover} />
+                <View style={[styles.smallIconCircle, { backgroundColor: item.iconBg }]}>
+                  <IconComp size={18} color={item.iconColor} />
                 </View>
                 <Text style={styles.vocabShortcutTitle}>{item.title}</Text>
                 <Text style={styles.vocabShortcutDesc}>{item.desc}</Text>
@@ -161,12 +199,12 @@ export default function PracticeScreen() {
             onPress={() => router.push(GAME_HUB.route)}
           >
             <View style={styles.cardTopRow}>
-              <View style={styles.smallIconCircle}>
-                <TrophyArenaIcon size={18} color={nihongoTheme.colors.accentHover} />
+              <View style={[styles.smallIconCircle, styles.gameSmallIconCircle]}>
+                <TrophyArenaIcon size={18} color={nihongoTheme.colors.warning} />
               </View>
-              <View style={styles.ksPill}>
-                <CoinKsIcon size={12} color={nihongoTheme.colors.accentHover} />
-                <Text style={styles.ksPillText}>+Xu KS</Text>
+              <View style={[styles.ksPill, styles.gameKsPill]}>
+                <CoinKsIcon size={12} color={nihongoTheme.colors.highlightHover} />
+                <Text style={[styles.ksPillText, styles.gameKsPillText]}>+Xu KS</Text>
               </View>
             </View>
             <Text style={styles.vocabShortcutTitle}>{GAME_HUB.title}</Text>
@@ -217,8 +255,8 @@ export default function PracticeScreen() {
             style={({ pressed }) => [styles.grammarWideCard, pressed && styles.cardPressed]}
             onPress={() => router.push(GRAMMAR_SKILL.route)}
           >
-            <View style={[styles.iconCircle, styles.bannerIconCircle]}>
-              <GrammarSkillIcon size={22} color={nihongoTheme.colors.accentHover} />
+            <View style={[styles.iconCircle, styles.bannerIconCircle, { backgroundColor: GRAMMAR_SKILL.iconBg }]}>
+              <GrammarSkillIcon size={22} color={GRAMMAR_SKILL.iconColor} />
             </View>
             <View style={styles.bannerMeta}>
               <Text style={styles.skillTitle}>{GRAMMAR_SKILL.title}</Text>
@@ -226,7 +264,7 @@ export default function PracticeScreen() {
             </View>
             <View style={styles.ctaPill}>
               <Text style={styles.ctaPillText}>Luyện ngay</Text>
-              <ChevronRightIcon size={15} color={nihongoTheme.colors.accentHover} />
+              <ChevronRightIcon size={15} color="#FFFFFF" />
             </View>
           </Pressable>
         </>
@@ -265,6 +303,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 6,
     ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   vocabDesktopRow: {
     flexDirection: 'row',
@@ -282,10 +321,11 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 6,
     ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   vocabGameCard: {
-    borderColor: '#FAD7B5',
-    backgroundColor: '#FFFBF5',
+    borderColor: nihongoTheme.colors.warningBorder,
+    backgroundColor: nihongoTheme.colors.warningBg,
   },
   smallIconCircle: {
     width: 36,
@@ -295,6 +335,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
+  },
+  gameSmallIconCircle: {
+    backgroundColor: nihongoTheme.colors.surfaceSolid,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.warningBorder,
   },
   vocabShortcutTitle: {
     fontSize: 14.5,
@@ -311,19 +356,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#FFFBF5',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderRadius: nihongoTheme.radius.card,
     borderWidth: 1,
-    borderColor: '#FAD7B5',
+    borderColor: nihongoTheme.colors.warningBorder,
     paddingHorizontal: 14,
     paddingVertical: 13,
     ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   gameIconCircle: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: nihongoTheme.colors.accentSoft,
+    backgroundColor: nihongoTheme.colors.surfaceSolid,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.warningBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -341,17 +389,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
+  gameKsPill: {
+    backgroundColor: nihongoTheme.colors.highlightSoft,
+    borderColor: nihongoTheme.colors.highlightBorder,
+  },
   ksPillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
+  },
+  gameKsPillText: {
+    color: nihongoTheme.colors.highlightHover,
   },
   grid: {
     flexDirection: 'row',
@@ -366,6 +421,7 @@ const styles = StyleSheet.create({
     borderColor: nihongoTheme.colors.borderWarm,
     gap: 6,
     ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   skillCardPhone: {
     width: '48.4%',
@@ -421,6 +477,7 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     opacity: 0.78,
     ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   lockedBannerTitle: {
     fontSize: 15,
@@ -451,12 +508,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 16,
     ...nihongoTheme.shadow.card,
+    ...nihongoTheme.motion.pressable,
   },
   ctaPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: nihongoTheme.colors.accentSoft,
+    backgroundColor: nihongoTheme.colors.highlight,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -464,7 +522,7 @@ const styles = StyleSheet.create({
   ctaPillText: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: '#FFFFFF',
   },
   lockNoticeBox: {
     flexDirection: 'row',

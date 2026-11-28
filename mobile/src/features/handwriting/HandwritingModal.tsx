@@ -150,7 +150,7 @@ export function HandwritingModal({
                   y1={140}
                   x2={280}
                   y2={140}
-                  stroke="#EBE4DC"
+                  stroke={nihongoTheme.colors.trackNeutral}
                   strokeWidth={1}
                   strokeDasharray="5,5"
                 />
@@ -159,7 +159,7 @@ export function HandwritingModal({
                   y1={0}
                   x2={140}
                   y2={280}
-                  stroke="#EBE4DC"
+                  stroke={nihongoTheme.colors.trackNeutral}
                   strokeWidth={1}
                   strokeDasharray="5,5"
                 />
@@ -169,7 +169,7 @@ export function HandwritingModal({
                   <Path
                     key={idx}
                     d={pointsToSvgPath(stroke)}
-                    stroke="#1E1E1E"
+                    stroke={nihongoTheme.colors.textPrimary}
                     strokeWidth={4.5}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -181,7 +181,7 @@ export function HandwritingModal({
                 {currentStroke.length > 0 && (
                   <Path
                     d={pointsToSvgPath(currentStroke)}
-                    stroke="#1E1E1E"
+                    stroke={nihongoTheme.colors.textPrimary}
                     strokeWidth={4.5}
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    backgroundColor: nihongoTheme.colors.backdrop,
   },
   card: {
     width: '100%',
@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
   canvasBox: {
     width: 280,
     height: 280,
-    backgroundColor: '#FFFDF9',
+    backgroundColor: '#FBFDFB',
     borderWidth: 2,
     borderColor: nihongoTheme.colors.borderWarm,
     borderRadius: 16,
@@ -345,8 +345,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   hintText: {
-    color: '#8A8078',
-    backgroundColor: 'rgba(255, 253, 249, 0.94)',
+    color: nihongoTheme.colors.textMuted,
+    backgroundColor: 'rgba(251, 253, 251, 0.94)',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,

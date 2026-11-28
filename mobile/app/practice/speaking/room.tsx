@@ -1567,7 +1567,7 @@ const styles = StyleSheet.create({
   },
   stagePillDone: {
     backgroundColor: nihongoTheme.colors.successBg,
-    borderColor: '#86EFAC',
+    borderColor: nihongoTheme.colors.successBorder,
   },
   stagePillActive: {
     backgroundColor: nihongoTheme.colors.accent,
@@ -1582,7 +1582,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   errorCard: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderRadius: nihongoTheme.radius.md,
     padding: 12,
     marginBottom: 12,
@@ -1593,13 +1593,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   errorText: {
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '700',
     fontSize: 13,
     flex: 1,
   },
   retryBtn: {
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: nihongoTheme.radius.pill,
@@ -1628,7 +1628,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   propBtnPrimary: {
-    backgroundColor: '#991B1B',
+    backgroundColor: nihongoTheme.colors.dangerText,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: nihongoTheme.radius.pill,
@@ -1639,15 +1639,15 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   propBtn: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderWidth: 1,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: nihongoTheme.radius.pill,
   },
   propBtnText: {
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -1656,7 +1656,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: nihongoTheme.radius.md,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     padding: 12,
     gap: 4,
     marginVertical: 4,
@@ -1664,7 +1664,7 @@ const styles = StyleSheet.create({
   outcomeSummaryTitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   outcomeSummaryItem: {
     fontSize: 12,
@@ -1736,16 +1736,16 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.textSecondary,
   },
   mannerAlertCard: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.md,
     padding: 12,
   },
   mannerAlertText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#92400E',
+    color: nihongoTheme.colors.warningText,
     lineHeight: 19,
   },
   controlsCard: {
@@ -1786,31 +1786,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: nihongoTheme.radius.pill,
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderWidth: 1,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
   },
   etiquetteText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   dangerOutlineBtn: {
     paddingHorizontal: 12,
     paddingVertical: 9,
     borderRadius: nihongoTheme.radius.button,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
-    backgroundColor: '#FEF2F2',
+    borderColor: nihongoTheme.colors.dangerBorder,
+    backgroundColor: nihongoTheme.colors.dangerBg,
   },
   dangerOutlineText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#B91C1C',
+    color: nihongoTheme.colors.dangerText,
   },
   micErrorText: {
     fontSize: 12,
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '600',
   },
   inputRow: {
@@ -1825,7 +1825,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   micBtnActive: {
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   micBtnText: {
     fontSize: 12,
@@ -1853,7 +1853,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   sendBtnDisabled: {
-    backgroundColor: '#E5DDD4',
+    backgroundColor: nihongoTheme.colors.trackNeutral,
     opacity: 1,
   },
   sendText: {
@@ -1862,13 +1862,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   sendTextDisabled: {
-    color: '#7C6D60',
+    color: nihongoTheme.colors.textMuted,
   },
   summaryCard: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderRadius: nihongoTheme.radius.card,
     borderWidth: 1.2,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 20,
     alignItems: 'center',
     gap: 10,
@@ -1924,7 +1924,7 @@ const styles = StyleSheet.create({
   mannerBadgeText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
   },
   panelTitle: {
     fontSize: 14,
@@ -1990,21 +1990,21 @@ const styles = StyleSheet.create({
   },
   fwChipMet: {
     backgroundColor: nihongoTheme.colors.successBg,
-    borderColor: '#86EFAC',
+    borderColor: nihongoTheme.colors.successBorder,
   },
   fwChipMiss: {
-    backgroundColor: '#F5F5F4',
-    borderColor: '#D6D3D1',
+    backgroundColor: nihongoTheme.colors.surfaceMuted,
+    borderColor: nihongoTheme.colors.borderWarm,
   },
   fwChipText: {
     fontSize: 11,
     fontWeight: '700',
   },
   fwChipTextMet: {
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
   },
   fwChipTextMiss: {
-    color: '#78716C',
+    color: nihongoTheme.colors.textMuted,
   },
   fillerBox: {
     borderRadius: nihongoTheme.radius.md,
@@ -2013,22 +2013,22 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   fillerBoxWarn: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#F59E0B',
+    backgroundColor: nihongoTheme.colors.warningBg,
+    borderColor: nihongoTheme.colors.warningBorder,
   },
   fillerBoxOk: {
     backgroundColor: nihongoTheme.colors.successBg,
-    borderColor: '#86EFAC',
+    borderColor: nihongoTheme.colors.successBorder,
   },
   fillerTitle: {
     fontSize: 12,
     fontWeight: '800',
   },
   fillerTitleWarn: {
-    color: '#92400E',
+    color: nihongoTheme.colors.warningText,
   },
   fillerTitleOk: {
-    color: '#15803D',
+    color: nihongoTheme.colors.successText,
   },
   fillerNote: {
     fontSize: 11,
@@ -2036,17 +2036,17 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   correctionBox: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderRadius: nihongoTheme.radius.md,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     padding: 12,
     gap: 5,
   },
   correctionLabel: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   correctionJa: {
     fontSize: 14,
@@ -2104,7 +2104,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.accentSoft,
   },
   logManner: {
-    backgroundColor: '#FFFBEB',
+    backgroundColor: nihongoTheme.colors.warningBg,
   },
   logRole: {
     fontSize: 10,
@@ -2121,9 +2121,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 9,
@@ -2133,7 +2133,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '700',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
     lineHeight: 17,
   },
   ticketUpgradeLink: {

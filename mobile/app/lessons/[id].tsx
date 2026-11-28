@@ -230,7 +230,7 @@ export default function LessonDetailScreen() {
                   recordMeaningfulStudyAction('lesson_toggle');
                   setHideMeaning(val);
                 }}
-                trackColor={{ false: '#E5DDD4', true: nihongoTheme.colors.accent }}
+                trackColor={{ false: nihongoTheme.colors.trackNeutral, true: nihongoTheme.colors.accent }}
               />
             </View>
 
@@ -328,14 +328,14 @@ const styles = StyleSheet.create({
   },
   primaryPillText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
   errorCard: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: nihongoTheme.colors.dangerBorder,
     borderRadius: nihongoTheme.radius.md,
     padding: 12,
     marginBottom: 12,
   },
-  errorText: { color: '#DC2626', fontSize: 13, fontWeight: '600' },
+  errorText: { color: nihongoTheme.colors.dangerText, fontSize: 13, fontWeight: '600' },
   centerCard: {
     backgroundColor: nihongoTheme.colors.surface,
     borderRadius: nihongoTheme.radius.card,
@@ -413,14 +413,14 @@ const styles = StyleSheet.create({
   },
   outlineBtnText: { fontSize: 13, fontWeight: '700', color: nihongoTheme.colors.textPrimary },
   savedBox: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: nihongoTheme.colors.successBg,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: nihongoTheme.colors.successBorder,
     borderRadius: nihongoTheme.radius.md,
     padding: 10,
     gap: 4,
   },
-  savedText: { fontSize: 13, fontWeight: '600', color: '#1B873F' },
+  savedText: { fontSize: 13, fontWeight: '600', color: nihongoTheme.colors.successText },
   savedLink: { fontSize: 13, fontWeight: '800', color: nihongoTheme.colors.accentHover },
   vocabCard: {
     backgroundColor: nihongoTheme.colors.surface,

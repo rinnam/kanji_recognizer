@@ -1,7 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { libraryEndpoint } from '../../library-source';
-import { getCachedAuthSession, getUserScopedKey, readAuthSession } from '../auth/auth-store';
+import {
+  getCachedAuthSession,
+  getUserScopedKey,
+  getUserScopedKeySync,
+  readAuthSession,
+} from '../auth/auth-store';
 import type { SampleVideoItem } from './types';
 
 export interface ShadowingCatalogResponse {
@@ -10,6 +15,32 @@ export interface ShadowingCatalogResponse {
 }
 
 const CACHE_KEY = 'kanji_nest_shadowing_catalog_v2';
+const memoryShadowingCatalog = new Map<string, ShadowingCatalogResponse>();
+
+export function getCachedShadowingCatalogSync(): ShadowingCatalogResponse | undefined {
+  const scopedKey = getUserScopedKeySync(CACHE_KEY);
+  const inMem = memoryShadowingCatalog.get(scopedKey);
+  if (inMem) return inMem;
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(scopedKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<ShadowingCatalogResponse>;
+        if (Array.isArray(parsed.adminVideos) || Array.isArray(parsed.myVideos)) {
+          const data: ShadowingCatalogResponse = {
+            adminVideos: Array.isArray(parsed.adminVideos) ? parsed.adminVideos : [],
+            myVideos: Array.isArray(parsed.myVideos) ? parsed.myVideos : [],
+          };
+          memoryShadowingCatalog.set(scopedKey, data);
+          return data;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return undefined;
+}
 
 function apiBase(): string {
   return (
@@ -42,6 +73,7 @@ export async function fetchShadowingCatalog(): Promise<ShadowingCatalogResponse>
         adminVideos: Array.isArray(remote.adminVideos) ? remote.adminVideos : [],
         myVideos: Array.isArray(remote.myVideos) ? remote.myVideos : [],
       };
+      memoryShadowingCatalog.set(scopedKey, data);
       void AsyncStorage.setItem(scopedKey, JSON.stringify(data)).catch(() => undefined);
       return data;
     }
@@ -49,14 +81,19 @@ export async function fetchShadowingCatalog(): Promise<ShadowingCatalogResponse>
     // Offline fallback to cached catalog
   }
 
+  const inMem = memoryShadowingCatalog.get(scopedKey);
+  if (inMem) return inMem;
+
   try {
     const raw = await AsyncStorage.getItem(scopedKey);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<ShadowingCatalogResponse>;
-      return {
+      const data: ShadowingCatalogResponse = {
         adminVideos: Array.isArray(parsed.adminVideos) ? parsed.adminVideos : [],
         myVideos: Array.isArray(parsed.myVideos) ? parsed.myVideos : [],
       };
+      memoryShadowingCatalog.set(scopedKey, data);
+      return data;
     }
   } catch {
     // ignore storage errors

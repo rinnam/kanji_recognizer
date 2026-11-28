@@ -6,7 +6,7 @@ interface IconProps {
   color?: string;
 }
 
-export function ShuffleIcon({ size = 16, color = '#4A3E35' }: IconProps) {
+export function ShuffleIcon({ size = 16, color = '#2F4739' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -20,7 +20,7 @@ export function ShuffleIcon({ size = 16, color = '#4A3E35' }: IconProps) {
   );
 }
 
-export function ResetIcon({ size = 16, color = '#4A3E35' }: IconProps) {
+export function ResetIcon({ size = 16, color = '#2F4739' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -34,7 +34,7 @@ export function ResetIcon({ size = 16, color = '#4A3E35' }: IconProps) {
   );
 }
 
-export function ClockIcon({ size = 15, color = '#6E6055' }: IconProps) {
+export function ClockIcon({ size = 15, color = '#476152' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2} />
@@ -43,7 +43,7 @@ export function ClockIcon({ size = 15, color = '#6E6055' }: IconProps) {
   );
 }
 
-export function VolumeIcon({ size = 15, color = '#15803D' }: IconProps) {
+export function VolumeIcon({ size = 15, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -57,7 +57,7 @@ export function VolumeIcon({ size = 15, color = '#15803D' }: IconProps) {
   );
 }
 
-export function BulbIcon({ size = 15, color = '#15803D' }: IconProps) {
+export function BulbIcon({ size = 15, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -88,7 +88,7 @@ export function PauseIcon({ size = 18, color = '#FFFFFF' }: IconProps) {
   );
 }
 
-export function PrevIcon({ size = 16, color = '#4A3E35' }: IconProps) {
+export function PrevIcon({ size = 16, color = '#2F4739' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M19 20L9 12l10-8v16zM5 19V5" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -96,7 +96,7 @@ export function PrevIcon({ size = 16, color = '#4A3E35' }: IconProps) {
   );
 }
 
-export function NextIcon({ size = 16, color = '#4A3E35' }: IconProps) {
+export function NextIcon({ size = 16, color = '#2F4739' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M5 4l10 8-10 8V4zM19 5v14" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
@@ -104,7 +104,7 @@ export function NextIcon({ size = 16, color = '#4A3E35' }: IconProps) {
   );
 }
 
-export function RepeatIcon({ size = 15, color = '#6E6055' }: IconProps) {
+export function RepeatIcon({ size = 15, color = '#476152' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -118,7 +118,7 @@ export function RepeatIcon({ size = 15, color = '#6E6055' }: IconProps) {
   );
 }
 
-export function MicIcon({ size = 15, color = '#991B1B' }: IconProps) {
+export function MicIcon({ size = 15, color = '#A62D2A' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Rect x="9" y="2" width="6" height="11" rx="3" stroke={color} strokeWidth={2} />
@@ -131,12 +131,13 @@ interface NavIconProps extends IconProps {
   active?: boolean;
 }
 
-export function HomeNavIcon({ size = 21, color = '#6E6E73', active = false }: NavIconProps) {
+export function HomeNavIcon({ size = 21, color = '#5C7566', active = false }: NavIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M3 10.5L12 3l9 7.5V20a1.5 1.5 0 0 1-1.5 1.5H15v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v6H4.5A1.5 1.5 0 0 1 3 20v-9.5z"
-        fill={active ? 'rgba(244, 138, 52, 0.16)' : 'none'}
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.16 : 0}
         stroke={color}
         strokeWidth={2}
         strokeLinecap="round"
@@ -146,7 +147,7 @@ export function HomeNavIcon({ size = 21, color = '#6E6E73', active = false }: Na
   );
 }
 
-export function PracticeNavIcon({ size = 21, color = '#6E6E73', active = false }: NavIconProps) {
+export function PracticeNavIcon({ size = 21, color = '#5C7566', active = false }: NavIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Rect
@@ -155,7 +156,8 @@ export function PracticeNavIcon({ size = 21, color = '#6E6E73', active = false }
         width="14"
         height="14"
         rx="3"
-        fill={active ? 'rgba(244, 138, 52, 0.16)' : 'none'}
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.16 : 0}
         stroke={color}
         strokeWidth={2}
       />
@@ -176,14 +178,15 @@ export function PracticeNavIcon({ size = 21, color = '#6E6E73', active = false }
   );
 }
 
-export function SearchNavIcon({ size = 21, color = '#6E6E73', active = false }: NavIconProps) {
+export function SearchNavIcon({ size = 21, color = '#5C7566', active = false }: NavIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle
         cx="11"
         cy="11"
         r="7"
-        fill={active ? 'rgba(244, 138, 52, 0.16)' : 'none'}
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.16 : 0}
         stroke={color}
         strokeWidth={2}
       />
@@ -192,19 +195,21 @@ export function SearchNavIcon({ size = 21, color = '#6E6E73', active = false }: 
   );
 }
 
-export function LessonsNavIcon({ size = 21, color = '#6E6E73', active = false }: NavIconProps) {
+export function LessonsNavIcon({ size = 21, color = '#5C7566', active = false }: NavIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M2 5.5A2.5 2.5 0 0 1 4.5 3H11a3 3 0 0 1 3 3v14.5a2.5 2.5 0 0 0-2.5-2.5H2V5.5z"
-        fill={active ? 'rgba(244, 138, 52, 0.16)' : 'none'}
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.16 : 0}
         stroke={color}
         strokeWidth={2}
         strokeLinejoin="round"
       />
       <Path
         d="M22 5.5A2.5 2.5 0 0 0 19.5 3H13a3 3 0 0 0-3 3v14.5a2.5 2.5 0 0 1 2.5-2.5H22V5.5z"
-        fill={active ? 'rgba(244, 138, 52, 0.12)' : 'none'}
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.16 : 0}
         stroke={color}
         strokeWidth={2}
         strokeLinejoin="round"
@@ -213,14 +218,15 @@ export function LessonsNavIcon({ size = 21, color = '#6E6E73', active = false }:
   );
 }
 
-export function ProfileNavIcon({ size = 21, color = '#6E6E73', active = false }: NavIconProps) {
+export function ProfileNavIcon({ size = 21, color = '#5C7566', active = false }: NavIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle
         cx="12"
         cy="8"
         r="4"
-        fill={active ? 'rgba(244, 138, 52, 0.18)' : 'none'}
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.16 : 0}
         stroke={color}
         strokeWidth={2}
       />
@@ -234,7 +240,7 @@ export function ProfileNavIcon({ size = 21, color = '#6E6E73', active = false }:
   );
 }
 
-export function HeadphonesSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
+export function HeadphonesSkillIcon({ size = 22, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -243,36 +249,37 @@ export function HeadphonesSkillIcon({ size = 22, color = '#15803D' }: IconProps)
         strokeWidth={2}
         strokeLinecap="round"
       />
-      <Rect x="3" y="13" width="4" height="7" rx="2" fill="rgba(244, 138, 52, 0.18)" stroke={color} strokeWidth={2} />
-      <Rect x="17" y="13" width="4" height="7" rx="2" fill="rgba(244, 138, 52, 0.18)" stroke={color} strokeWidth={2} />
+      <Rect x="3" y="13" width="4" height="7" rx="2" fill={color} fillOpacity={0.16} stroke={color} strokeWidth={2} />
+      <Rect x="17" y="13" width="4" height="7" rx="2" fill={color} fillOpacity={0.16} stroke={color} strokeWidth={2} />
     </Svg>
   );
 }
 
-export function SpeakingSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
+export function SpeakingSkillIcon({ size = 22, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect x="9" y="2.5" width="6" height="11" rx="3" fill="rgba(244, 138, 52, 0.18)" stroke={color} strokeWidth={2} />
+      <Rect x="9" y="2.5" width="6" height="11" rx="3" fill={color} fillOpacity={0.16} stroke={color} strokeWidth={2} />
       <Path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7" stroke={color} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
 }
 
-export function ReadingSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
+export function ReadingSkillIcon({ size = 22, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect x="4" y="3" width="16" height="18" rx="2.5" fill="rgba(244, 138, 52, 0.14)" stroke={color} strokeWidth={2} />
+      <Rect x="4" y="3" width="16" height="18" rx="2.5" fill={color} fillOpacity={0.16} stroke={color} strokeWidth={2} />
       <Path d="M8 8h8M8 12h8M8 16h5" stroke={color} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
 }
 
-export function WritingSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
+export function WritingSkillIcon({ size = 22, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5z"
-        fill="rgba(244, 138, 52, 0.18)"
+        fill={color}
+        fillOpacity={0.16}
         stroke={color}
         strokeWidth={2}
         strokeLinecap="round"
@@ -283,16 +290,16 @@ export function WritingSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
   );
 }
 
-export function LockClosedIcon({ size = 20, color = '#8A8A8E' }: IconProps) {
+export function LockClosedIcon({ size = 20, color = '#6F8778' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect x="5" y="11" width="14" height="10" rx="2.5" fill="rgba(138, 138, 142, 0.15)" stroke={color} strokeWidth={2} />
+      <Rect x="5" y="11" width="14" height="10" rx="2.5" fill="rgba(111, 135, 120, 0.15)" stroke={color} strokeWidth={2} />
       <Path d="M8 11V7a4 4 0 0 1 8 0v4" stroke={color} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
 }
 
-export function ChevronLeftIcon({ size = 18, color = '#1E1E1E' }: IconProps) {
+export function ChevronLeftIcon({ size = 18, color = '#15291E' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M15 18l-6-6 6-6" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
@@ -300,7 +307,7 @@ export function ChevronLeftIcon({ size = 18, color = '#1E1E1E' }: IconProps) {
   );
 }
 
-export function ChevronRightIcon({ size = 18, color = '#1E1E1E' }: IconProps) {
+export function ChevronRightIcon({ size = 18, color = '#15291E' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path d="M9 18l6-6-6-6" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
@@ -308,12 +315,13 @@ export function ChevronRightIcon({ size = 18, color = '#1E1E1E' }: IconProps) {
   );
 }
 
-export function FlameStreakIcon({ size = 15, color = '#16A34A' }: IconProps) {
+export function FlameStreakIcon({ size = 15, color = '#188547' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M12 2c.5 3.5-2 5.5-2 8a3.5 3.5 0 0 0 7 0c0-1.8-.8-3.2-1.5-4.3C18.5 8 20 11 20 14a8 8 0 0 1-16 0c0-4.5 3.5-8.5 8-12z"
-        fill="rgba(244, 138, 52, 0.22)"
+        fill={color}
+        fillOpacity={0.16}
         stroke={color}
         strokeWidth={2}
         strokeLinecap="round"
@@ -323,12 +331,13 @@ export function FlameStreakIcon({ size = 15, color = '#16A34A' }: IconProps) {
   );
 }
 
-export function CrownIcon({ size = 16, color = '#15803D' }: IconProps) {
+export function CrownIcon({ size = 16, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M3 18h18l-1.5-10-4.5 4-3-6-3 6-4.5-4L3 18zM4 21h16"
-        fill="rgba(244, 138, 52, 0.22)"
+        fill={color}
+        fillOpacity={0.16}
         stroke={color}
         strokeWidth={2}
         strokeLinecap="round"
@@ -338,21 +347,22 @@ export function CrownIcon({ size = 16, color = '#15803D' }: IconProps) {
   );
 }
 
-export function CoinKsIcon({ size = 16, color = '#15803D' }: IconProps) {
+export function CoinKsIcon({ size = 16, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="9" fill="rgba(244, 138, 52, 0.2)" stroke={color} strokeWidth={2} />
+      <Circle cx="12" cy="12" r="9" fill={color} fillOpacity={0.16} stroke={color} strokeWidth={2} />
       <Path d="M12 7v10M9 10l3-3 3 3M9 14l3 3 3-3" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
 
-export function ShieldCheckIcon({ size = 16, color = '#2F9E62' }: IconProps) {
+export function ShieldCheckIcon({ size = 16, color = '#188547' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"
-        fill="rgba(47, 158, 98, 0.16)"
+        fill={color}
+        fillOpacity={0.16}
         stroke={color}
         strokeWidth={2}
         strokeLinecap="round"
@@ -363,15 +373,16 @@ export function ShieldCheckIcon({ size = 16, color = '#2F9E62' }: IconProps) {
   );
 }
 
-export function GrammarSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
+export function GrammarSkillIcon({ size = 22, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Rect x="3" y="4" width="8" height="7" rx="2" fill="rgba(244, 138, 52, 0.18)" stroke={color} strokeWidth={2} />
+      <Rect x="3" y="4" width="8" height="7" rx="2" fill={color} fillOpacity={0.16} stroke={color} strokeWidth={2} />
       <Rect x="13" y="4" width="8" height="7" rx="2" stroke={color} strokeWidth={2} />
       <Rect x="3" y="13.5" width="7" height="6.5" rx="2" stroke={color} strokeWidth={2} />
       <Polygon
         points="16.5,12.5 17.8,15.3 20.8,15.7 18.6,17.8 19.2,20.8 16.5,19.3 13.8,20.8 14.4,17.8 12.2,15.7 15.2,15.3"
-        fill="rgba(244, 138, 52, 0.24)"
+        fill={color}
+        fillOpacity={0.16}
         stroke={color}
         strokeWidth={1.7}
         strokeLinejoin="round"
@@ -380,12 +391,12 @@ export function GrammarSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
   );
 }
 
-export function BossSwordIcon({ size = 22, color = '#DC2626' }: IconProps) {
+export function BossSwordIcon({ size = 22, color = '#C83E3B' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M14.5 3.5L20.5 3.5L20.5 9.5L11 19L5 13L14.5 3.5Z"
-        fill="rgba(220, 38, 38, 0.14)"
+        fill="rgba(200, 62, 59, 0.14)"
         stroke={color}
         strokeWidth={2}
         strokeLinecap="round"
@@ -402,22 +413,22 @@ export function BossSwordIcon({ size = 22, color = '#DC2626' }: IconProps) {
   );
 }
 
-export function SushiPlateIcon({ size = 22, color = '#0D9488' }: IconProps) {
+export function SushiPlateIcon({ size = 22, color = '#0F766E' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12.5" r="8.5" fill="rgba(13, 148, 136, 0.14)" stroke={color} strokeWidth={2} />
+      <Circle cx="12" cy="12.5" r="8.5" fill="rgba(15, 118, 110, 0.14)" stroke={color} strokeWidth={2} />
       <Rect x="6.5" y="9" width="11" height="5.5" rx="2.75" fill="#FFFFFF" stroke={color} strokeWidth={2} />
       <Path d="M10.5 9v5.5M13.5 9v5.5" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
     </Svg>
   );
 }
 
-export function StarPuzzleIcon({ size = 22, color = '#D97706' }: IconProps) {
+export function StarPuzzleIcon({ size = 22, color = '#C47F17' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Polygon
         points="12,3 14.7,8.7 21,9.6 16.4,14 17.5,20.3 12,17.3 6.5,20.3 7.6,14 3,9.6 9.3,8.7"
-        fill="rgba(217, 119, 6, 0.18)"
+        fill="rgba(196, 127, 23, 0.16)"
         stroke={color}
         strokeWidth={2}
         strokeLinejoin="round"
@@ -426,12 +437,12 @@ export function StarPuzzleIcon({ size = 22, color = '#D97706' }: IconProps) {
   );
 }
 
-export function LightningBoltIcon({ size = 22, color = '#4F46E5' }: IconProps) {
+export function LightningBoltIcon({ size = 22, color = '#4E5D94' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Polygon
         points="13,2 4,14 11.5,14 10.5,22 20,10 12.5,10"
-        fill="rgba(79, 70, 229, 0.16)"
+        fill="rgba(78, 93, 148, 0.15)"
         stroke={color}
         strokeWidth={2}
         strokeLinejoin="round"
@@ -440,12 +451,13 @@ export function LightningBoltIcon({ size = 22, color = '#4F46E5' }: IconProps) {
   );
 }
 
-export function TrophyArenaIcon({ size = 22, color = '#15803D' }: IconProps) {
+export function TrophyArenaIcon({ size = 22, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M7 4h10v6a5 5 0 0 1-10 0V4z"
-        fill="rgba(234, 122, 30, 0.18)"
+        fill={color}
+        fillOpacity={0.16}
         stroke={color}
         strokeWidth={2}
         strokeLinejoin="round"
@@ -465,7 +477,7 @@ interface HeartIconProps extends IconProps {
   filled?: boolean;
 }
 
-export function HeartIcon({ size = 16, color = '#DC2626', filled = true }: HeartIconProps) {
+export function HeartIcon({ size = 16, color = '#C83E3B', filled = true }: HeartIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -479,7 +491,7 @@ export function HeartIcon({ size = 16, color = '#DC2626', filled = true }: Heart
   );
 }
 
-export function MoreVerticalIcon({ size = 18, color = '#4A3E35' }: IconProps) {
+export function MoreVerticalIcon({ size = 18, color = '#2F4739' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="5.5" r="1.75" fill={color} />
@@ -489,7 +501,7 @@ export function MoreVerticalIcon({ size = 18, color = '#4A3E35' }: IconProps) {
   );
 }
 
-export function TranslateIcon({ size = 17, color = '#6E6055' }: IconProps) {
+export function TranslateIcon({ size = 17, color = '#476152' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -510,7 +522,7 @@ export function TranslateIcon({ size = 17, color = '#6E6055' }: IconProps) {
   );
 }
 
-export function SubtitlesIcon({ size = 17, color = '#6E6055' }: IconProps) {
+export function SubtitlesIcon({ size = 17, color = '#476152' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Rect
@@ -532,12 +544,12 @@ export function SubtitlesIcon({ size = 17, color = '#6E6055' }: IconProps) {
   );
 }
 
-export function FolderIcon({ size = 18, color = '#15803D' }: IconProps) {
+export function FolderIcon({ size = 18, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2.5h6.5A2.5 2.5 0 0 1 21 9v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 18V6.5z"
-        fill="rgba(244, 138, 52, 0.14)"
+        fill="rgba(24, 133, 71, 0.14)"
         stroke={color}
         strokeWidth={2}
         strokeLinejoin="round"
@@ -546,7 +558,7 @@ export function FolderIcon({ size = 18, color = '#15803D' }: IconProps) {
   );
 }
 
-export function FilterIcon({ size = 16, color = '#4A3E35' }: IconProps) {
+export function FilterIcon({ size = 16, color = '#2F4739' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -559,7 +571,7 @@ export function FilterIcon({ size = 16, color = '#4A3E35' }: IconProps) {
   );
 }
 
-export function TrashIcon({ size = 15, color = '#4A3E35' }: IconProps) {
+export function TrashIcon({ size = 15, color = '#2F4739' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -573,7 +585,7 @@ export function TrashIcon({ size = 15, color = '#4A3E35' }: IconProps) {
   );
 }
 
-export function UndoIcon({ size = 15, color = '#4A3E35' }: IconProps) {
+export function UndoIcon({ size = 15, color = '#2F4739' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -593,7 +605,7 @@ export function UndoIcon({ size = 15, color = '#4A3E35' }: IconProps) {
   );
 }
 
-export function UploadIcon({ size = 15, color = '#15803D' }: IconProps) {
+export function UploadIcon({ size = 15, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -607,7 +619,7 @@ export function UploadIcon({ size = 15, color = '#15803D' }: IconProps) {
   );
 }
 
-export function FileTextIcon({ size = 15, color = '#15803D' }: IconProps) {
+export function FileTextIcon({ size = 15, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -621,7 +633,7 @@ export function FileTextIcon({ size = 15, color = '#15803D' }: IconProps) {
   );
 }
 
-export function AlertCircleIcon({ size = 16, color = '#DC2626' }: IconProps) {
+export function AlertCircleIcon({ size = 16, color = '#C83E3B' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2} />
@@ -630,12 +642,12 @@ export function AlertCircleIcon({ size = 16, color = '#DC2626' }: IconProps) {
   );
 }
 
-export function TicketIcon({ size = 16, color = '#15803D' }: IconProps) {
+export function TicketIcon({ size = 16, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
         d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.2a2 2 0 0 0 0 3.6V16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.2a2 2 0 0 0 0-3.6V8z"
-        fill="rgba(244, 138, 52, 0.14)"
+        fill="rgba(24, 133, 71, 0.14)"
         stroke={color}
         strokeWidth={2}
         strokeLinejoin="round"
@@ -645,7 +657,7 @@ export function TicketIcon({ size = 16, color = '#15803D' }: IconProps) {
   );
 }
 
-export function InfoCircleIcon({ size = 16, color = '#6E6055' }: IconProps) {
+export function InfoCircleIcon({ size = 16, color = '#476152' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2} />
@@ -654,7 +666,7 @@ export function InfoCircleIcon({ size = 16, color = '#6E6055' }: IconProps) {
   );
 }
 
-export function AdminDashboardIcon({ size = 18, color = '#1E1E1E', active = false }: NavIconProps) {
+export function AdminDashboardIcon({ size = 18, color = '#15291E', active = false }: NavIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Rect
@@ -663,7 +675,7 @@ export function AdminDashboardIcon({ size = 18, color = '#1E1E1E', active = fals
         width="8"
         height="8"
         rx="2"
-        fill={active ? 'rgba(244, 138, 52, 0.16)' : 'none'}
+        fill={active ? 'rgba(24, 133, 71, 0.16)' : 'none'}
         stroke={color}
         strokeWidth={2}
       />
@@ -673,7 +685,7 @@ export function AdminDashboardIcon({ size = 18, color = '#1E1E1E', active = fals
         width="8"
         height="5"
         rx="1.5"
-        fill={active ? 'rgba(244, 138, 52, 0.16)' : 'none'}
+        fill={active ? 'rgba(24, 133, 71, 0.16)' : 'none'}
         stroke={color}
         strokeWidth={2}
       />
@@ -683,7 +695,7 @@ export function AdminDashboardIcon({ size = 18, color = '#1E1E1E', active = fals
         width="8"
         height="11"
         rx="2"
-        fill={active ? 'rgba(244, 138, 52, 0.16)' : 'none'}
+        fill={active ? 'rgba(24, 133, 71, 0.16)' : 'none'}
         stroke={color}
         strokeWidth={2}
       />
@@ -693,7 +705,7 @@ export function AdminDashboardIcon({ size = 18, color = '#1E1E1E', active = fals
         width="8"
         height="8"
         rx="2"
-        fill={active ? 'rgba(244, 138, 52, 0.16)' : 'none'}
+        fill={active ? 'rgba(24, 133, 71, 0.16)' : 'none'}
         stroke={color}
         strokeWidth={2}
       />
@@ -701,7 +713,7 @@ export function AdminDashboardIcon({ size = 18, color = '#1E1E1E', active = fals
   );
 }
 
-export function DownloadIcon({ size = 16, color = '#15803D' }: IconProps) {
+export function DownloadIcon({ size = 16, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -715,7 +727,7 @@ export function DownloadIcon({ size = 16, color = '#15803D' }: IconProps) {
   );
 }
 
-export function LinkExternalIcon({ size = 16, color = '#15803D' }: IconProps) {
+export function LinkExternalIcon({ size = 16, color = '#136B39' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -729,7 +741,7 @@ export function LinkExternalIcon({ size = 16, color = '#15803D' }: IconProps) {
   );
 }
 
-export function LogoutIcon({ size = 16, color = '#DC2626' }: IconProps) {
+export function LogoutIcon({ size = 16, color = '#C83E3B' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path

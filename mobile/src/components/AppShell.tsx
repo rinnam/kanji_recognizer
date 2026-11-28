@@ -1,9 +1,8 @@
-import React from 'react';
-import { Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import React, { useCallback, useRef } from 'react';
+import { Animated, Easing, Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { usePathname } from 'expo-router';
+import { useFocusEffect, usePathname } from 'expo-router';
 import { nihongoTheme } from '../theme/nihongo-theme';
-import { DesktopSidebar } from './DesktopSidebar';
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -20,13 +19,63 @@ export function AppShell({ children, scroll = true, contentStyle }: AppShellProp
   const isAuthPage = pathname === '/login' || pathname === '/register';
   const isDesktop = width >= DESKTOP_BREAKPOINT && !isAuthPage;
 
-  const webGradient =
-    Platform.OS === 'web'
-      ? ({
-          backgroundImage: 'linear-gradient(160deg, #F8FBF8 0%, #F1F8F3 48%, #E2F3E7 100%)',
-          minHeight: '100%',
-        } as unknown as ViewStyle)
-      : undefined;
+  const scrollRef = useRef(scroll);
+  scrollRef.current = scroll;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(scroll ? 4 : 0)).current;
+  const hasAnimatedInRef = useRef(false);
+  const wasBlurredRef = useRef(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasAnimatedInRef.current) {
+        hasAnimatedInRef.current = true;
+        wasBlurredRef.current = false;
+        fadeAnim.stopAnimation();
+        slideAnim.stopAnimation();
+        Animated.parallel([
+          Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 160,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(slideAnim, {
+            toValue: 0,
+            duration: 160,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]).start();
+      } else if (wasBlurredRef.current) {
+        wasBlurredRef.current = false;
+        fadeAnim.stopAnimation();
+        slideAnim.stopAnimation();
+        fadeAnim.setValue(0.72);
+        slideAnim.setValue(scrollRef.current ? 3 : 0);
+        Animated.parallel([
+          Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 140,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(slideAnim, {
+            toValue: 0,
+            duration: 140,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }
+
+      return () => {
+        wasBlurredRef.current = true;
+        fadeAnim.stopAnimation();
+        slideAnim.stopAnimation();
+      };
+    }, [fadeAnim, slideAnim]),
+  );
 
   const mobileBottomPad = !isDesktop ? Math.max(40, insets.bottom + 28) : 48;
   const nonScrollPad: ViewStyle | undefined = !isDesktop
@@ -37,11 +86,14 @@ export function AppShell({ children, scroll = true, contentStyle }: AppShellProp
       }
     : undefined;
 
-  return (
-    <SafeAreaView style={[styles.root, webGradient]} edges={['top', 'left', 'right']}>
-      <View style={styles.shellRow}>
-        {isDesktop ? <DesktopSidebar /> : null}
+  const animatedMotionStyle = {
+    opacity: fadeAnim,
+    transform: [{ translateY: slideAnim }],
+  };
 
+  return (
+    <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
+      <View style={styles.shellRow}>
         {scroll ? (
           <ScrollView
             style={styles.flex}
@@ -59,11 +111,15 @@ export function AppShell({ children, scroll = true, contentStyle }: AppShellProp
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={Platform.OS !== 'web'}
           >
-            <View style={[styles.container, isAuthPage && styles.authContainer]}>{children}</View>
+            <Animated.View style={[styles.container, isAuthPage && styles.authContainer, animatedMotionStyle]}>
+              {children}
+            </Animated.View>
           </ScrollView>
         ) : (
           <View style={styles.flex}>
-            <View style={[styles.flex, styles.container, nonScrollPad, contentStyle]}>{children}</View>
+            <Animated.View style={[styles.flex, styles.container, nonScrollPad, contentStyle, animatedMotionStyle]}>
+              {children}
+            </Animated.View>
           </View>
         )}
       </View>
@@ -74,7 +130,7 @@ export function AppShell({ children, scroll = true, contentStyle }: AppShellProp
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: nihongoTheme.colors.bgWarm,
+    backgroundColor: 'transparent',
   },
   shellRow: {
     flex: 1,

@@ -128,13 +128,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E4E4E7',
+    borderColor: '#DCE7DF',
     padding: 32,
     alignItems: 'center',
     gap: 10,
   },
   hintText: {
     fontSize: 13,
-    color: '#52525B',
+    color: '#476152',
   },
 });

@@ -198,7 +198,7 @@ export function ScenarioPropModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(28, 25, 23, 0.35)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 18,
@@ -244,9 +244,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     borderRadius: 12,
     padding: 11,
   },
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   dishPrice: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#991B1B',
+    color: nihongoTheme.colors.dangerText,
   },
   dishReading: {
     fontSize: 12,
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   tagPill: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: nihongoTheme.colors.warningBg,
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 999,
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   tagText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#92400E',
+    color: nihongoTheme.colors.warningText,
   },
   useBtn: {
     backgroundColor: nihongoTheme.colors.accent,
@@ -304,9 +304,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   contextBox: {
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     borderRadius: 12,
     padding: 12,
     gap: 6,
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   boxLabel: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   boxValue: {
     fontSize: 13,
@@ -338,10 +338,10 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.successBg,
   },
   stRisk: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
   },
   stTodo: {
-    backgroundColor: '#E5E7EB',
+    backgroundColor: nihongoTheme.colors.trackNeutral,
   },
   statusText: {
     fontSize: 11,

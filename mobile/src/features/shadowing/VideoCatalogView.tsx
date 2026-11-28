@@ -52,7 +52,7 @@ export function VideoCatalogView({
       {errorMessage ? (
         <View style={styles.errorBanner}>
           <View style={styles.errorRow}>
-            <AlertCircleIcon size={16} color="#DC2626" />
+            <AlertCircleIcon size={16} color={nihongoTheme.colors.dangerText} />
             <Text style={styles.errorText}>{errorMessage}</Text>
           </View>
         </View>
@@ -199,7 +199,7 @@ export function VideoCatalogView({
                         disabled={isDeleting || isLoading}
                         onPress={() => onDeleteVideo(video)}
                       >
-                        <TrashIcon size={13} color="#DC2626" />
+                        <TrashIcon size={13} color={nihongoTheme.colors.dangerText} />
                         <Text style={styles.deleteBtnText}>
                           {isDeleting ? 'Đang xóa...' : 'Xóa'}
                         </Text>
@@ -265,14 +265,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   errorBanner: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     padding: 12,
     borderRadius: nihongoTheme.radius.md,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: nihongoTheme.colors.dangerBorder,
   },
   errorText: {
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   thumbWrapper: {
     width: '100%',
     aspectRatio: 16 / 9,
-    backgroundColor: '#1E1E1E',
+    backgroundColor: '#15291E',
     position: 'relative',
   },
   thumbnail: {
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: 'rgba(244, 138, 52, 0.92)',
+    backgroundColor: 'rgba(24, 133, 71, 0.92)',
     justifyContent: 'center',
     alignItems: 'center',
     paddingLeft: 4,
@@ -419,7 +419,7 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.accentHover,
   },
   mineBadge: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: nihongoTheme.colors.infoBg,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: nihongoTheme.radius.pill,
@@ -427,7 +427,7 @@ const styles = StyleSheet.create({
   mineBadgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#1D4ED8',
+    color: nihongoTheme.colors.infoText,
   },
   onlineBadge: {
     backgroundColor: nihongoTheme.colors.chipNeutralBg,
@@ -479,14 +479,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderWidth: 1,
-    borderColor: '#FECACA',
+    borderColor: nihongoTheme.colors.dangerBorder,
   },
   deleteBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
   },
   ctaText: {
     fontSize: 13,

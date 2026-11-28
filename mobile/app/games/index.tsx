@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AppShell } from '../../src/components/AppShell';
@@ -14,10 +14,11 @@ import {
   TrophyArenaIcon,
 } from '../../src/components/AppIcons';
 import { nihongoTheme } from '../../src/theme/nihongo-theme';
-import { getUserScopedKey } from '../../src/features/auth/auth-store';
+import { getUserScopedKey, getUserScopedKeySync } from '../../src/features/auth/auth-store';
 import { useGameVocabulary } from '../../src/features/games/use-game-vocab';
 import {
   fetchPublicGrammarSummary,
+  getCachedGrammarSummarySync,
   type PublicGrammarSummaryResponse,
 } from '../../src/features/grammar/grammar-api';
 import { libraryEndpoint } from '../../src/library-source';
@@ -61,9 +62,9 @@ const SOLO_GAMES: ReadonlyArray<SoloGameCardConfig> = [
     desc: 'Hạ 3 đợt Boss qua câu hỏi Kanji, nghe phát âm và nghĩa Việt.',
     ctaLabel: 'Vào Công thành',
     route: '/games/bot',
-    accent: '#DC2626',
-    softBg: '#FEF2F2',
-    borderTint: '#FECACA',
+    accent: nihongoTheme.colors.danger,
+    softBg: nihongoTheme.colors.dangerBg,
+    borderTint: nihongoTheme.colors.dangerBorder,
     pills: ['Phản xạ từng câu', '3 Wave Boss', 'Skill Q / E'],
     hasRecord: true,
   },
@@ -74,9 +75,9 @@ const SOLO_GAMES: ReadonlyArray<SoloGameCardConfig> = [
     desc: 'Chọn đúng đĩa Kanji trên băng chuyền trước khi khách hết giờ.',
     ctaLabel: 'Mở Quán Sushi',
     route: '/games/sushi',
-    accent: '#0D9488',
-    softBg: '#F0FDFA',
-    borderTint: '#99F6E4',
+    accent: nihongoTheme.colors.teal,
+    softBg: nihongoTheme.colors.tealBg,
+    borderTint: nihongoTheme.colors.tealBorder,
     pills: ['2 làn băng chuyền', 'Đếm giờ đơn', 'Fever ×2'],
     hasRecord: true,
   },
@@ -87,9 +88,9 @@ const SOLO_GAMES: ReadonlyArray<SoloGameCardConfig> = [
     desc: 'Sắp xếp 4 mảnh câu theo định dạng dấu sao ★ của đề JLPT.',
     ctaLabel: 'Luyện Xếp câu ★',
     route: '/practice/grammar?tab=star',
-    accent: '#D97706',
-    softBg: '#FFFBEB',
-    borderTint: '#FDE68A',
+    accent: nihongoTheme.colors.warning,
+    softBg: nihongoTheme.colors.warningBg,
+    borderTint: nihongoTheme.colors.warningBorder,
     pills: ['25s/câu', 'Chuẩn đề ★', 'Full N3'],
   },
   {
@@ -99,9 +100,9 @@ const SOLO_GAMES: ReadonlyArray<SoloGameCardConfig> = [
     desc: 'Chọn nhanh trợ từ và chia thể trong 60 giây để giữ chuỗi combo.',
     ctaLabel: 'Chiến Blitz 60s',
     route: '/practice/grammar?tab=blitz',
-    accent: '#4F46E5',
-    softBg: '#EEF2FF',
-    borderTint: '#C7D2FE',
+    accent: nihongoTheme.colors.indigo,
+    softBg: nihongoTheme.colors.indigoBg,
+    borderTint: nihongoTheme.colors.indigoBorder,
     pills: ['8s/câu', 'Combo ×3', 'Trợ từ + Chia thể'],
     hasRecord: true,
   },
@@ -120,29 +121,73 @@ function renderGameIcon(key: GameKey, color: string) {
   }
 }
 
+let cachedPublicRooms: PublicRoomSummary[] | null = null;
+const cachedBestScoresByUid = new Map<string, Record<GameKey, number>>();
+
+const EMPTY_GRAMMAR_SUMMARY: PublicGrammarSummaryResponse = {
+  totalPoints: 0,
+  levelCounts: { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0 },
+};
+
+const DEFAULT_BEST_SCORES: Record<GameKey, number> = {
+  momo_boss: 0,
+  sushi: 0,
+  grammar_star: 0,
+  grammar_blitz: 0,
+};
+
+function getGameUidKey(): string {
+  const scoped = getUserScopedKeySync('best');
+  const idx = scoped.indexOf(':');
+  return idx >= 0 ? scoped.slice(idx + 1) : 'guest';
+}
+
+function getCachedBestScoresSync(): Record<GameKey, number> {
+  const uid = getGameUidKey();
+  const inMem = cachedBestScoresByUid.get(uid);
+  if (inMem) return inMem;
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const bossRaw = window.localStorage.getItem(getUserScopedKeySync('kanji_smart_momo_boss_best_v1'));
+      const sushiRaw = window.localStorage.getItem(getUserScopedKeySync('kanji_smart_sushi_best_v1'));
+      const blitzRaw = window.localStorage.getItem(getUserScopedKeySync('kanji_smart_grammar_blitz_best_v1'));
+      if (bossRaw !== null || sushiRaw !== null || blitzRaw !== null) {
+        const parsed: Record<GameKey, number> = {
+          momo_boss: Number(bossRaw) || 0,
+          sushi: Number(sushiRaw) || 0,
+          grammar_star: 0,
+          grammar_blitz: Number(blitzRaw) || 0,
+        };
+        cachedBestScoresByUid.set(uid, parsed);
+        return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return DEFAULT_BEST_SCORES;
+}
+
 export default function GamesHubScreen() {
   const router = useRouter();
   const isPhone = useIsMobilePhone();
   const { words } = useGameVocabulary();
 
   const [roomCode, setRoomCode] = useState('');
-  const [rooms, setRooms] = useState<PublicRoomSummary[]>([]);
-  const [grammarSummary, setGrammarSummary] = useState<PublicGrammarSummaryResponse>({
-    totalPoints: 0,
-    levelCounts: { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0 },
-  });
-  const [bestScores, setBestScores] = useState<Record<GameKey, number>>({
-    momo_boss: 0,
-    sushi: 0,
-    grammar_star: 0,
-    grammar_blitz: 0,
-  });
+  const [rooms, setRooms] = useState<PublicRoomSummary[]>(() => cachedPublicRooms ?? []);
+  const [grammarSummary, setGrammarSummary] = useState<PublicGrammarSummaryResponse>(
+    () => getCachedGrammarSummarySync() ?? EMPTY_GRAMMAR_SUMMARY,
+  );
+  const [bestScores, setBestScores] = useState<Record<GameKey, number>>(() =>
+    getCachedBestScoresSync(),
+  );
 
   const apiBase = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
 
   const loadGrammarSummary = useCallback(async () => {
     const summary = await fetchPublicGrammarSummary();
-    setGrammarSummary(summary);
+    const nextJson = JSON.stringify(summary);
+    setGrammarSummary((prev) => (JSON.stringify(prev) === nextJson ? prev : summary));
   }, []);
 
   const loadBestScores = useCallback(async () => {
@@ -157,12 +202,21 @@ export default function GamesHubScreen() {
         AsyncStorage.getItem(sushiKey),
         AsyncStorage.getItem(blitzKey),
       ]);
-      setBestScores({
+      const nextScores: Record<GameKey, number> = {
         momo_boss: Number(bossRaw) || 0,
         sushi: Number(sushiRaw) || 0,
         grammar_star: 0,
         grammar_blitz: Number(blitzRaw) || 0,
-      });
+      };
+      cachedBestScoresByUid.set(getGameUidKey(), nextScores);
+      setBestScores((prev) =>
+        prev.momo_boss === nextScores.momo_boss &&
+        prev.sushi === nextScores.sushi &&
+        prev.grammar_star === nextScores.grammar_star &&
+        prev.grammar_blitz === nextScores.grammar_blitz
+          ? prev
+          : nextScores,
+      );
     } catch {
       // ignore storage errors
     }
@@ -173,7 +227,10 @@ export default function GamesHubScreen() {
       const resp = await fetch(`${apiBase}/games/rooms`);
       if (!resp.ok) return;
       const data = (await resp.json()) as { rooms?: PublicRoomSummary[] };
-      setRooms(data.rooms ?? []);
+      const nextRooms = data.rooms ?? [];
+      cachedPublicRooms = nextRooms;
+      const nextJson = JSON.stringify(nextRooms);
+      setRooms((prev) => (JSON.stringify(prev) === nextJson ? prev : nextRooms));
     } catch {
       // ignore offline
     }
@@ -215,7 +272,7 @@ export default function GamesHubScreen() {
           </View>
         </View>
         <View style={styles.ksRewardPill}>
-          <CoinKsIcon size={15} color={nihongoTheme.colors.accentHover} />
+          <CoinKsIcon size={15} color={nihongoTheme.colors.warningText} />
           <Text style={styles.ksRewardText}>Thưởng Xu KS · Tối đa 3 lượt/ngày</Text>
         </View>
       </View>
@@ -352,7 +409,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.accentSoft,
     borderRadius: nihongoTheme.radius.pill,
     borderWidth: 1,
-    borderColor: '#FAD7B5',
+    borderColor: nihongoTheme.colors.accentBorder,
     paddingHorizontal: 13,
     paddingVertical: 7,
   },
@@ -411,9 +468,9 @@ const styles = StyleSheet.create({
     gap: 7,
     maxWidth: '100%',
     flexShrink: 1,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: '#FDBA74',
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -422,7 +479,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 12.5,
     fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
   },
   sectionTitle: {
     fontSize: 17,
@@ -545,7 +602,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.surface,
     borderRadius: nihongoTheme.radius.card,
     borderWidth: 1.5,
-    borderColor: '#FAD7B5',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 18,
     gap: 14,
     ...nihongoTheme.shadow.card,
@@ -577,7 +634,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: nihongoTheme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: '#FAD7B5',
+    borderColor: nihongoTheme.colors.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -624,7 +681,7 @@ const styles = StyleSheet.create({
   joinBtn: {
     backgroundColor: nihongoTheme.colors.accentSoft,
     borderWidth: 1,
-    borderColor: '#FAD7B5',
+    borderColor: nihongoTheme.colors.accentBorder,
     borderRadius: nihongoTheme.radius.button,
     paddingHorizontal: 18,
     justifyContent: 'center',

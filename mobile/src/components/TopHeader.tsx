@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { nihongoTheme } from '../theme/nihongo-theme';
 import { MomoAvatar } from './MomoAvatar';
@@ -74,12 +74,12 @@ export function TopHeader({
           {mode === 'home' ? (
             <View style={styles.chipsRow}>
               <Pressable style={styles.ksPill} onPress={handleOpenBilling}>
-                <CoinKsIcon size={13} color={nihongoTheme.colors.accentHover} />
+                <CoinKsIcon size={13} color={nihongoTheme.colors.warning} />
                 <Text style={styles.ksPillText}>
                   {ksBalance.toLocaleString('vi-VN')} KS · {tierShort}
                 </Text>
               </Pressable>
-              <Pressable style={styles.pill} onPress={() => router.push('/plan')}>
+              <Pressable style={[styles.pill, styles.jlptPill]} onPress={() => router.push('/plan')}>
                 <Text style={styles.pillAccentText}>{jlptLevel}</Text>
               </Pressable>
               {!isPhone ? (
@@ -90,7 +90,7 @@ export function TopHeader({
             </View>
           ) : !isDesktop ? (
             <Pressable style={styles.ksPill} onPress={handleOpenBilling}>
-              <CoinKsIcon size={13} color={nihongoTheme.colors.accentHover} />
+              <CoinKsIcon size={13} color={nihongoTheme.colors.warning} />
               <Text style={styles.ksPillText}>
                 {ksBalance.toLocaleString('vi-VN')} KS · {tierShort}
               </Text>
@@ -159,16 +159,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: nihongoTheme.colors.accentSoft,
+    backgroundColor: nihongoTheme.colors.warningBg,
     borderWidth: 1,
-    borderColor: nihongoTheme.colors.accent,
+    borderColor: nihongoTheme.colors.warningBorder,
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 11,
     paddingVertical: 6,
     ...nihongoTheme.shadow.card,
   },
   ksPillText: {
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.warningText,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -181,8 +181,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     ...nihongoTheme.shadow.card,
   },
+  jlptPill: {
+    backgroundColor: nihongoTheme.colors.highlightSoft,
+    borderColor: nihongoTheme.colors.highlightBorder,
+  },
   pillAccentText: {
-    color: nihongoTheme.colors.accentHover,
+    color: nihongoTheme.colors.highlightHover,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -224,11 +228,25 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '800',
     color: nihongoTheme.colors.textPrimary,
+    ...(Platform.OS === 'web'
+      ? {
+          textShadowColor: 'rgba(255, 255, 255, 0.75)',
+          textShadowOffset: { width: 0, height: 1 },
+          textShadowRadius: 10,
+        }
+      : {}),
   },
   pageSubtitle: {
     fontSize: 13,
     color: nihongoTheme.colors.textSecondary,
     marginTop: 2,
+    ...(Platform.OS === 'web'
+      ? {
+          textShadowColor: 'rgba(255, 255, 255, 0.75)',
+          textShadowOffset: { width: 0, height: 1 },
+          textShadowRadius: 10,
+        }
+      : {}),
   },
   rightSlot: {
     flexDirection: 'row',

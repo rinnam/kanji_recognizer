@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { adminTheme } from '../features/admin/admin-theme';
 import { DESKTOP_BREAKPOINT } from './AppShell';
 import {
   AdminDashboardIcon,
@@ -139,7 +140,7 @@ export function AdminShell({
                     >
                       <IconComp
                         size={17}
-                        color={active ? '#F48A34' : '#A1A1AA'}
+                        color={active ? '#6EE7A0' : '#9BB3A5'}
                         active={active}
                       />
                       <Text style={[styles.navLabel, active && styles.navLabelActive]}>
@@ -233,7 +234,7 @@ export function AdminShell({
               <Text style={styles.pageTitle}>{activeMeta.label}</Text>
               {onRefresh ? (
                 <Pressable accessibilityRole="button" style={styles.refreshBtn} onPress={onRefresh}>
-                  <ResetIcon size={14} color="#3F3F46" />
+                  <ResetIcon size={14} color={adminTheme.colors.textSecondary} />
                   <Text style={styles.refreshBtnText}>Làm mới</Text>
                 </Pressable>
               ) : null}
@@ -249,7 +250,7 @@ export function AdminShell({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#F6F7F9',
+    backgroundColor: adminTheme.colors.bgCanvas,
   },
   shellRow: {
     flex: 1,
@@ -260,9 +261,9 @@ const styles = StyleSheet.create({
   },
   sidebar: {
     width: 248,
-    backgroundColor: '#18181B',
+    backgroundColor: '#132219',
     borderRightWidth: 1,
-    borderRightColor: '#27272A',
+    borderRightColor: '#243B2D',
     paddingHorizontal: 14,
     paddingVertical: 20,
     justifyContent: 'space-between',
@@ -278,7 +279,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: '#F48A34',
+    backgroundColor: adminTheme.colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -288,12 +289,12 @@ const styles = StyleSheet.create({
   brandTitle: {
     fontSize: 17,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#F4FAF6',
     letterSpacing: -0.2,
   },
   adminPill: {
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(244, 138, 52, 0.18)',
+    backgroundColor: 'rgba(24, 133, 71, 0.24)',
     borderRadius: 9999,
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -302,13 +303,13 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.7,
-    color: '#FDBA74',
+    color: '#86EFAC',
   },
   sectionLabel: {
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.8,
-    color: '#71717A',
+    color: '#8BA696',
     paddingHorizontal: 8,
     marginBottom: 8,
   },
@@ -326,13 +327,13 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   navItemActive: {
-    backgroundColor: 'rgba(244, 138, 52, 0.16)',
-    borderColor: 'rgba(244, 138, 52, 0.35)',
+    backgroundColor: 'rgba(24, 133, 71, 0.20)',
+    borderColor: 'rgba(110, 231, 160, 0.35)',
   },
   navLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#D4D4D8',
+    color: '#C7D9CE',
   },
   navLabelActive: {
     color: '#FFFFFF',
@@ -340,7 +341,7 @@ const styles = StyleSheet.create({
   },
   sidebarFooter: {
     borderTopWidth: 1,
-    borderTopColor: '#27272A',
+    borderTopColor: '#243B2D',
     paddingTop: 14,
     gap: 10,
   },
@@ -354,14 +355,14 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#27272A',
+    backgroundColor: '#243B2D',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#F4FAF6',
   },
   adminMeta: {
     flex: 1,
@@ -371,11 +372,11 @@ const styles = StyleSheet.create({
   adminName: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FAFAFA',
+    color: '#F4FAF6',
   },
   adminEmail: {
     fontSize: 11,
-    color: '#A1A1AA',
+    color: '#9BB3A5',
   },
   logoutBtn: {
     flexDirection: 'row',
@@ -397,7 +398,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   mobileHeader: {
-    backgroundColor: '#18181B',
+    backgroundColor: '#132219',
     paddingHorizontal: 14,
     paddingVertical: 12,
     flexDirection: 'row',
@@ -416,7 +417,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 8,
-    backgroundColor: '#F48A34',
+    backgroundColor: adminTheme.colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -427,11 +428,11 @@ const styles = StyleSheet.create({
   mobileBrandTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#FAFAFA',
+    color: '#F4FAF6',
   },
   mobileBrandEmail: {
     fontSize: 11,
-    color: '#A1A1AA',
+    color: '#9BB3A5',
   },
   mobileLogoutBtn: {
     flexDirection: 'row',
@@ -453,7 +454,7 @@ const styles = StyleSheet.create({
     flexGrow: 0,
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E4E4E7',
+    borderBottomColor: adminTheme.colors.border,
   },
   mobileTabsRow: {
     flexDirection: 'row',
@@ -462,25 +463,25 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   mobileTabChip: {
-    backgroundColor: '#F4F4F5',
+    backgroundColor: adminTheme.colors.chipBg,
     borderRadius: 9999,
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
   mobileTabChipActive: {
-    backgroundColor: '#F48A34',
+    backgroundColor: adminTheme.colors.accent,
   },
   mobileTabText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#52525B',
+    color: adminTheme.colors.textSecondary,
   },
   mobileTabTextActive: {
     color: '#FFFFFF',
   },
   mainScroll: {
     flex: 1,
-    backgroundColor: '#F6F7F9',
+    backgroundColor: adminTheme.colors.bgCanvas,
   },
   mainContent: {
     paddingTop: 22,
@@ -508,7 +509,7 @@ const styles = StyleSheet.create({
   pageTitle: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#18181B',
+    color: adminTheme.colors.textPrimary,
     letterSpacing: -0.3,
   },
   refreshBtn: {
@@ -520,11 +521,11 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E4E4E7',
+    borderColor: adminTheme.colors.border,
   },
   refreshBtnText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: '#18181B',
+    color: adminTheme.colors.textPrimary,
   },
 });

@@ -61,14 +61,14 @@ function resolveJlptLevel(jlpt: string[]): JlptTag | null {
 }
 
 const POS_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  noun: { label: 'Danh từ (名詞)', color: '#2563EB', bg: '#EFF6FF' },
-  verb: { label: 'Động từ (動詞)', color: '#059669', bg: '#ECFDF5' },
-  adjective: { label: 'Tính từ (形容詞)', color: '#DB2777', bg: '#FDF2F8' },
-  particle: { label: 'Trợ từ (助詞)', color: '#0891B2', bg: '#ECFEFF' },
-  adverb: { label: 'Phó từ (副詞)', color: '#D97706', bg: '#FFFBEB' },
-  conjunction: { label: 'Liên từ (接続詞)', color: '#7C3AED', bg: '#F5F3FF' },
-  symbol: { label: 'Ký hiệu (記号)', color: '#4B5563', bg: '#F3F4F6' },
-  other: { label: 'Khác', color: '#6B7280', bg: '#F9FAFB' },
+  noun: { label: 'Danh từ (名詞)', color: '#234E78', bg: '#EDF4FA' },
+  verb: { label: 'Động từ (動詞)', color: '#136B39', bg: '#EAF7EF' },
+  adjective: { label: 'Tính từ (形容詞)', color: '#963657', bg: '#FDF1F5' },
+  particle: { label: 'Trợ từ (助詞)', color: '#0E5F76', bg: '#EBF6F8' },
+  adverb: { label: 'Phó từ (副詞)', color: '#8F5B0B', bg: '#FDF8E8' },
+  conjunction: { label: 'Liên từ (接続詞)', color: '#4E3E7A', bg: '#F3F0FA' },
+  symbol: { label: 'Ký hiệu (記号)', color: '#476152', bg: '#F4F9F5' },
+  other: { label: 'Khác', color: '#476152', bg: '#F4F9F5' },
 };
 
 export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
@@ -533,7 +533,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    backgroundColor: nihongoTheme.colors.backdrop,
   },
   card: {
     width: '100%',
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 13,
-    color: '#B91C1C',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '600',
   },
   listGap: {
@@ -729,7 +729,7 @@ const styles = StyleSheet.create({
   sinoText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#B45309',
+    color: nihongoTheme.colors.accentHover,
   },
   meaningVi: {
     fontSize: 14,

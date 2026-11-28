@@ -1,14 +1,14 @@
 import { StyleSheet } from 'react-native';
 
 const light = {
-  bg: '#efe9dc', surface: '#faf6ee', ink: '#2b2622', muted: '#6b6257',
-  border: '#d8cfbe', primary: '#b4532a', contrast: '#ffffff', selection: '#f1e1d5',
-  buttonBorder: '#8a7f6e',
+  bg: '#F2F7F3', surface: '#FFFFFF', ink: '#15291E', muted: '#476152',
+  border: '#D8E7DD', primary: '#188547', contrast: '#FFFFFF', selection: '#EAF7EF',
+  buttonBorder: '#9EC0AC',
 };
 const dark: typeof light = {
-  bg: '#1c1917', surface: '#262220', ink: '#ece5d8', muted: '#a79e8e',
-  border: '#3a342f', primary: '#e2794b', contrast: '#1c1917', selection: '#3c3028',
-  buttonBorder: '#7d7366',
+  bg: '#101B15', surface: '#17261E', ink: '#E6F2EA', muted: '#93AF9E',
+  border: '#263C2F', primary: '#34B86E', contrast: '#0E1A13', selection: '#1E3A2A',
+  buttonBorder: '#476654',
 };
 
 export function workspaceTheme(isDark: boolean, compact = false) {

@@ -215,7 +215,7 @@ export default function KotobaLiveRoomScreen() {
           {room?.status === 'lobby' ? (
             <View style={styles.centerBox}>
               <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                <CatFrame color="#A89A8E" />
+                <CatFrame color={nihongoTheme.colors.borderStrong} />
               </View>
               <Text style={styles.bigTitle}>Sẵn sàng thi đấu!</Text>
               <Text style={styles.subText}>
@@ -228,7 +228,7 @@ export default function KotobaLiveRoomScreen() {
           ) : room?.status === 'finished' ? (
             <View style={styles.centerBox}>
               <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                <CatFrame color="#A89A8E" />
+                <CatFrame color={nihongoTheme.colors.borderStrong} />
               </View>
               <View style={styles.trophyRow}>
                 <TrophyArenaIcon size={24} color={nihongoTheme.colors.accentHover} />
@@ -242,7 +242,7 @@ export default function KotobaLiveRoomScreen() {
           ) : question ? (
             <View style={[styles.centerBox, styles.questionBox]}>
               <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                <CatFrame color="#A89A8E" />
+                <CatFrame color={nihongoTheme.colors.borderStrong} />
               </View>
               <View style={styles.qTopWrap}>
                 <View style={styles.qHeader}>
@@ -273,7 +273,7 @@ export default function KotobaLiveRoomScreen() {
           ) : (
             <View style={styles.centerBox}>
               <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                <CatFrame color="#A89A8E" />
+                <CatFrame color={nihongoTheme.colors.borderStrong} />
               </View>
               <Text style={styles.subText}>Đang chuẩn bị câu tiếp theo…</Text>
             </View>
@@ -330,13 +330,13 @@ export default function KotobaLiveRoomScreen() {
 
 const styles = StyleSheet.create({
   errorCard: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
     borderRadius: nihongoTheme.radius.md,
     padding: 12,
     marginBottom: 12,
   },
   errorText: {
-    color: '#DC2626',
+    color: nihongoTheme.colors.dangerText,
     fontWeight: '700',
   },
   layout: {
@@ -436,10 +436,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 14,
-    backgroundColor: '#FDF8F0',
+    backgroundColor: nihongoTheme.colors.surfaceAccent,
     borderRadius: 16,
     borderWidth: 1.2,
-    borderColor: '#C87D55',
+    borderColor: nihongoTheme.colors.accentBorder,
     padding: 24,
     position: 'relative',
     overflow: 'hidden',
@@ -473,14 +473,14 @@ const styles = StyleSheet.create({
     borderRadius: nihongoTheme.radius.pill,
   },
   timerBadgeUrgent: {
-    backgroundColor: '#FEE2E2',
-    color: '#DC2626',
+    backgroundColor: nihongoTheme.colors.dangerBg,
+    color: nihongoTheme.colors.dangerText,
   },
   timerTrack: {
     width: '100%',
     height: 6,
     borderRadius: 999,
-    backgroundColor: '#EFE4D6',
+    backgroundColor: nihongoTheme.colors.trackNeutral,
     overflow: 'hidden',
   },
   timerFill: {
@@ -489,7 +489,7 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.accent,
   },
   timerFillUrgent: {
-    backgroundColor: '#DC2626',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   promptCenter: {
     flex: 1,
@@ -510,7 +510,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   hintPill: {
-    backgroundColor: 'rgba(200, 125, 85, 0.12)',
+    backgroundColor: nihongoTheme.colors.accentSoft,
     paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: nihongoTheme.radius.pill,
@@ -518,7 +518,7 @@ const styles = StyleSheet.create({
   hintText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#9A5B37',
+    color: nihongoTheme.colors.accentHover,
   },
   subText: {
     fontSize: 14,
@@ -545,7 +545,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: nihongoTheme.radius.pill,
     borderWidth: 1,
-    borderColor: '#E5D5C3',
+    borderColor: nihongoTheme.colors.borderWarm,
     backgroundColor: '#FFFFFF',
   },
   skipText: {

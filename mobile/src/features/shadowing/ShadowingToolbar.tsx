@@ -119,7 +119,7 @@ export function ShadowingToolbar({
       <View style={styles.compactRow}>
         <View style={styles.btnGroup}>
           <Pressable style={styles.btn} onPress={onPrevLine} accessibilityLabel="Câu trước">
-            <PrevIcon size={16} color="#4A3E35" />
+            <PrevIcon size={16} color={nihongoTheme.colors.textPrimary} />
           </Pressable>
 
           <Pressable style={[styles.btn, styles.playBtn]} onPress={onTogglePlay} accessibilityLabel={isPlaying ? 'Tạm dừng' : 'Phát'}>
@@ -127,7 +127,7 @@ export function ShadowingToolbar({
           </Pressable>
 
           <Pressable style={styles.btn} onPress={onNextLine} accessibilityLabel="Câu tiếp theo">
-            <NextIcon size={16} color="#4A3E35" />
+            <NextIcon size={16} color={nihongoTheme.colors.textPrimary} />
           </Pressable>
         </View>
 
@@ -138,7 +138,7 @@ export function ShadowingToolbar({
               onPress={startRecording}
               accessibilityLabel="Ghi âm nhại giọng"
             >
-              <MicIcon size={17} color="#991B1B" />
+              <MicIcon size={17} color={nihongoTheme.colors.dangerText} />
             </Pressable>
           ) : (
             <Pressable
@@ -156,7 +156,7 @@ export function ShadowingToolbar({
               onPress={playRecordedAudio}
               accessibilityLabel="Nghe lại giọng mình"
             >
-              <VolumeIcon size={17} color="#0369A1" />
+              <VolumeIcon size={17} color={nihongoTheme.colors.infoText} />
             </Pressable>
           ) : null}
 
@@ -165,7 +165,7 @@ export function ShadowingToolbar({
             onPress={onToggleTranslation}
             accessibilityLabel={showTranslation ? 'Tắt dịch câu' : 'Bật dịch câu'}
           >
-            <TranslateIcon size={17} color={showTranslation ? '#FFFFFF' : '#6E6055'} />
+            <TranslateIcon size={17} color={showTranslation ? '#FFFFFF' : nihongoTheme.colors.textSecondary} />
           </Pressable>
 
           <Pressable
@@ -173,7 +173,7 @@ export function ShadowingToolbar({
             onPress={onOpenTranscript}
             accessibilityLabel={transcriptOpen ? 'Đóng phụ đề video' : 'Mở phụ đề video'}
           >
-            <SubtitlesIcon size={17} color={transcriptOpen ? '#FFFFFF' : '#6E6055'} />
+            <SubtitlesIcon size={17} color={transcriptOpen ? '#FFFFFF' : nihongoTheme.colors.textSecondary} />
           </Pressable>
 
           <Pressable
@@ -181,7 +181,7 @@ export function ShadowingToolbar({
             onPress={() => setMenuOpen(true)}
             accessibilityLabel="Tùy chọn phát video"
           >
-            <MoreVerticalIcon size={18} color="#4A3E35" />
+            <MoreVerticalIcon size={18} color={nihongoTheme.colors.textPrimary} />
           </Pressable>
         </View>
       </View>
@@ -218,7 +218,7 @@ export function ShadowingToolbar({
               onPress={onToggleAutoPause}
             >
               <View style={styles.menuToggleLeft}>
-                <PauseIcon size={15} color={autoPause ? nihongoTheme.colors.accentHover : '#6E6055'} />
+                <PauseIcon size={15} color={autoPause ? nihongoTheme.colors.accentHover : nihongoTheme.colors.textSecondary} />
                 <Text style={[styles.menuToggleText, autoPause && styles.menuToggleTextActive]}>
                   Dừng lại mỗi câu
                 </Text>
@@ -333,26 +333,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: nihongoTheme.radius.pill,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
   },
   recordingActive: {
-    backgroundColor: '#EF4444',
+    backgroundColor: nihongoTheme.colors.danger,
   },
   recordBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#991B1B',
+    color: nihongoTheme.colors.dangerText,
   },
   listenBackBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: nihongoTheme.radius.pill,
-    backgroundColor: '#E0F2FE',
+    backgroundColor: nihongoTheme.colors.infoBg,
   },
   listenBackText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0369A1',
+    color: nihongoTheme.colors.infoText,
   },
   cardCompact: {
     paddingHorizontal: 10,
@@ -386,14 +386,14 @@ const styles = StyleSheet.create({
     borderColor: nihongoTheme.colors.accent,
   },
   recordIconBtn: {
-    backgroundColor: '#FEE2E2',
+    backgroundColor: nihongoTheme.colors.dangerBg,
   },
   listenBackIconBtn: {
-    backgroundColor: '#E0F2FE',
+    backgroundColor: nihongoTheme.colors.infoBg,
   },
   menuOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    backgroundColor: nihongoTheme.colors.backdrop,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
