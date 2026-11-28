@@ -42,6 +42,7 @@ export async function buildServer(): Promise<FastifyInstance> {
       /^https?:\/\/10(?:\.\d{1,3}){3}(?::\d+)?$/,
       /^https?:\/\/192\.168(?:\.\d{1,3}){2}(?::\d+)?$/,
       /^https?:\/\/172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}(?::\d+)?$/,
+      /^https:\/\/[a-z0-9-]+\.vercel\.app$/i,
     ],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
