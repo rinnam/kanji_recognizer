@@ -22,6 +22,8 @@ const transcriptCache = new Map<string, VideoTranscriptResult>();
 
 function findPythonExe(): string {
   const candidates = [
+    path.resolve(process.cwd(), '.venv/bin/python'),
+    path.resolve(process.cwd(), '../.venv/bin/python'),
     path.resolve(process.cwd(), 'test_module/ja-vi-translator/.venv/Scripts/python.exe'),
     path.resolve(process.cwd(), '../test_module/ja-vi-translator/.venv/Scripts/python.exe'),
   ];
