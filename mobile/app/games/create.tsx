@@ -5,12 +5,14 @@ import { AppShell } from '../../src/components/AppShell';
 import { TopHeader } from '../../src/components/TopHeader';
 import { nihongoTheme } from '../../src/theme/nihongo-theme';
 import { libraryEndpoint } from '../../src/library-source';
+import { readAuthSession } from '../../src/features/auth/auth-store';
 
 interface DeckInfo {
   id: string;
   name: string;
   count: number;
-  category: 'jlpt' | 'folder';
+  category: 'personal' | 'public';
+  jlptLevel?: string;
 }
 
 export default function CreateKotobaRoomScreen() {
@@ -22,36 +24,49 @@ export default function CreateKotobaRoomScreen() {
   const [answerTimeSec, setAnswerTimeSec] = useState(15);
   const [delaySec, setDelaySec] = useState(3);
   const [decks, setDecks] = useState<DeckInfo[]>([]);
-  const [selectedDecks, setSelectedDecks] = useState<string[]>(['all']);
+  const [selectedDecks, setSelectedDecks] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const apiBase = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
 
   useEffect(() => {
-    void fetch(`${apiBase}/games/decks`)
-      .then((r) => r.json())
-      .then((d: { decks?: DeckInfo[] }) => setDecks(d.decks ?? []))
-      .catch(() => undefined);
+    void (async () => {
+      try {
+        const session = await readAuthSession();
+        const headers: Record<string, string> = {};
+        if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
+        const r = await fetch(`${apiBase}/games/decks`, { headers });
+        const d = (await r.json()) as { decks?: DeckInfo[] };
+        const fetched = d.decks ?? [];
+        setDecks(fetched);
+        if (fetched.length > 0) {
+          setSelectedDecks([fetched[0].id]);
+        }
+      } catch {
+        // ignore
+      }
+    })();
   }, [apiBase]);
 
   const toggleDeck = (id: string) => {
     setSelectedDecks((prev) => {
-      if (id === 'all') return ['all'];
-      const withoutAll = prev.filter((x) => x !== 'all');
-      if (withoutAll.includes(id)) {
-        const next = withoutAll.filter((x) => x !== id);
-        return next.length > 0 ? next : ['all'];
+      if (prev.includes(id)) {
+        const next = prev.filter((x) => x !== id);
+        return next.length > 0 ? next : [id];
       }
-      return [...withoutAll, id];
+      return [...prev, id];
     });
   };
 
   const handleCreate = async () => {
     setBusy(true);
     try {
+      const session = await readAuthSession();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
       const resp = await fetch(`${apiBase}/games/rooms`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           name: name.trim() || undefined,
           isPrivate,
@@ -149,18 +164,50 @@ export default function CreateKotobaRoomScreen() {
         </View>
 
         <Text style={styles.label}>Chọn bộ từ ({selectedDecks.length} bộ đang chọn)</Text>
-        <View style={styles.chipsRow}>
-          {decks.map((d) => {
-            const active = selectedDecks.includes(d.id);
-            return (
-              <Pressable key={d.id} style={[styles.chip, active && styles.chipActive]} onPress={() => toggleDeck(d.id)}>
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {d.name} ({d.count})
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+
+        {decks.some((d) => d.category === 'personal') ? (
+          <>
+            <Text style={styles.subLabel}>Bộ từ của bản thân</Text>
+            <View style={styles.chipsRow}>
+              {decks
+                .filter((d) => d.category === 'personal')
+                .map((d) => {
+                  const active = selectedDecks.includes(d.id);
+                  return (
+                    <Pressable key={d.id} style={[styles.chip, active && styles.chipActive]} onPress={() => toggleDeck(d.id)}>
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        {d.name} ({d.count})
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+            </View>
+          </>
+        ) : null}
+
+        {decks.some((d) => d.category === 'public') ? (
+          <>
+            <Text style={styles.subLabel}>Bộ từ Public</Text>
+            <View style={styles.chipsRow}>
+              {decks
+                .filter((d) => d.category === 'public')
+                .map((d) => {
+                  const active = selectedDecks.includes(d.id);
+                  return (
+                    <Pressable key={d.id} style={[styles.chip, active && styles.chipActive]} onPress={() => toggleDeck(d.id)}>
+                      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                        {d.jlptLevel ? `[${d.jlptLevel}] ` : ''}{d.name} ({d.count})
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+            </View>
+          </>
+        ) : null}
+
+        {decks.length === 0 ? (
+          <Text style={styles.subLabel}>Chưa có bộ từ cá nhân hoặc bộ từ Public nào.</Text>
+        ) : null}
 
         <Pressable style={styles.primaryBtn} onPress={() => void handleCreate()} disabled={busy}>
           <Text style={styles.primaryBtnText}>{busy ? 'Đang tạo phòng…' : 'Tạo phòng & Vào sảnh →'}</Text>
@@ -185,6 +232,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: nihongoTheme.colors.textPrimary,
     marginTop: 4,
+  },
+  subLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: nihongoTheme.colors.textSecondary,
   },
   rowBetween: {
     flexDirection: 'row',

@@ -1,15 +1,20 @@
 import type { FastifyPluginAsync } from 'fastify';
 import {
+  handleAdminAddFlashcardCard,
   handleAdminAddLessonItem,
   handleAdminAddMaterialLink,
   handleAdminAdjustPoints,
+  handleAdminBulkAddFlashcardCards,
   handleAdminBulkAddLessonItems,
+  handleAdminCreateFlashcardDeck,
   handleAdminCreateGrammarBlitz,
   handleAdminCreateGrammarPoint,
   handleAdminCreateGrammarStar,
   handleAdminCreateLesson,
   handleAdminCreateOrder,
   handleAdminCreateShadowingVideo,
+  handleAdminDeleteFlashcardCard,
+  handleAdminDeleteFlashcardDeck,
   handleAdminDeleteGrammarBlitz,
   handleAdminDeleteGrammarPoint,
   handleAdminDeleteGrammarStar,
@@ -17,8 +22,10 @@ import {
   handleAdminDeleteLessonItem,
   handleAdminDeleteMaterial,
   handleAdminDeleteShadowingVideo,
+  handleAdminGetFlashcardDeck,
   handleAdminGetLesson,
   handleAdminGetSubscriptionDetail,
+  handleAdminListFlashcardDecks,
   handleAdminListGrammarBlitz,
   handleAdminListGrammarPoints,
   handleAdminListGrammarStar,
@@ -31,6 +38,8 @@ import {
   handleAdminOverview,
   handleAdminResetPlan,
   handleAdminSetSubscription,
+  handleAdminUpdateFlashcardCard,
+  handleAdminUpdateFlashcardDeck,
   handleAdminUpdateGrammarBlitz,
   handleAdminUpdateGrammarPoint,
   handleAdminUpdateGrammarStar,
@@ -102,4 +111,14 @@ export const adminRoutes: FastifyPluginAsync = async (app) => {
   app.post('/admin/grammar/blitz', handleAdminCreateGrammarBlitz);
   app.patch('/admin/grammar/blitz/:id', handleAdminUpdateGrammarBlitz);
   app.delete('/admin/grammar/blitz/:id', handleAdminDeleteGrammarBlitz);
+
+  app.get('/admin/flashcards', handleAdminListFlashcardDecks);
+  app.post('/admin/flashcards', handleAdminCreateFlashcardDeck);
+  app.get('/admin/flashcards/:id', handleAdminGetFlashcardDeck);
+  app.patch('/admin/flashcards/:id', handleAdminUpdateFlashcardDeck);
+  app.delete('/admin/flashcards/:id', handleAdminDeleteFlashcardDeck);
+  app.post('/admin/flashcards/:id/cards', handleAdminAddFlashcardCard);
+  app.post('/admin/flashcards/:id/cards/bulk', handleAdminBulkAddFlashcardCards);
+  app.patch('/admin/flashcards/:id/cards/:cardId', handleAdminUpdateFlashcardCard);
+  app.delete('/admin/flashcards/:id/cards/:cardId', handleAdminDeleteFlashcardCard);
 };

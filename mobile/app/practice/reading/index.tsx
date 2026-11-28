@@ -281,6 +281,7 @@ export default function ReadingScreen() {
       <TopHeader
         mode="subpage"
         title="Luyện đọc AI"
+        onBack={() => router.replace('/practice')}
       />
 
       <View style={styles.quotaStrip}>

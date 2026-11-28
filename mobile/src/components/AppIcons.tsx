@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
 
 interface IconProps {
@@ -43,7 +43,7 @@ export function ClockIcon({ size = 15, color = '#6E6055' }: IconProps) {
   );
 }
 
-export function VolumeIcon({ size = 15, color = '#EA7A1E' }: IconProps) {
+export function VolumeIcon({ size = 15, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -57,7 +57,7 @@ export function VolumeIcon({ size = 15, color = '#EA7A1E' }: IconProps) {
   );
 }
 
-export function BulbIcon({ size = 15, color = '#EA7A1E' }: IconProps) {
+export function BulbIcon({ size = 15, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -234,7 +234,7 @@ export function ProfileNavIcon({ size = 21, color = '#6E6E73', active = false }:
   );
 }
 
-export function HeadphonesSkillIcon({ size = 22, color = '#EA7A1E' }: IconProps) {
+export function HeadphonesSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -249,7 +249,7 @@ export function HeadphonesSkillIcon({ size = 22, color = '#EA7A1E' }: IconProps)
   );
 }
 
-export function SpeakingSkillIcon({ size = 22, color = '#EA7A1E' }: IconProps) {
+export function SpeakingSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Rect x="9" y="2.5" width="6" height="11" rx="3" fill="rgba(244, 138, 52, 0.18)" stroke={color} strokeWidth={2} />
@@ -258,7 +258,7 @@ export function SpeakingSkillIcon({ size = 22, color = '#EA7A1E' }: IconProps) {
   );
 }
 
-export function ReadingSkillIcon({ size = 22, color = '#EA7A1E' }: IconProps) {
+export function ReadingSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Rect x="4" y="3" width="16" height="18" rx="2.5" fill="rgba(244, 138, 52, 0.14)" stroke={color} strokeWidth={2} />
@@ -267,7 +267,7 @@ export function ReadingSkillIcon({ size = 22, color = '#EA7A1E' }: IconProps) {
   );
 }
 
-export function WritingSkillIcon({ size = 22, color = '#EA7A1E' }: IconProps) {
+export function WritingSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -308,7 +308,7 @@ export function ChevronRightIcon({ size = 18, color = '#1E1E1E' }: IconProps) {
   );
 }
 
-export function FlameStreakIcon({ size = 15, color = '#F48A34' }: IconProps) {
+export function FlameStreakIcon({ size = 15, color = '#16A34A' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -323,7 +323,7 @@ export function FlameStreakIcon({ size = 15, color = '#F48A34' }: IconProps) {
   );
 }
 
-export function CrownIcon({ size = 16, color = '#EA7A1E' }: IconProps) {
+export function CrownIcon({ size = 16, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -338,7 +338,7 @@ export function CrownIcon({ size = 16, color = '#EA7A1E' }: IconProps) {
   );
 }
 
-export function CoinKsIcon({ size = 16, color = '#EA7A1E' }: IconProps) {
+export function CoinKsIcon({ size = 16, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="12" r="9" fill="rgba(244, 138, 52, 0.2)" stroke={color} strokeWidth={2} />
@@ -363,7 +363,7 @@ export function ShieldCheckIcon({ size = 16, color = '#2F9E62' }: IconProps) {
   );
 }
 
-export function GrammarSkillIcon({ size = 22, color = '#EA7A1E' }: IconProps) {
+export function GrammarSkillIcon({ size = 22, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Rect x="3" y="4" width="8" height="7" rx="2" fill="rgba(244, 138, 52, 0.18)" stroke={color} strokeWidth={2} />
@@ -440,7 +440,7 @@ export function LightningBoltIcon({ size = 22, color = '#4F46E5' }: IconProps) {
   );
 }
 
-export function TrophyArenaIcon({ size = 22, color = '#EA7A1E' }: IconProps) {
+export function TrophyArenaIcon({ size = 22, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -532,7 +532,7 @@ export function SubtitlesIcon({ size = 17, color = '#6E6055' }: IconProps) {
   );
 }
 
-export function FolderIcon({ size = 18, color = '#EA7A1E' }: IconProps) {
+export function FolderIcon({ size = 18, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -593,7 +593,7 @@ export function UndoIcon({ size = 15, color = '#4A3E35' }: IconProps) {
   );
 }
 
-export function UploadIcon({ size = 15, color = '#EA7A1E' }: IconProps) {
+export function UploadIcon({ size = 15, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -607,7 +607,7 @@ export function UploadIcon({ size = 15, color = '#EA7A1E' }: IconProps) {
   );
 }
 
-export function FileTextIcon({ size = 15, color = '#EA7A1E' }: IconProps) {
+export function FileTextIcon({ size = 15, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -630,7 +630,7 @@ export function AlertCircleIcon({ size = 16, color = '#DC2626' }: IconProps) {
   );
 }
 
-export function TicketIcon({ size = 16, color = '#EA7A1E' }: IconProps) {
+export function TicketIcon({ size = 16, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -701,7 +701,7 @@ export function AdminDashboardIcon({ size = 18, color = '#1E1E1E', active = fals
   );
 }
 
-export function DownloadIcon({ size = 16, color = '#EA7A1E' }: IconProps) {
+export function DownloadIcon({ size = 16, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path
@@ -715,7 +715,7 @@ export function DownloadIcon({ size = 16, color = '#EA7A1E' }: IconProps) {
   );
 }
 
-export function LinkExternalIcon({ size = 16, color = '#EA7A1E' }: IconProps) {
+export function LinkExternalIcon({ size = 16, color = '#15803D' }: IconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Path

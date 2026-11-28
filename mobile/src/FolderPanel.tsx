@@ -92,52 +92,29 @@ export function FolderPanel({ theme, library, rows, selected, onSelect, onChange
     </> : <>
       <Control theme={theme} label="Tất cả từ vựng" count={library?.vocabularies.filter(w => !w.deletedAt).length ?? 0}
         selected={!selected} onPress={() => moveSource ? void moveFolder(moveSource, null) : onSelect(null)} />
-      <Text style={styles.muted}>CÂY THƯ MỤC</Text>
-      {!compact && <RootDropTarget onMoveRoot={id => void moveFolder(id, null)}><View style={{ minHeight: 32, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.border,
-        borderRadius: 6, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={[styles.muted, { fontSize: 12 }]}>Kéo vào đây để đưa ra thư mục gốc</Text>
-      </View></RootDropTarget>}
-      {compact && moveSource && <View style={[styles.wordCard, { gap: 8 }]}>
-        <Text style={styles.field}>Đang di chuyển: {rows.find(row => row.folder.id === moveSource)?.folder.name}</Text>
-        <Text style={styles.muted}>Chạm thư mục đích, hoặc đưa thư mục này ra gốc.</Text>
-        <View style={styles.actions}>
-          <Control theme={theme} label="Đưa ra gốc" disabled={busy} onPress={() => void moveFolder(moveSource, null)} />
-          <Control theme={theme} label="Hủy" disabled={busy} onPress={() => setMoveSource(undefined)} />
-        </View>
-      </View>}
+      <Text style={styles.muted}>THƯ MỤC</Text>
       {!!error && !edit && <Text accessibilityRole="alert" style={styles.field}>{error}</Text>}
       <ScrollView keyboardShouldPersistTaps="handled">
-        {rows.filter(r => !hidden.has(r.folder.id)).map(({ folder, depth, count, childIds }) =>
-          <FolderDragItem key={folder.id} id={folder.id} disabled={!onChange || busy}
-            onMoveInto={(id, parentId) => void moveFolder(id, parentId)}
-            onMoveBefore={(id, beforeId) => void moveFolder(id, folder.parentId, beforeId)}>
-          <View style={{ marginLeft: Math.min(depth, 5) * 8 }}
+        {rows.map(({ folder, count }) =>
+          <View key={folder.id}
             onPointerEnter={compact ? undefined : () => setHovered(folder.id)}
             onPointerLeave={compact ? undefined : () => setHovered(undefined)}>
             <View style={styles.actions}>
-              {childIds.size > 1 ? <Control theme={theme} compactTab label=""
-                icon={<WorkspaceIcon name={collapsed.has(folder.id) ? 'chevronRight' : 'chevronDown'} color={colors.ink} size={17} />}
-                layout={{ width: 36, paddingHorizontal: 0, alignItems: 'center' }}
-                accessibleLabel={`Mở / thu gọn ${folder.name}`} onPress={() => setCollapsed(prev => {
-                  const next = new Set(prev); if (!next.delete(folder.id)) next.add(folder.id); return next;
-                })} /> : <Text style={[styles.muted, { width: 36, textAlign: 'center' }]}>•</Text>}
               <View style={{ flex: 1, minWidth: 0 }}><Control theme={theme} label={folder.name} count={count}
-                selected={selected === folder.id || moveSource === folder.id}
-                onLongPress={compact && onChange ? () => { setMoveSource(folder.id); setToolsFor(undefined); setError(''); } : undefined}
-                onPress={() => moveSource && moveSource !== folder.id ? void moveFolder(moveSource, folder.id) : onSelect(folder.id)} /></View>
+                selected={selected === folder.id}
+                onPress={() => onSelect(folder.id)} /></View>
               {compact && onChange && <Control theme={theme} label="" compactTab layout={{ minWidth: 44, alignItems: 'center' }}
                 icon={<WorkspaceIcon name="more" color={colors.ink} size={19} />}
                 accessibleLabel={`Thao tác thư mục ${folder.name}`} onPress={() => setToolsFor(toolsFor === folder.id ? undefined : folder.id)} />}
             </View>
             {onChange && (toolsFor === folder.id || hovered === folder.id) && <View style={[styles.actions, { gap: 2, justifyContent: 'flex-end' }]}>
-              {([['create', 'plus', 'Thêm thư mục con'], ['rename', 'edit', 'Đổi tên'], ['move', 'move', 'Di chuyển'],
-                ['remove', 'trash', 'Xóa']] as const satisfies readonly (readonly [EditKind, WorkspaceIconName, string])[])
+              {([['rename', 'edit', 'Đổi tên'], ['remove', 'trash', 'Xóa']] as const satisfies readonly (readonly [EditKind, WorkspaceIconName, string])[])
                 .map(([kind, icon, label]) => <Control key={kind} compactTab theme={theme} label={compact ? label : ''}
                   icon={<WorkspaceIcon name={icon} color={colors.ink} size={18} />}
                   layout={{ minWidth: 44, alignItems: 'center' }} accessibleLabel={`${label} ${folder.name}`}
                   onPress={() => open(kind, folder.id, kind === 'rename' ? folder.name : '')} />)}
             </View>}
-          </View></FolderDragItem>)}
+          </View>)}
         {rows.length === 0 && <Text style={styles.muted}>Chưa có thư mục.</Text>}
       </ScrollView>
       <TextInput accessibilityLabel="Thư mục mới" placeholder="Thư mục mới..." placeholderTextColor={colors.muted}

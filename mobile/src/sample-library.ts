@@ -14,7 +14,7 @@ export const sampleLibrary: PullResult = {
   serverTime: date,
   folders: [
     { id: 'sample-vocabulary', name: 'Từ vựng', parentId: null, order: 0, createdAt: date, updatedAt: date, deletedAt: null },
-    { id: 'sample-01', name: '01', parentId: 'sample-vocabulary', order: 0, createdAt: date, updatedAt: date, deletedAt: null },
+    { id: 'sample-01', name: '01', parentId: null, order: 1, createdAt: date, updatedAt: date, deletedAt: null },
   ],
   vocabularies: words.map(([word, meaning], index): VocabularyDto => ({
     id: `sample-word-${index}`, word, reading: word, meaning, sinoVietnamese: null,

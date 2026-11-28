@@ -891,3 +891,135 @@ export function deleteAdminGrammarBlitz(id: string) {
     method: 'DELETE',
   });
 }
+
+export interface AdminFlashcardDeckDto {
+  id: string;
+  title: string;
+  description: string;
+  jlptLevel: JlptLevel;
+  status: 'draft' | 'published';
+  sortOrder: number;
+  cardCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminFlashcardCardDto {
+  id: string;
+  deckId: string;
+  word: string;
+  reading: string;
+  meaning: string;
+  sinoVietnamese: string | null;
+  example: string | null;
+  exampleMeaning: string | null;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminFlashcardDeckDetailDto extends AdminFlashcardDeckDto {
+  cards: AdminFlashcardCardDto[];
+}
+
+export function fetchAdminFlashcardDecks() {
+  return adminRequest<{ decks: AdminFlashcardDeckDto[] }>('/admin/flashcards');
+}
+
+export function fetchAdminFlashcardDeckDetail(id: string) {
+  return adminRequest<{ deck: AdminFlashcardDeckDetailDto }>(`/admin/flashcards/${encodeURIComponent(id)}`);
+}
+
+export function createAdminFlashcardDeck(payload: {
+  title: string;
+  description?: string;
+  jlptLevel?: JlptLevel;
+  status?: 'draft' | 'published';
+  sortOrder?: number;
+}) {
+  return adminRequest<{ deck: AdminFlashcardDeckDto }>('/admin/flashcards', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateAdminFlashcardDeck(
+  id: string,
+  payload: Partial<{
+    title: string;
+    description: string;
+    jlptLevel: JlptLevel;
+    status: 'draft' | 'published';
+    sortOrder: number;
+  }>,
+) {
+  return adminRequest<{ deck: AdminFlashcardDeckDto }>(`/admin/flashcards/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAdminFlashcardDeck(id: string) {
+  return adminRequest<{ ok: boolean }>(`/admin/flashcards/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function addAdminFlashcardCard(
+  deckId: string,
+  payload: {
+    word: string;
+    reading?: string;
+    meaning: string;
+    sinoVietnamese?: string | null;
+    example?: string | null;
+    exampleMeaning?: string | null;
+  },
+) {
+  return adminRequest<{ card: AdminFlashcardCardDto }>(
+    `/admin/flashcards/${encodeURIComponent(deckId)}/cards`,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
+}
+
+export function bulkAddAdminFlashcardCards(
+  deckId: string,
+  cards: Array<{
+    word: string;
+    reading?: string;
+    meaning: string;
+    sinoVietnamese?: string | null;
+    example?: string | null;
+    exampleMeaning?: string | null;
+  }>,
+) {
+  return adminRequest<{ cards: AdminFlashcardCardDto[] }>(
+    `/admin/flashcards/${encodeURIComponent(deckId)}/cards/bulk`,
+    { method: 'POST', body: JSON.stringify({ cards }) },
+  );
+}
+
+export function updateAdminFlashcardCard(
+  deckId: string,
+  cardId: string,
+  payload: Partial<{
+    word: string;
+    reading: string;
+    meaning: string;
+    sinoVietnamese: string | null;
+    example: string | null;
+    exampleMeaning: string | null;
+  }>,
+) {
+  return adminRequest<{ card: AdminFlashcardCardDto }>(
+    `/admin/flashcards/${encodeURIComponent(deckId)}/cards/${encodeURIComponent(cardId)}`,
+    { method: 'PATCH', body: JSON.stringify(payload) },
+  );
+}
+
+export function deleteAdminFlashcardCard(deckId: string, cardId: string) {
+  return adminRequest<{ ok: boolean }>(
+    `/admin/flashcards/${encodeURIComponent(deckId)}/cards/${encodeURIComponent(cardId)}`,
+    { method: 'DELETE' },
+  );
+}

@@ -17,6 +17,7 @@ import {
   HeadphonesSkillIcon,
   LessonsNavIcon,
   LogoutIcon,
+  PracticeNavIcon,
   ProfileNavIcon,
   ResetIcon,
 } from './AppIcons';
@@ -25,6 +26,7 @@ export type AdminTabKey =
   | 'overview'
   | 'subscriptions'
   | 'lessons'
+  | 'flashcards'
   | 'shadowing'
   | 'grammar'
   | 'users';
@@ -62,6 +64,12 @@ const ADMIN_NAV: readonly {
     label: 'Bài học & Tài liệu',
     shortLabel: 'Bài học',
     Icon: LessonsNavIcon,
+  },
+  {
+    key: 'flashcards',
+    label: 'Flashcard có sẵn',
+    shortLabel: 'Flashcard',
+    Icon: PracticeNavIcon,
   },
   {
     key: 'shadowing',

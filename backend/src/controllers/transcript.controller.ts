@@ -64,6 +64,15 @@ export async function recognizeKanji(req: FastifyRequest, reply: FastifyReply): 
 
 const translationCache = new Map<string, string>();
 
+async function callGoogleTranslateJaToVi(text: string): Promise<string | null> {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
+  const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!resp.ok) return null;
+  const data = (await resp.json()) as unknown[];
+  const segments = Array.isArray(data[0]) ? (data[0] as unknown[][]) : [];
+  return segments.map((s) => (typeof s[0] === 'string' ? s[0] : '')).join('').trim();
+}
+
 export async function translateSentence(
   req: { query: unknown },
   reply: { status: (code: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
@@ -78,19 +87,89 @@ export async function translateSentence(
     return reply.send({ translation: cached });
   }
   try {
-    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
-    const resp = await fetch(url);
-    if (!resp.ok) {
+    const translation = await callGoogleTranslateJaToVi(text);
+    if (translation === null) {
       return reply.status(502).send({ message: 'Không gọi được dịch vụ dịch.' });
     }
-    const data = (await resp.json()) as unknown[];
-    const segments = Array.isArray(data[0]) ? (data[0] as unknown[][]) : [];
-    const translation = segments.map((s) => (typeof s[0] === 'string' ? s[0] : '')).join('').trim();
     translationCache.set(text, translation);
     return reply.send({ translation });
   } catch {
     return reply.status(502).send({ message: 'Lỗi kết nối dịch tiếng Việt.' });
   }
+}
+
+export async function translateSentencesBatch(
+  req: { body: unknown },
+  reply: { status: (code: number) => { send: (body: unknown) => unknown }; send: (body: unknown) => unknown },
+) {
+  const body = (req.body ?? {}) as { texts?: unknown };
+  const rawTexts = Array.isArray(body.texts) ? body.texts : [];
+  const uniqueTexts = Array.from(
+    new Set(
+      rawTexts
+        .filter((t): t is string => typeof t === 'string')
+        .map((t) => t.trim())
+        .filter(Boolean),
+    ),
+  ).slice(0, 300);
+
+  const translations: Record<string, string> = {};
+  const missing: string[] = [];
+
+  for (const text of uniqueTexts) {
+    const cached = translationCache.get(text);
+    if (cached !== undefined) {
+      translations[text] = cached;
+    } else {
+      missing.push(text);
+    }
+  }
+
+  // Group missing lines into URL-safe chunks to minimize requests and avoid rate limits
+  const chunks: string[][] = [];
+  let currentChunk: string[] = [];
+  let currentEncodedLen = 0;
+
+  for (const text of missing) {
+    const sanitized = text.replace(/\r?\n/g, ' ');
+    const encodedLen = encodeURIComponent(sanitized).length + 3;
+    if (currentChunk.length >= 15 || (currentChunk.length > 0 && currentEncodedLen + encodedLen > 1500)) {
+      chunks.push(currentChunk);
+      currentChunk = [];
+      currentEncodedLen = 0;
+    }
+    currentChunk.push(text);
+    currentEncodedLen += encodedLen;
+  }
+  if (currentChunk.length > 0) chunks.push(currentChunk);
+
+  for (const chunk of chunks) {
+    try {
+      const joined = chunk.map((t) => t.replace(/\r?\n/g, ' ')).join('\n');
+      const translatedBlock = await callGoogleTranslateJaToVi(joined);
+      if (translatedBlock !== null) {
+        const splitLines = translatedBlock.split('\n').map((s) => s.trim());
+        if (splitLines.length === chunk.length) {
+          chunk.forEach((orig, idx) => {
+            const vi = splitLines[idx] ?? '';
+            translationCache.set(orig, vi);
+            translations[orig] = vi;
+          });
+          continue;
+        }
+      }
+      // Fallback: translate individually if line count mismatched
+      for (const orig of chunk) {
+        const vi = (await callGoogleTranslateJaToVi(orig)) ?? '';
+        if (vi) translationCache.set(orig, vi);
+        translations[orig] = vi;
+      }
+    } catch {
+      // Skip failed chunk so partial results still return cleanly
+    }
+  }
+
+  return reply.send({ translations });
 }
 
 export async function getVideoLibrary(

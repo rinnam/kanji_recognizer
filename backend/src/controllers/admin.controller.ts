@@ -1,4 +1,16 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import {
+  addAdminFlashcardCard,
+  bulkAddAdminFlashcardCards,
+  createAdminFlashcardDeck,
+  deleteAdminFlashcardCard,
+  deleteAdminFlashcardDeck,
+  getAdminFlashcardDeckDetail,
+  listAdminFlashcardDecks,
+  updateAdminFlashcardCard,
+  updateAdminFlashcardDeck,
+} from '../services/flashcard-deck.service.js';
 import {
   createManualOrder,
   getAdminOverview,
@@ -452,4 +464,103 @@ export async function handleAdminDeleteGrammarBlitz(req: FastifyRequest, reply: 
   const { id } = req.params as { id: string };
   const result = await deleteAdminGrammarBlitzQuestion(admin.id, id);
   return reply.send(result);
+}
+
+const fcDeckCreateSchema = z.object({
+  title: z.string().trim().min(1),
+  description: z.string().optional(),
+  jlptLevel: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).optional(),
+  status: z.enum(['draft', 'published']).optional(),
+  sortOrder: z.number().int().optional(),
+});
+
+const fcDeckUpdateSchema = fcDeckCreateSchema.partial();
+
+const fcCardCreateSchema = z.object({
+  word: z.string().trim().min(1),
+  reading: z.string().optional(),
+  meaning: z.string().trim().min(1),
+  sinoVietnamese: z.string().nullable().optional(),
+  example: z.string().nullable().optional(),
+  exampleMeaning: z.string().nullable().optional(),
+  sortOrder: z.number().int().optional(),
+});
+
+const fcCardBulkSchema = z.object({
+  cards: z.array(fcCardCreateSchema).min(1).max(300),
+});
+
+export async function handleAdminListFlashcardDecks(req: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdminUser(req, reply);
+  if (!admin) return;
+  const decks = await listAdminFlashcardDecks();
+  return reply.send({ decks });
+}
+
+export async function handleAdminGetFlashcardDeck(req: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdminUser(req, reply);
+  if (!admin) return;
+  const { id } = req.params as { id: string };
+  const deck = await getAdminFlashcardDeckDetail(id);
+  return reply.send({ deck });
+}
+
+export async function handleAdminCreateFlashcardDeck(req: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdminUser(req, reply);
+  if (!admin) return;
+  const parsed = fcDeckCreateSchema.parse(req.body ?? {});
+  const deck = await createAdminFlashcardDeck(parsed, admin.id);
+  return reply.status(201).send({ deck });
+}
+
+export async function handleAdminUpdateFlashcardDeck(req: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdminUser(req, reply);
+  if (!admin) return;
+  const { id } = req.params as { id: string };
+  const parsed = fcDeckUpdateSchema.parse(req.body ?? {});
+  const deck = await updateAdminFlashcardDeck(id, parsed);
+  return reply.send({ deck });
+}
+
+export async function handleAdminDeleteFlashcardDeck(req: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdminUser(req, reply);
+  if (!admin) return;
+  const { id } = req.params as { id: string };
+  await deleteAdminFlashcardDeck(id);
+  return reply.send({ ok: true });
+}
+
+export async function handleAdminAddFlashcardCard(req: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdminUser(req, reply);
+  if (!admin) return;
+  const { id } = req.params as { id: string };
+  const parsed = fcCardCreateSchema.parse(req.body ?? {});
+  const card = await addAdminFlashcardCard(id, parsed);
+  return reply.status(201).send({ card });
+}
+
+export async function handleAdminBulkAddFlashcardCards(req: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdminUser(req, reply);
+  if (!admin) return;
+  const { id } = req.params as { id: string };
+  const parsed = fcCardBulkSchema.parse(req.body ?? {});
+  const cards = await bulkAddAdminFlashcardCards(id, parsed.cards);
+  return reply.status(201).send({ cards });
+}
+
+export async function handleAdminUpdateFlashcardCard(req: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdminUser(req, reply);
+  if (!admin) return;
+  const { id, cardId } = req.params as { id: string; cardId: string };
+  const parsed = fcCardCreateSchema.partial().parse(req.body ?? {});
+  const card = await updateAdminFlashcardCard(id, cardId, parsed);
+  return reply.send({ card });
+}
+
+export async function handleAdminDeleteFlashcardCard(req: FastifyRequest, reply: FastifyReply) {
+  const admin = await requireAdminUser(req, reply);
+  if (!admin) return;
+  const { id, cardId } = req.params as { id: string; cardId: string };
+  await deleteAdminFlashcardCard(id, cardId);
+  return reply.send({ ok: true });
 }

@@ -60,6 +60,7 @@ export default function LessonsScreen() {
         mode="subpage"
         title="Bài học"
         subtitle="Thư viện từ vựng và tài liệu theo cấp độ JLPT"
+        showBack={false}
         rightSlot={
           <View style={styles.headerActions}>
             <Pressable style={styles.softPill} onPress={() => router.push('/practice/flashcard-quiz')}>

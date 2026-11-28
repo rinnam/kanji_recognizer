@@ -16,6 +16,7 @@ interface TopHeaderProps {
   dailyMinutes?: number;
   rightSlot?: React.ReactNode;
   onBack?: () => void;
+  showBack?: boolean;
 }
 
 export function TopHeader({
@@ -26,6 +27,7 @@ export function TopHeader({
   dailyMinutes = 30,
   rightSlot,
   onBack,
+  showBack = true,
 }: TopHeaderProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -100,9 +102,11 @@ export function TopHeader({
       {mode === 'subpage' && title ? (
         <View style={[styles.subHeaderRow, isPhone && styles.subHeaderRowPhone]}>
           <View style={styles.subHeaderLeft}>
-            <Pressable style={styles.backButton} onPress={handleBack} accessibilityLabel="Quay lại">
-              <ChevronLeftIcon size={20} color={nihongoTheme.colors.textPrimary} />
-            </Pressable>
+            {showBack ? (
+              <Pressable style={styles.backButton} onPress={handleBack} accessibilityLabel="Quay lại">
+                <ChevronLeftIcon size={20} color={nihongoTheme.colors.textPrimary} />
+              </Pressable>
+            ) : null}
             <View style={styles.titleCol}>
               <Text style={[styles.pageTitle, isPhone && styles.pageTitlePhone]}>{title}</Text>
               {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}

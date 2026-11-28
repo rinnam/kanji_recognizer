@@ -9,6 +9,9 @@ interface TranscriptListViewProps {
   activeIndex: number;
   onSelectLine: (index: number) => void;
   inModal?: boolean;
+  showTranslation?: boolean;
+  translations?: Record<string, string>;
+  translatingAll?: boolean;
 }
 
 export function TranscriptListView({
@@ -16,6 +19,9 @@ export function TranscriptListView({
   activeIndex,
   onSelectLine,
   inModal = false,
+  showTranslation = false,
+  translations,
+  translatingAll = false,
 }: TranscriptListViewProps) {
   const [search, setSearch] = useState('');
   const itemRefs = useRef<Record<number, any>>({});
@@ -78,9 +84,16 @@ export function TranscriptListView({
                       {formatTimestamp(line.start)}
                     </Text>
                   </View>
-                  <Text style={[styles.lineText, isActive && styles.lineTextActive]}>
-                    {line.text}
-                  </Text>
+                  <View style={styles.lineContentCol}>
+                    <Text style={[styles.lineText, isActive && styles.lineTextActive]}>
+                      {line.text}
+                    </Text>
+                    {showTranslation && translations?.[line.text.trim()] ? (
+                      <Text style={styles.lineTranslation}>
+                        {translations[line.text.trim()]}
+                      </Text>
+                    ) : null}
+                  </View>
                 </Pressable>
               </View>
             );
@@ -183,8 +196,11 @@ const styles = StyleSheet.create({
   timeTextActive: {
     color: '#FFFFFF',
   },
-  lineText: {
+  lineContentCol: {
     flex: 1,
+    gap: 3,
+  },
+  lineText: {
     fontSize: 15,
     color: nihongoTheme.colors.textPrimary,
     lineHeight: 22,
@@ -193,6 +209,12 @@ const styles = StyleSheet.create({
   lineTextActive: {
     color: nihongoTheme.colors.accentHover,
     fontWeight: '700',
+  },
+  lineTranslation: {
+    fontSize: 13,
+    fontStyle: 'italic',
+    color: nihongoTheme.colors.textSecondary,
+    lineHeight: 18,
   },
   emptyView: {
     padding: 20,

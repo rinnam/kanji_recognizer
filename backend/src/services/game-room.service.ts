@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { pool } from '../config/database.js';
+import { ensureAdminAndLessonTables } from './admin-schema.service.js';
 
 export interface GameSocket {
   readyState: number;
@@ -14,7 +15,8 @@ export interface GameDeckInfo {
   id: string;
   name: string;
   count: number;
-  category: 'jlpt' | 'folder';
+  category: 'personal' | 'public';
+  jlptLevel?: string;
 }
 
 export interface GameCard {
@@ -144,72 +146,129 @@ function checkAnswer(card: GameCard, direction: 'reading' | 'meaning', rawGuess:
   return meanings.some((m) => m === guess || (guess.length >= 2 && m.includes(guess)));
 }
 
-export async function listAvailableDecks(): Promise<GameDeckInfo[]> {
+export async function listAvailableDecks(userId?: string): Promise<GameDeckInfo[]> {
+  await ensureAdminAndLessonTables();
   const decks: GameDeckInfo[] = [];
-  const allRes = await pool.query('SELECT count(*)::int AS cnt FROM vocabularies WHERE deleted_at IS NULL');
-  const allCount = (allRes.rows[0]?.cnt as number) ?? 0;
-  decks.push({ id: 'all', name: 'Toàn bộ kho từ', count: allCount, category: 'jlpt' });
 
-  const jlptRes = await pool.query(
-    `SELECT jlpt_level AS level, count(*)::int AS cnt
-     FROM vocabularies WHERE deleted_at IS NULL AND jlpt_level IS NOT NULL
-     GROUP BY jlpt_level ORDER BY jlpt_level DESC`,
+  if (userId) {
+    const myAllRes = await pool.query(
+      'SELECT count(*)::int AS cnt FROM vocabularies WHERE owner_id = $1 AND deleted_at IS NULL',
+      [userId],
+    );
+    const myAllCount = (myAllRes.rows[0]?.cnt as number) ?? 0;
+    if (myAllCount > 0) {
+      decks.push({
+        id: 'my_all',
+        name: 'Toàn bộ từ của tôi',
+        count: myAllCount,
+        category: 'personal',
+      });
+    }
+
+    const folderRes = await pool.query(
+      `SELECT f.id, f.name, count(v.id)::int AS cnt
+       FROM folders f
+       LEFT JOIN vocabulary_folders vf ON vf.folder_id = f.id
+       LEFT JOIN vocabularies v ON v.id = vf.vocabulary_id AND v.deleted_at IS NULL AND v.owner_id = $1
+       WHERE f.owner_id = $1 AND f.deleted_at IS NULL
+       GROUP BY f.id, f.name
+       HAVING count(v.id) > 0
+       ORDER BY f.name ASC`,
+      [userId],
+    );
+    for (const row of folderRes.rows) {
+      decks.push({
+        id: `folder:${row.id}`,
+        name: String(row.name),
+        count: row.cnt as number,
+        category: 'personal',
+      });
+    }
+  }
+
+  const publicRes = await pool.query(
+    `SELECT d.id, d.title, d.jlpt_level,
+       (SELECT count(*)::int FROM admin_flashcard_cards c WHERE c.deck_id = d.id AND c.deleted_at IS NULL) AS cnt
+     FROM admin_flashcard_decks d
+     WHERE d.deleted_at IS NULL AND d.status = 'published'
+     ORDER BY d.sort_order ASC, d.created_at DESC`,
   );
-  for (const row of jlptRes.rows) {
+  for (const row of publicRes.rows) {
+    const cnt = Number(row.cnt ?? 0);
+    if (cnt <= 0) continue;
     decks.push({
-      id: `jlpt:${row.level}`,
-      name: `JLPT ${row.level}`,
-      count: row.cnt as number,
-      category: 'jlpt',
+      id: `public:${row.id}`,
+      name: String(row.title),
+      count: cnt,
+      category: 'public',
+      jlptLevel: String(row.jlpt_level ?? 'N3'),
     });
   }
 
-  const folderRes = await pool.query(
-    `SELECT f.id, f.name, count(vf.vocabulary_id)::int AS cnt
-     FROM folders f
-     LEFT JOIN vocabulary_folders vf ON vf.folder_id = f.id
-     LEFT JOIN vocabularies v ON v.id = vf.vocabulary_id AND v.deleted_at IS NULL
-     WHERE f.deleted_at IS NULL
-     GROUP BY f.id, f.name
-     HAVING count(v.id) > 0
-     ORDER BY f.name ASC`,
-  );
-  for (const row of folderRes.rows) {
-    decks.push({
-      id: `folder:${row.id}`,
-      name: `Thư mục: ${row.name}`,
-      count: row.cnt as number,
-      category: 'folder',
-    });
-  }
   return decks;
 }
 
-async function loadCardsForDecks(deckIds: string[]): Promise<GameCard[]> {
-  if (deckIds.length === 0 || deckIds.includes('all')) {
+async function loadCardsForDecks(deckIds: string[], userId?: string): Promise<GameCard[]> {
+  await ensureAdminAndLessonTables();
+  const cards: GameCard[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (rows: GameCard[]) => {
+    for (const r of rows) {
+      const key = `${r.word}|${r.reading}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      cards.push(r);
+    }
+  };
+
+  if (userId && deckIds.includes('my_all')) {
     const res = await pool.query(
       `SELECT id, word, COALESCE(reading, word) AS reading, meaning, sino_vietnamese AS "sinoVietnamese"
-       FROM vocabularies WHERE deleted_at IS NULL ORDER BY random() LIMIT 200`,
+       FROM vocabularies WHERE owner_id = $1 AND deleted_at IS NULL ORDER BY random() LIMIT 200`,
+      [userId],
     );
-    return res.rows as GameCard[];
+    pushUnique(res.rows as GameCard[]);
   }
 
-  const jlptLevels = deckIds.filter((d) => d.startsWith('jlpt:')).map((d) => d.slice(5));
   const folderIds = deckIds.filter((d) => d.startsWith('folder:')).map((d) => d.slice(7));
+  if (userId && folderIds.length > 0) {
+    const res = await pool.query(
+      `SELECT DISTINCT v.id, v.word, COALESCE(v.reading, v.word) AS reading, v.meaning, v.sino_vietnamese AS "sinoVietnamese"
+       FROM vocabularies v
+       JOIN vocabulary_folders vf ON vf.vocabulary_id = v.id
+       WHERE v.owner_id = $1 AND v.deleted_at IS NULL AND vf.folder_id = ANY($2::text[])
+       LIMIT 300`,
+      [userId, folderIds],
+    );
+    pushUnique(res.rows as GameCard[]);
+  }
 
-  const res = await pool.query(
-    `SELECT DISTINCT v.id, v.word, COALESCE(v.reading, v.word) AS reading, v.meaning, v.sino_vietnamese AS "sinoVietnamese"
-     FROM vocabularies v
-     LEFT JOIN vocabulary_folders vf ON vf.vocabulary_id = v.id
-     WHERE v.deleted_at IS NULL
-       AND (
-         (cardinality($1::text[]) > 0 AND v.jlpt_level::text = ANY($1::text[]))
-         OR (cardinality($2::text[]) > 0 AND vf.folder_id = ANY($2::text[]))
-       )
-     LIMIT 300`,
-    [jlptLevels, folderIds],
-  );
-  const cards = res.rows as GameCard[];
+  const publicDeckIds = deckIds.filter((d) => d.startsWith('public:')).map((d) => d.slice(7));
+  if (publicDeckIds.length > 0) {
+    const res = await pool.query(
+      `SELECT c.id, c.word, COALESCE(NULLIF(c.reading, ''), c.word) AS reading, c.meaning, c.sino_vietnamese AS "sinoVietnamese"
+       FROM admin_flashcard_cards c
+       JOIN admin_flashcard_decks d ON d.id = c.deck_id
+       WHERE c.deleted_at IS NULL AND d.deleted_at IS NULL AND d.status = 'published' AND c.deck_id = ANY($1::text[])
+       LIMIT 300`,
+      [publicDeckIds],
+    );
+    pushUnique(res.rows as GameCard[]);
+  }
+
+  // Fallback if no explicit deck matched: load published public cards
+  if (cards.length === 0) {
+    const res = await pool.query(
+      `SELECT c.id, c.word, COALESCE(NULLIF(c.reading, ''), c.word) AS reading, c.meaning, c.sino_vietnamese AS "sinoVietnamese"
+       FROM admin_flashcard_cards c
+       JOIN admin_flashcard_decks d ON d.id = c.deck_id
+       WHERE c.deleted_at IS NULL AND d.deleted_at IS NULL AND d.status = 'published'
+       ORDER BY random() LIMIT 200`,
+    );
+    pushUnique(res.rows as GameCard[]);
+  }
+
   for (let i = cards.length - 1; i > 0; i -= 1) {
     const j = Math.floor(Math.random() * (i + 1));
     const tmp = cards[i]!;
@@ -228,18 +287,21 @@ function generateRoomCode(): string {
   return code;
 }
 
-export async function createGameRoom(input: {
-  name?: string;
-  isPrivate?: boolean;
-  mode?: GameMode;
-  deckIds?: string[];
-  scoreLimit?: number;
-  answerTimeSec?: number;
-  delaySec?: number;
-}) {
+export async function createGameRoom(
+  input: {
+    name?: string;
+    isPrivate?: boolean;
+    mode?: GameMode;
+    deckIds?: string[];
+    scoreLimit?: number;
+    answerTimeSec?: number;
+    delaySec?: number;
+  },
+  userId?: string,
+) {
   const code = generateRoomCode();
-  const deckIds = input.deckIds && input.deckIds.length > 0 ? input.deckIds : ['all'];
-  const cards = await loadCardsForDecks(deckIds);
+  const deckIds = input.deckIds && input.deckIds.length > 0 ? input.deckIds : [];
+  const cards = await loadCardsForDecks(deckIds, userId);
   const room: GameRoom = {
     code,
     name: input.name?.trim() || `Phòng Kotoba ${code}`,

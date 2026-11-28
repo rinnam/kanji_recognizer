@@ -238,6 +238,40 @@ export function ensureAdminAndLessonTables(): Promise<void> {
         );
       `);
       await pool.query(`CREATE INDEX IF NOT EXISTS idx_grammar_blitz_filter ON grammar_blitz_questions(kind, jlpt_level, status, sort_order, created_at) WHERE deleted_at IS NULL;`);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS admin_flashcard_decks (
+          id          text PRIMARY KEY,
+          title       text NOT NULL,
+          description text NOT NULL DEFAULT '',
+          jlpt_level  text NOT NULL DEFAULT 'N3' CHECK (jlpt_level IN ('N5', 'N4', 'N3', 'N2', 'N1')),
+          status      text NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
+          sort_order  integer NOT NULL DEFAULT 0,
+          created_by  uuid REFERENCES users(id) ON DELETE SET NULL,
+          created_at  timestamptz NOT NULL DEFAULT now(),
+          updated_at  timestamptz NOT NULL DEFAULT now(),
+          deleted_at  timestamptz
+        );
+      `);
+      await pool.query(`CREATE INDEX IF NOT EXISTS idx_admin_fc_decks_filter ON admin_flashcard_decks(status, jlpt_level, sort_order, created_at) WHERE deleted_at IS NULL;`);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS admin_flashcard_cards (
+          id              text PRIMARY KEY,
+          deck_id         text NOT NULL REFERENCES admin_flashcard_decks(id) ON DELETE CASCADE,
+          word            text NOT NULL,
+          reading         text NOT NULL DEFAULT '',
+          meaning         text NOT NULL,
+          sino_vietnamese text,
+          example         text,
+          example_meaning text,
+          sort_order      integer NOT NULL DEFAULT 0,
+          created_at      timestamptz NOT NULL DEFAULT now(),
+          updated_at      timestamptz NOT NULL DEFAULT now(),
+          deleted_at      timestamptz
+        );
+      `);
+      await pool.query(`CREATE INDEX IF NOT EXISTS idx_admin_fc_cards_deck ON admin_flashcard_cards(deck_id, sort_order, created_at) WHERE deleted_at IS NULL;`);
     })().catch((err) => {
       adminSchemaPromise = null;
       throw err;

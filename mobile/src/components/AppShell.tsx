@@ -23,7 +23,7 @@ export function AppShell({ children, scroll = true, contentStyle }: AppShellProp
   const webGradient =
     Platform.OS === 'web'
       ? ({
-          backgroundImage: 'linear-gradient(160deg, #FFFDF9 0%, #FFF7EE 48%, #FCECE3 100%)',
+          backgroundImage: 'linear-gradient(160deg, #F8FBF8 0%, #F1F8F3 48%, #E2F3E7 100%)',
           minHeight: '100%',
         } as unknown as ViewStyle)
       : undefined;

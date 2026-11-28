@@ -67,6 +67,7 @@ export default function ProfileScreen() {
         mode="subpage"
         title="Cá nhân"
         subtitle={isPhone ? undefined : 'Quản lý tài khoản và lộ trình học tập'}
+        showBack={false}
       />
 
       {/* Hero Profile Banner */}

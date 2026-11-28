@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { extractBearerUser } from '../services/auth.service.js';
 import {
   attachSocketToRoom,
   createGameRoom,
@@ -8,8 +9,9 @@ import {
 } from '../services/game-room.service.js';
 
 export const gameRoutes: FastifyPluginAsync = async (app) => {
-  app.get('/games/decks', async (_req, reply) => {
-    const decks = await listAvailableDecks();
+  app.get('/games/decks', async (req, reply) => {
+    const user = extractBearerUser(req.headers.authorization);
+    const decks = await listAvailableDecks(user?.id);
     return reply.send({ decks });
   });
 
@@ -18,6 +20,7 @@ export const gameRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/games/rooms', async (req, reply) => {
+    const user = extractBearerUser(req.headers.authorization);
     const body = (req.body ?? {}) as {
       name?: string;
       isPrivate?: boolean;
@@ -27,7 +30,7 @@ export const gameRoutes: FastifyPluginAsync = async (app) => {
       answerTimeSec?: number;
       delaySec?: number;
     };
-    const room = await createGameRoom(body);
+    const room = await createGameRoom(body, user?.id);
     return reply.status(201).send({ room });
   });
 

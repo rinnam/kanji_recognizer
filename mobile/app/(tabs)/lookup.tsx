@@ -364,6 +364,7 @@ export default function LookupScreen() {
         mode="subpage"
         title="Tra cứu"
         subtitle={isPhone ? undefined : 'Tra từ Nhật–Việt & vẽ tay nhận diện Kanji'}
+        showBack={false}
       />
 
       <View style={styles.searchCard}>

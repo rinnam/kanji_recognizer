@@ -77,3 +77,22 @@ export async function translateJapaneseApi(text: string, signal?: AbortSignal): 
   const data = (await response.json()) as { translation?: string };
   return data.translation ?? '';
 }
+
+export async function translateBatchJapaneseApi(
+  texts: string[],
+  signal?: AbortSignal,
+): Promise<Record<string, string>> {
+  const unique = Array.from(new Set(texts.map((t) => t.trim()).filter(Boolean)));
+  if (unique.length === 0) return {};
+  const base = libraryEndpoint || (Platform.OS === 'web' ? '/api' : 'http://localhost:3000/api');
+  const url = `${base.replace(/\/+$/, '')}/transcript/translate-batch`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ texts: unique }),
+    signal,
+  });
+  if (!response.ok) return {};
+  const data = (await response.json()) as { translations?: Record<string, string> };
+  return data.translations ?? {};
+}

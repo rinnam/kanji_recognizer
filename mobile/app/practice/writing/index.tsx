@@ -316,6 +316,7 @@ export default function WritingScreen() {
       <TopHeader
         mode="subpage"
         title="Luyện viết AI"
+        onBack={() => router.replace('/practice')}
       />
 
       <View style={styles.quotaStrip}>

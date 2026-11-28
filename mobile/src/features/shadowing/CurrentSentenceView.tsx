@@ -14,6 +14,7 @@ interface CurrentSentenceViewProps {
   isLooping: boolean;
   onToggleLoop: () => void;
   showTranslation?: boolean;
+  pretranslatedText?: string;
 }
 
 const POS_COLORS: Record<string, { border: string; bg: string; text: string }> = {
@@ -92,6 +93,7 @@ export function CurrentSentenceView({
   isLooping,
   onToggleLoop,
   showTranslation = true,
+  pretranslatedText,
 }: CurrentSentenceViewProps) {
   const [translation, setTranslation] = useState<string>('');
   const [translating, setTranslating] = useState(false);
@@ -101,14 +103,20 @@ export function CurrentSentenceView({
       setTranslation('');
       return;
     }
+    const cleanText = line.text.trim();
+    if (pretranslatedText !== undefined) {
+      setTranslation(pretranslatedText);
+      setTranslating(false);
+      return;
+    }
     const controller = new AbortController();
     setTranslating(true);
-    void translateJapaneseApi(line.text, controller.signal)
+    void translateJapaneseApi(cleanText, controller.signal)
       .then((vi) => setTranslation(vi))
       .catch(() => setTranslation(''))
       .finally(() => setTranslating(false));
     return () => controller.abort();
-  }, [line?.text, showTranslation]);
+  }, [line?.text, showTranslation, pretranslatedText]);
 
   if (!line) {
     return (
@@ -191,10 +199,8 @@ export function CurrentSentenceView({
             <Text style={styles.rawText}>{line.text}</Text>
           )}
         </View>
-        {showTranslation ? (
-          <Text style={styles.translationText}>
-            {translating ? 'Đang dịch tiếng Việt…' : translation || 'Chưa có bản dịch'}
-          </Text>
+        {showTranslation && translation ? (
+          <Text style={styles.translationText}>{translation}</Text>
         ) : null}
       </View>
     </View>

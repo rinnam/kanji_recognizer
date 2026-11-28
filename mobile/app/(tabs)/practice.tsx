@@ -93,7 +93,7 @@ export default function PracticeScreen() {
 
   return (
     <AppShell>
-      <TopHeader mode="subpage" title="Luyện tập" subtitle="Chọn kỹ năng hoặc chế độ ôn từ vựng" />
+      <TopHeader mode="subpage" title="Luyện tập" subtitle="Chọn kỹ năng hoặc chế độ ôn từ vựng" showBack={false} />
 
       <Text style={styles.sectionTitle}>Từ vựng</Text>
       {isPhone ? (

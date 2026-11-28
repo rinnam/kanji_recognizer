@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { AppShell } from '../../../src/components/AppShell';
 import { SmoothProgressBar } from '../../../src/components/SmoothProgressBar';
 import { TopHeader } from '../../../src/components/TopHeader';
@@ -79,6 +79,7 @@ function shuffleArray<T>(items: readonly T[]): T[] {
 }
 
 export default function GrammarPracticeScreen() {
+  const router = useRouter();
   const isPhone = useIsMobilePhone();
   const params = useLocalSearchParams<{ tab?: string }>();
   const [activeTab, setActiveTab] = useState<GrammarTab>(
@@ -838,6 +839,7 @@ export default function GrammarPracticeScreen() {
       <TopHeader
         mode="subpage"
         title="Ngữ pháp JLPT"
+        onBack={() => router.replace('/practice')}
       />
 
       {/* Mode Tabs — Single Compact Segmented Row */}

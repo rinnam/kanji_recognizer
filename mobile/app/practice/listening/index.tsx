@@ -10,7 +10,7 @@ import {
   Pressable,
   useWindowDimensions,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { AppShell } from '../../../src/components/AppShell';
 import { TopHeader } from '../../../src/components/TopHeader';
 import { nihongoTheme } from '../../../src/theme/nihongo-theme';
@@ -25,11 +25,16 @@ import {
   fetchShadowingCatalog,
   saveMyShadowingVideoApi,
 } from '../../../src/features/shadowing/video-library-store';
-import { fetchTranscriptApi, parseYouTubeVideoId } from '../../../src/features/shadowing/shadowing-api';
+import {
+  fetchTranscriptApi,
+  parseYouTubeVideoId,
+  translateBatchJapaneseApi,
+} from '../../../src/features/shadowing/shadowing-api';
 import { recordMeaningfulStudyAction } from '../../../src/features/study-tracker/use-study-tracker';
 import type { AnalyzedToken, ShadowingLine, SampleVideoItem } from '../../../src/features/shadowing/types';
 
 export default function ListeningScreen() {
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 960;
 
@@ -88,7 +93,9 @@ export default function ListeningScreen() {
   const [videoPickerOpen, setVideoPickerOpen] = useState<boolean>(false);
   const [desktopTranscriptOpen, setDesktopTranscriptOpen] = useState<boolean>(true);
   const [mobileTranscriptOpen, setMobileTranscriptOpen] = useState<boolean>(false);
-  const [showTranslation, setShowTranslation] = useState<boolean>(true);
+  const [showTranslation, setShowTranslation] = useState<boolean>(false);
+  const [translationsMap, setTranslationsMap] = useState<Record<string, string>>({});
+  const [translatingAll, setTranslatingAll] = useState<boolean>(false);
   const [quickUrl, setQuickUrl] = useState<string>('');
 
   const playerRef = useRef<PlayerRef>(null);
@@ -222,6 +229,7 @@ export default function ListeningScreen() {
       setLines(cached);
       setCurrentIndex(0);
       lastPausedLineRef.current = -1;
+      setShowTranslation(false);
       setScreenMode('player');
       return;
     }
@@ -241,6 +249,7 @@ export default function ListeningScreen() {
       setLines(res.lines);
       setCurrentIndex(0);
       lastPausedLineRef.current = -1;
+      setShowTranslation(false);
       setScreenMode('player');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không tải được phụ đề của video này.';
@@ -294,6 +303,7 @@ export default function ListeningScreen() {
         setLines(cached);
         setCurrentIndex(0);
         lastPausedLineRef.current = -1;
+        setShowTranslation(false);
         setScreenMode('player');
         return;
       }
@@ -309,6 +319,7 @@ export default function ListeningScreen() {
       setLines(res.lines);
       setCurrentIndex(0);
       lastPausedLineRef.current = -1;
+      setShowTranslation(false);
       setScreenMode('player');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không tải được phụ đề';
@@ -343,6 +354,28 @@ export default function ListeningScreen() {
 
   const currentLine = lines[currentIndex] || null;
 
+  useEffect(() => {
+    if (!showTranslation || screenMode !== 'player' || lines.length === 0) return;
+    const missing = lines
+      .map((l) => l.text.trim())
+      .filter((t) => t.length > 0 && translationsMap[t] === undefined);
+    if (missing.length === 0) return;
+
+    const controller = new AbortController();
+    setTranslatingAll(true);
+    void translateBatchJapaneseApi(missing, controller.signal)
+      .then((batchResult) => {
+        if (controller.signal.aborted) return;
+        setTranslationsMap((prev) => ({ ...prev, ...batchResult }));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) setTranslatingAll(false);
+      });
+
+    return () => controller.abort();
+  }, [showTranslation, screenMode, lines, translationsMap]);
+
   return (
     <AppShell
       scroll={screenMode === 'catalog' || !isDesktop}
@@ -357,6 +390,7 @@ export default function ListeningScreen() {
           <TopHeader
             mode="subpage"
             title="Luyện nghe & Shadowing"
+            onBack={() => router.replace('/practice')}
           />
 
           {/* Strictly 2 tabs: Tất cả (Admin + User) & Video của tôi */}
@@ -549,6 +583,7 @@ export default function ListeningScreen() {
 
                   <CurrentSentenceView
                     showTranslation={showTranslation}
+                    pretranslatedText={currentLine ? translationsMap[currentLine.text.trim()] : undefined}
                     line={currentLine}
                     onSelectToken={(token) => {
                       recordMeaningfulStudyAction('listening_token');
@@ -594,6 +629,7 @@ export default function ListeningScreen() {
 
                   <CurrentSentenceView
                     showTranslation={showTranslation}
+                    pretranslatedText={currentLine ? translationsMap[currentLine.text.trim()] : undefined}
                     line={currentLine}
                     onSelectToken={(token) => {
                       recordMeaningfulStudyAction('listening_token');
@@ -621,6 +657,9 @@ export default function ListeningScreen() {
                   lines={lines}
                   activeIndex={currentIndex}
                   onSelectLine={handleSelectLine}
+                  showTranslation={showTranslation}
+                  translations={translationsMap}
+                  translatingAll={translatingAll}
                 />
               </View>
             ) : null}
@@ -645,6 +684,9 @@ export default function ListeningScreen() {
                       inModal
                       lines={lines}
                       activeIndex={currentIndex}
+                      showTranslation={showTranslation}
+                      translations={translationsMap}
+                      translatingAll={translatingAll}
                       onSelectLine={(idx) => {
                         handleSelectLine(idx);
                         setMobileTranscriptOpen(false);

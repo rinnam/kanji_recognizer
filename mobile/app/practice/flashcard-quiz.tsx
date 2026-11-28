@@ -3,7 +3,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextI
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import type { FolderDto, VocabularyDto } from '../../../packages/contracts/src/study';
 import { speakJapanese } from '../../src/utils/speak-japanese';
 import {
@@ -27,6 +27,7 @@ import {
 import { nihongoTheme } from '../../src/theme/nihongo-theme';
 import { sampleLibrary } from '../../src/sample-library';
 import {
+  createLocalFolder,
   createLocalWord,
   readLocalWorkspace,
   readServerCache,
@@ -50,6 +51,31 @@ import {
 
 const SRS_SESSION_STORAGE_KEY = 'kanji_nest_quizlet_srs_session_v1';
 const SRS_OPTIONS_STORAGE_KEY = 'kanji_nest_quizlet_srs_options_v1';
+const RECENT_DECKS_STORAGE_KEY = 'kanji_nest_recent_fc_decks_v1';
+
+interface PublicFlashcardDeckSummary {
+  id: string;
+  title: string;
+  description: string;
+  jlptLevel: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+  cardCount: number;
+}
+
+interface RecentFlashcardDeck {
+  kind: 'personal' | 'admin';
+  id: string;
+  title: string;
+  jlptLevel?: string;
+  count: number;
+  lastOpenedAt: string;
+}
+
+interface ActiveAdminDeck {
+  id: string;
+  title: string;
+  jlptLevel: string;
+  words: VocabularyDto[];
+}
 
 interface QuizletOptionsConfig {
   sortingMode: 'srs' | 'basic';
@@ -68,9 +94,19 @@ const DEFAULT_OPTIONS: QuizletOptionsConfig = {
 type Mode = 'flashcard' | 'quiz' | 'library';
 
 export default function FlashcardQuizPracticeScreen() {
+  const router = useRouter();
   const { width } = useWindowDimensions();
   const isCompact = width < 640;
   const [mode, setMode] = useState<Mode>('flashcard');
+  const [showLobby, setShowLobby] = useState(true);
+  const [lobbyTab, setLobbyTab] = useState<'preset' | 'mine'>('mine');
+  const [adminDecks, setAdminDecks] = useState<PublicFlashcardDeckSummary[]>([]);
+  const [loadingAdminDecks, setLoadingAdminDecks] = useState(false);
+  const [activeAdminDeck, setActiveAdminDeck] = useState<ActiveAdminDeck | null>(null);
+  const [openingDeckId, setOpeningDeckId] = useState<string | null>(null);
+  const [savingDeckId, setSavingDeckId] = useState<string | null>(null);
+  const [lobbyNotice, setLobbyNotice] = useState<string | null>(null);
+  const [recentDecks, setRecentDecks] = useState<RecentFlashcardDeck[]>([]);
   const [folders, setFolders] = useState<FolderDto[]>(sampleLibrary.folders);
   const [words, setWords] = useState<VocabularyDto[]>(sampleLibrary.vocabularies);
   const [folderId, setFolderId] = useState<string | null>(null);
@@ -224,10 +260,225 @@ export default function FlashcardQuizPracticeScreen() {
     }
   }, []);
 
+  const fetchAdminDecks = useCallback(async () => {
+    setLoadingAdminDecks(true);
+    try {
+      const base = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
+      const res = await fetch(`${base}/flashcards/decks`);
+      if (!res.ok) return;
+      const data = (await res.json()) as { decks?: PublicFlashcardDeckSummary[] };
+      setAdminDecks(data.decks ?? []);
+    } catch {
+      // ignore offline
+    } finally {
+      setLoadingAdminDecks(false);
+    }
+  }, []);
+
+  const recordRecentDeck = useCallback(
+    async (entry: Omit<RecentFlashcardDeck, 'lastOpenedAt'>) => {
+      const nextItem: RecentFlashcardDeck = { ...entry, lastOpenedAt: new Date().toISOString() };
+      setRecentDecks((prev) => {
+        const filtered = prev.filter((item) => !(item.kind === entry.kind && item.id === entry.id));
+        const next = [nextItem, ...filtered].slice(0, 6);
+        void getUserScopedKey(RECENT_DECKS_STORAGE_KEY)
+          .then((k) => AsyncStorage.setItem(k, JSON.stringify(next)))
+          .catch(() => undefined);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const openPersonalDeck = (targetFolderId: string | null, title: string, count: number) => {
+    setActiveAdminDeck(null);
+    setFolderId(targetFolderId);
+    setMode('flashcard');
+    setShowLobby(false);
+    setFlipped(false);
+    setSrsFeedback(null);
+    void recordRecentDeck({
+      kind: 'personal',
+      id: targetFolderId ?? '__ALL__',
+      title,
+      count,
+    });
+  };
+
+  const openAdminDeck = async (deck: PublicFlashcardDeckSummary) => {
+    if (openingDeckId) return;
+    setOpeningDeckId(deck.id);
+    try {
+      const base = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
+      const res = await fetch(`${base}/flashcards/decks/${encodeURIComponent(deck.id)}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        deck?: {
+          id: string;
+          title: string;
+          jlptLevel: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+          cards: Array<{
+            id: string;
+            word: string;
+            reading: string;
+            meaning: string;
+            sinoVietnamese: string | null;
+            example: string | null;
+            exampleMeaning: string | null;
+            createdAt: string;
+            updatedAt: string;
+          }>;
+        };
+      };
+      if (!data.deck) return;
+      const mappedWords: VocabularyDto[] = data.deck.cards.map((c) => ({
+        id: c.id,
+        word: c.word,
+        reading: c.reading || c.word,
+        meaning: c.meaning,
+        sinoVietnamese: c.sinoVietnamese,
+        example: c.example,
+        exampleMeaning: c.exampleMeaning,
+        note: null,
+        tags: [],
+        jlptLevel: data.deck!.jlptLevel,
+        srsInterval: null,
+        srsRepetition: null,
+        srsEaseFactor: null,
+        srsNextReview: null,
+        folderIds: [],
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        deletedAt: null,
+      }));
+      setActiveAdminDeck({
+        id: data.deck.id,
+        title: data.deck.title,
+        jlptLevel: data.deck.jlptLevel,
+        words: mappedWords,
+      });
+      setSrsStates((prev) => hydrateQuizletStates(mappedWords, prev));
+      setMode('flashcard');
+      setShowLobby(false);
+      setFlipped(false);
+      setSrsFeedback(null);
+      void recordRecentDeck({
+        kind: 'admin',
+        id: data.deck.id,
+        title: data.deck.title,
+        jlptLevel: data.deck.jlptLevel,
+        count: mappedWords.length,
+      });
+    } catch {
+      // ignore error
+    } finally {
+      setOpeningDeckId(null);
+    }
+  };
+
+  const saveAdminDeckToMine = async (deck: PublicFlashcardDeckSummary) => {
+    if (savingDeckId) return;
+    setSavingDeckId(deck.id);
+    setLobbyNotice(null);
+    try {
+      const base = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
+      const res = await fetch(`${base}/flashcards/decks/${encodeURIComponent(deck.id)}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        deck?: {
+          id: string;
+          title: string;
+          jlptLevel: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+          cards: Array<{
+            id: string;
+            word: string;
+            reading: string;
+            meaning: string;
+            sinoVietnamese: string | null;
+            example: string | null;
+            exampleMeaning: string | null;
+          }>;
+        };
+      };
+      if (!data.deck) return;
+
+      const existingFolder = folders.find(
+        (f) => f.name.trim().toLowerCase() === data.deck!.title.trim().toLowerCase(),
+      );
+      const createdFolder = existingFolder ? null : createLocalFolder(data.deck.title.trim(), null);
+      const targetFolder = existingFolder ?? createdFolder!;
+
+      const existingWordsInFolder = new Set(
+        words
+          .filter((w) => w.folderIds.includes(targetFolder.id))
+          .map((w) => `${w.word.trim()}|${w.meaning.trim()}`),
+      );
+
+      const newCards: VocabularyDto[] = [];
+      for (const c of data.deck.cards) {
+        const key = `${c.word.trim()}|${c.meaning.trim()}`;
+        if (existingWordsInFolder.has(key)) continue;
+        existingWordsInFolder.add(key);
+        const baseCard = createLocalWord(
+          {
+            word: c.word,
+            reading: c.reading || c.word,
+            meaning: c.meaning,
+            jlptLevel: data.deck.jlptLevel,
+          },
+          targetFolder.id,
+        );
+        newCards.push({
+          ...baseCard,
+          sinoVietnamese: c.sinoVietnamese,
+          example: c.example,
+          exampleMeaning: c.exampleMeaning,
+        });
+      }
+
+      const nextFolders = createdFolder ? [...folders, createdFolder] : folders;
+      const nextWords = [...newCards, ...words];
+      setFolders(nextFolders);
+      setWords(nextWords);
+      setSrsStates((prev) => hydrateQuizletStates(nextWords, prev));
+      await saveLocalWorkspace({ folders: nextFolders, vocabularies: nextWords }).catch(() => undefined);
+
+      if (connected && (createdFolder || newCards.length > 0)) {
+        const controller = new AbortController();
+        await pushLibrary(
+          {
+            folders: createdFolder ? [createdFolder] : [],
+            vocabularies: newCards,
+          },
+          controller.signal,
+        ).catch(() => undefined);
+      }
+
+      setLobbyNotice(
+        newCards.length > 0
+          ? `Đã lưu bộ "${data.deck.title}" (${newCards.length} từ) vào Flashcard của tôi.`
+          : `Bộ "${data.deck.title}" đã có sẵn trong Flashcard của tôi.`,
+      );
+    } catch {
+      setLobbyNotice('Không thể lưu bộ thẻ lúc này. Vui lòng thử lại.');
+    } finally {
+      setSavingDeckId(null);
+    }
+  };
+
   useFocusEffect(
     useCallback(() => {
       void fetchFromBackend();
-    }, [fetchFromBackend]),
+      void fetchAdminDecks();
+      void getUserScopedKey(RECENT_DECKS_STORAGE_KEY)
+        .then((k) => AsyncStorage.getItem(k))
+        .then((raw) => {
+          if (!raw) return;
+          const parsed = JSON.parse(raw) as RecentFlashcardDeck[];
+          if (Array.isArray(parsed)) setRecentDecks(parsed);
+        })
+        .catch(() => undefined);
+    }, [fetchFromBackend, fetchAdminDecks]),
   );
 
   useEffect(() => {
@@ -253,54 +504,15 @@ export default function FlashcardQuizPracticeScreen() {
     });
   };
 
-  const descendantMap = useMemo(() => {
-    const childrenByParent = new Map<string, string[]>();
-    for (const f of folders) {
-      if (f.parentId) {
-        const list = childrenByParent.get(f.parentId) ?? [];
-        list.push(f.id);
-        childrenByParent.set(f.parentId, list);
-      }
-    }
-    const map = new Map<string, Set<string>>();
-    const collect = (id: string): Set<string> => {
-      const cached = map.get(id);
-      if (cached) return cached;
-      const set = new Set<string>([id]);
-      for (const childId of childrenByParent.get(id) ?? []) {
-        for (const desc of collect(childId)) set.add(desc);
-      }
-      map.set(id, set);
-      return set;
-    };
-    for (const f of folders) collect(f.id);
-    return map;
-  }, [folders]);
-
   const folderTreeRows = useMemo(() => {
-    const byParent = new Map<string | null, FolderDto[]>();
-    for (const f of folders) {
-      const key = f.parentId ?? null;
-      const list = byParent.get(key) ?? [];
-      list.push(f);
-      byParent.set(key, list);
-    }
-    for (const list of byParent.values()) {
-      list.sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true }));
-    }
-    const rows: { folder: FolderDto; depth: number; count: number }[] = [];
-    const visit = (parentId: string | null, depth: number) => {
-      for (const f of byParent.get(parentId) ?? []) {
-        const scopeIds = descendantMap.get(f.id) ?? new Set([f.id]);
-        const count = words.filter((w) => w.folderIds.some((fid) => scopeIds.has(fid))).length;
-        rows.push({ folder: f, depth, count });
-        visit(f.id, depth + 1);
-      }
-    };
-    visit(null, 0);
+    const sorted = [...folders].sort((a, b) => a.name.localeCompare(b.name, 'vi', { numeric: true }));
+    const rows = sorted.map((f) => {
+      const count = words.filter((w) => w.folderIds.includes(f.id)).length;
+      return { folder: f, depth: 0, count };
+    });
     const q = folderQuery.trim().toLowerCase();
     return q ? rows.filter((r) => r.folder.name.toLowerCase().includes(q)) : rows;
-  }, [folders, words, folderQuery, descendantMap]);
+  }, [folders, words, folderQuery]);
 
   const selectedFolderName = useMemo(() => {
     if (!folderId) return 'Tất cả thư mục';
@@ -308,10 +520,10 @@ export default function FlashcardQuizPracticeScreen() {
   }, [folders, folderId]);
 
   const activeWords = useMemo(() => {
+    if (activeAdminDeck) return activeAdminDeck.words;
     if (!folderId) return words;
-    const scopeIds = descendantMap.get(folderId) ?? new Set([folderId]);
-    return words.filter((w) => w.folderIds.some((fid) => scopeIds.has(fid)));
-  }, [words, folderId, descendantMap]);
+    return words.filter((w) => w.folderIds.includes(folderId));
+  }, [activeAdminDeck, words, folderId]);
 
   const activeWordIds = useMemo(() => {
     const ids = activeWords.map((w) => w.id);
@@ -427,7 +639,7 @@ export default function FlashcardQuizPracticeScreen() {
 
   const handleCreateFolder = async () => {
     if (!newFolderName.trim()) return;
-    await applyFolderAction({ kind: 'create', parentId: folderId, name: newFolderName.trim() });
+    await applyFolderAction({ kind: 'create', parentId: null, name: newFolderName.trim() });
     setNewFolderName('');
   };
 
@@ -671,30 +883,32 @@ export default function FlashcardQuizPracticeScreen() {
     setSrsFeedback(feedback);
     void persistSrsSession(nextStates, finalBatch, picked.nextId, folderId);
 
-    // Persist graduated/learning SRS state to backend / local workspace
-    const intervalDays = graduatedDays ?? 0;
-    const nextReviewDate = new Date(nowMs + Math.max(intervalDays, 1) * 86_400_000);
-    const updatedCard: VocabularyDto = {
-      ...currentCard,
-      updatedAt: new Date(nowMs).toISOString(),
-      srsInterval: intervalDays || currentCard.srsInterval,
-      srsRepetition: graduatedDays ? (currentCard.srsRepetition ?? 0) + 1 : 0,
-      srsEaseFactor: currentCard.srsEaseFactor,
-      srsNextReview: nextReviewDate.toISOString(),
-    };
-    setWords((prev) => prev.map((w) => (w.id === updatedCard.id ? updatedCard : w)));
-    if (connected) {
-      const controller = new AbortController();
-      void pushLibrary({ folders: [], vocabularies: [updatedCard] }, controller.signal).catch(() => undefined);
-    } else {
-      void readLocalWorkspace()
-        .then((local) =>
-          saveLocalWorkspace({
-            ...local,
-            vocabularies: [...local.vocabularies.filter((w) => w.id !== updatedCard.id), updatedCard],
-          }),
-        )
-        .catch(() => undefined);
+    // Persist graduated/learning SRS state to backend / local workspace only for personal decks
+    if (!activeAdminDeck) {
+      const intervalDays = graduatedDays ?? 0;
+      const nextReviewDate = new Date(nowMs + Math.max(intervalDays, 1) * 86_400_000);
+      const updatedCard: VocabularyDto = {
+        ...currentCard,
+        updatedAt: new Date(nowMs).toISOString(),
+        srsInterval: intervalDays || currentCard.srsInterval,
+        srsRepetition: graduatedDays ? (currentCard.srsRepetition ?? 0) + 1 : 0,
+        srsEaseFactor: currentCard.srsEaseFactor,
+        srsNextReview: nextReviewDate.toISOString(),
+      };
+      setWords((prev) => prev.map((w) => (w.id === updatedCard.id ? updatedCard : w)));
+      if (connected) {
+        const controller = new AbortController();
+        void pushLibrary({ folders: [], vocabularies: [updatedCard] }, controller.signal).catch(() => undefined);
+      } else {
+        void readLocalWorkspace()
+          .then((local) =>
+            saveLocalWorkspace({
+              ...local,
+              vocabularies: [...local.vocabularies.filter((w) => w.id !== updatedCard.id), updatedCard],
+            }),
+          )
+          .catch(() => undefined);
+      }
     }
   };
 
@@ -840,16 +1054,32 @@ export default function FlashcardQuizPracticeScreen() {
     <AppShell>
       <TopHeader
         mode="subpage"
-        title="Flashcard & Quiz"
+        title={showLobby ? 'Flashcard & Quiz' : activeAdminDeck ? activeAdminDeck.title : selectedFolderName}
+        subtitle={
+          showLobby
+            ? 'Chọn bộ từ vựng để bắt đầu ôn tập'
+            : activeAdminDeck
+              ? `Bộ có sẵn · ${activeAdminDeck.jlptLevel} · ${activeAdminDeck.words.length} từ`
+              : `${activeWords.length} từ vựng cá nhân`
+        }
+        onBack={() => {
+          if (showLobby) {
+            router.replace('/practice');
+          } else {
+            setShowLobby(true);
+          }
+        }}
         rightSlot={
-          <View style={styles.headerRight}>
-            <Pressable style={styles.ttsBtn} onPress={() => setOptionsOpen(true)} accessibilityLabel="Cài đặt">
-              <Text style={styles.ttsText}>{isCompact ? '⚙' : '⚙ Cài đặt'}</Text>
-            </Pressable>
-            <Pressable style={styles.ttsBtn} onPress={() => void fetchFromBackend()} accessibilityLabel="Đồng bộ">
-              <Text style={styles.ttsText}>{isCompact ? '↻' : '↻ Đồng bộ'}</Text>
-            </Pressable>
-          </View>
+          showLobby ? undefined : (
+            <View style={styles.headerRight}>
+              <Pressable style={styles.ttsBtn} onPress={() => setOptionsOpen(true)} accessibilityLabel="Cài đặt">
+                <Text style={styles.ttsText}>{isCompact ? '⚙' : '⚙ Cài đặt'}</Text>
+              </Pressable>
+              <Pressable style={styles.ttsBtn} onPress={() => void fetchFromBackend()} accessibilityLabel="Đồng bộ">
+                <Text style={styles.ttsText}>{isCompact ? '↻' : '↻ Đồng bộ'}</Text>
+              </Pressable>
+            </View>
+          )
         }
       />
 
@@ -944,172 +1174,234 @@ export default function FlashcardQuizPracticeScreen() {
         </View>
       </Modal>
 
-      {/* Mode Switcher */}
-      <View style={styles.tabsRow}>
-        {(
-          [
-            ['flashcard', 'Flashcard'],
-            ['quiz', 'Quiz gõ từ'],
-            ['library', 'Thư viện từ'],
-          ] as const
-        ).map(([key, label]) => {
-          const active = mode === key;
-          return (
-            <Pressable key={key} style={[styles.tabPill, active && styles.tabPillActive]} onPress={() => setMode(key)}>
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {/* Compact Folder Picker Bar */}
-      <Pressable style={styles.folderBar} onPress={() => setFolderModalOpen(true)}>
-        <View style={styles.folderBarLeft}>
-          <View style={styles.folderBarIconWrap}>
-            <FolderIcon size={18} color={nihongoTheme.colors.accentHover} />
-          </View>
-          <View>
-            <Text style={styles.folderBarLabel}>Thư mục đang học</Text>
-            <Text style={styles.folderBarValue}>
-              {selectedFolderName} · {activeWords.length} từ
-            </Text>
-          </View>
-        </View>
-        <View style={styles.folderBarBtn}>
-          <Text style={styles.folderBarBtnText}>Đổi thư mục</Text>
-        </View>
-      </Pressable>
-
-      {/* Searchable Hierarchical Folder Manager Modal */}
-      <Modal
-        visible={folderModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setFolderModalOpen(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Quản lý thư mục ({folders.length})</Text>
-              <Pressable onPress={() => setFolderModalOpen(false)}>
-                <Text style={styles.modalClose}>Đóng</Text>
-              </Pressable>
-            </View>
-
-            {/* Quick create folder */}
-            <View style={styles.createRow}>
-              <TextInput
-                value={newFolderName}
-                onChangeText={setNewFolderName}
-                placeholder={folderId ? `Thêm thư mục con trong "${selectedFolderName}"...` : 'Tên thư mục mới...'}
-                placeholderTextColor={nihongoTheme.colors.textMuted}
-                style={styles.modalSearch}
-              />
-              <Pressable style={styles.createBtn} onPress={() => void handleCreateFolder()}>
-                <Text style={styles.createBtnText}>+ Thêm</Text>
-              </Pressable>
-            </View>
-
-            <TextInput
-              value={folderQuery}
-              onChangeText={setFolderQuery}
-              placeholder="Tìm tên thư mục..."
-              placeholderTextColor={nihongoTheme.colors.textMuted}
-              style={styles.modalSearch}
-            />
-
-            {movingFolderId ? (
-              <View style={styles.moveBanner}>
-                <Text style={styles.moveBannerText}>Chọn thư mục cha muốn di chuyển vào:</Text>
-                <View style={styles.moveBannerActions}>
-                  <Pressable style={styles.smallPill} onPress={() => void handleMoveFolder(null)}>
-                    <Text style={styles.smallPillText}>Đưa ra gốc</Text>
-                  </Pressable>
-                  <Pressable style={styles.smallPill} onPress={() => setMovingFolderId(null)}>
-                    <Text style={styles.smallPillText}>Hủy</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ) : null}
-
-            {folderError ? <Text style={styles.errorText}>{folderError}</Text> : null}
-
-            <ScrollView style={styles.modalList} showsVerticalScrollIndicator>
-              <Pressable
-                style={[styles.treeRow, folderId === null && styles.treeRowActive]}
-                onPress={() => selectFolder(null)}
+      {showLobby ? (
+        <View style={styles.lobbyRoot}>
+          {/* 1. Flashcard gần đây */}
+          {recentDecks.length > 0 ? (
+            <View style={styles.lobbySection}>
+              <Text style={styles.lobbySectionTitle}>Flashcard gần đây</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.recentRow}
               >
-                <Text style={[styles.treeName, folderId === null && styles.treeNameActive]}>Tất cả thư mục</Text>
-                <Text style={styles.treeCount}>{words.length} từ</Text>
+                {recentDecks.map((item) => (
+                  <Pressable
+                    key={`${item.kind}-${item.id}`}
+                    style={styles.recentCard}
+                    onPress={() => {
+                      if (item.kind === 'personal') {
+                        const fid = item.id === '__ALL__' ? null : item.id;
+                        const cnt =
+                          fid === null
+                            ? words.length
+                            : words.filter((w) => w.folderIds.includes(fid)).length;
+                        openPersonalDeck(fid, item.title, cnt);
+                      } else {
+                        const found = adminDecks.find((d) => d.id === item.id);
+                        if (found) {
+                          void openAdminDeck(found);
+                        } else {
+                          void openAdminDeck({
+                            id: item.id,
+                            title: item.title,
+                            description: '',
+                            jlptLevel: (item.jlptLevel as PublicFlashcardDeckSummary['jlptLevel']) ?? 'N3',
+                            cardCount: item.count,
+                          });
+                        }
+                      }
+                    }}
+                  >
+                    <View style={styles.deckCardTop}>
+                      <View
+                        style={[
+                          styles.deckSourceBadge,
+                          item.kind === 'admin' ? styles.deckSourceAdmin : styles.deckSourceMine,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.deckSourceText,
+                            item.kind === 'admin' ? styles.deckSourceAdminText : styles.deckSourceMineText,
+                          ]}
+                        >
+                          {item.kind === 'admin' ? item.jlptLevel ?? 'Có sẵn' : 'Của tôi'}
+                        </Text>
+                      </View>
+                      <Text style={styles.deckCountPill}>{item.count} từ</Text>
+                    </View>
+                    <Text style={styles.deckCardTitle} numberOfLines={2}>
+                      {item.title}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          {/* 2. Pill Switcher: Flashcard của tôi | Flashcard có sẵn + Quản lý thư mục */}
+          <View style={styles.lobbySwitcherRow}>
+            <View style={styles.lobbySwitchPills}>
+              <Pressable
+                style={[styles.lobbyPillBtn, lobbyTab === 'mine' && styles.lobbyPillBtnActive]}
+                onPress={() => setLobbyTab('mine')}
+              >
+                <Text style={[styles.lobbyPillText, lobbyTab === 'mine' && styles.lobbyPillTextActive]}>
+                  Flashcard của tôi
+                </Text>
               </Pressable>
 
-              {folderTreeRows.map(({ folder, depth, count }) => {
-                const active = folderId === folder.id;
-                const isEditing = editingFolderId === folder.id;
-                return (
-                  <View
-                    key={folder.id}
-                    style={[styles.treeRow, { paddingLeft: 12 + depth * 16 }, active && styles.treeRowActive]}
-                  >
-                    {isEditing ? (
-                      <View style={styles.editRow}>
-                        <TextInput
-                          value={editingFolderName}
-                          onChangeText={setEditingFolderName}
-                          style={styles.inlineInput}
-                          autoFocus
-                        />
-                        <Pressable style={styles.smallPill} onPress={() => void handleRenameFolder(folder.id)}>
-                          <Text style={styles.smallPillText}>Lưu</Text>
-                        </Pressable>
-                        <Pressable onPress={() => setEditingFolderId(null)}>
-                          <Text style={styles.actionText}>Hủy</Text>
-                        </Pressable>
-                      </View>
-                    ) : (
-                      <>
-                        <Pressable
-                          style={styles.treeSelectArea}
-                          onPress={() => (movingFolderId ? void handleMoveFolder(folder.id) : selectFolder(folder.id))}
-                        >
-                          {depth > 0 ? (
-                            <Text style={styles.treeIndent}>└</Text>
-                          ) : (
-                            <FolderIcon
-                              size={15}
-                              color={active ? nihongoTheme.colors.accentHover : nihongoTheme.colors.textSecondary}
-                            />
-                          )}
-                          <Text style={[styles.treeName, active && styles.treeNameActive]} numberOfLines={1}>
-                            {folder.name}
+              <Pressable
+                style={[styles.lobbyPillBtn, lobbyTab === 'preset' && styles.lobbyPillBtnActive]}
+                onPress={() => setLobbyTab('preset')}
+              >
+                <Text style={[styles.lobbyPillText, lobbyTab === 'preset' && styles.lobbyPillTextActive]}>
+                  Flashcard có sẵn
+                </Text>
+              </Pressable>
+            </View>
+
+            <Pressable style={styles.manageFolderBtn} onPress={() => setFolderModalOpen(true)}>
+              <FolderIcon size={14} color={nihongoTheme.colors.accentHover} />
+              <Text style={styles.manageFolderText}>Quản lý thư mục</Text>
+            </Pressable>
+          </View>
+
+          {lobbyNotice ? (
+            <View style={styles.lobbyNoticeBanner}>
+              <Text style={styles.lobbyNoticeText}>✓ {lobbyNotice}</Text>
+            </View>
+          ) : null}
+
+          {/* 3A. Tab Flashcard có sẵn (Admin tạo — có nút Lưu về của tôi) */}
+          {lobbyTab === 'preset' ? (
+            <View style={styles.lobbySection}>
+              {loadingAdminDecks && adminDecks.length === 0 ? (
+                <View style={styles.lobbyEmptyCard}>
+                  <Text style={styles.deckCardDesc}>Đang tải danh sách bộ thẻ có sẵn...</Text>
+                </View>
+              ) : adminDecks.length === 0 ? (
+                <View style={styles.lobbyEmptyCard}>
+                  <Text style={styles.deckCardDesc}>Chưa có bộ Flashcard có sẵn nào từ quản trị viên.</Text>
+                </View>
+              ) : (
+                <View style={styles.deckGrid}>
+                  {adminDecks.map((deck) => {
+                    const alreadySaved = folders.some(
+                      (f) => f.name.trim().toLowerCase() === deck.title.trim().toLowerCase(),
+                    );
+                    const isSavingThis = savingDeckId === deck.id;
+                    return (
+                      <Pressable
+                        key={deck.id}
+                        style={[styles.deckCard, !isCompact && styles.deckCardWide]}
+                        disabled={openingDeckId === deck.id}
+                        onPress={() => void openAdminDeck(deck)}
+                      >
+                        <View style={styles.deckCardTop}>
+                          <View style={[styles.deckSourceBadge, styles.deckSourceAdmin]}>
+                            <Text style={[styles.deckSourceText, styles.deckSourceAdminText]}>
+                              {deck.jlptLevel}
+                            </Text>
+                          </View>
+                          <Text style={styles.deckCountPill}>
+                            {openingDeckId === deck.id ? 'Đang mở...' : `${deck.cardCount} từ`}
                           </Text>
-                          <Text style={styles.treeCount}>{count}</Text>
-                        </Pressable>
-                        <View style={styles.rowActions}>
+                        </View>
+
+                        <Text style={styles.deckCardTitle} numberOfLines={2}>
+                          {deck.title}
+                        </Text>
+                        {deck.description ? (
+                          <Text style={styles.deckCardDesc} numberOfLines={2}>
+                            {deck.description}
+                          </Text>
+                        ) : null}
+
+                        <View style={styles.deckActionRow}>
+                          <Text style={styles.studyHintText}>Bấm để học ngay →</Text>
                           <Pressable
-                            onPress={() => {
-                              setEditingFolderId(folder.id);
-                              setEditingFolderName(folder.name);
+                            style={[
+                              styles.saveDeckBtn,
+                              alreadySaved && styles.saveDeckBtnSaved,
+                              isSavingThis && { opacity: 0.6 },
+                            ]}
+                            disabled={isSavingThis}
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              void saveAdminDeckToMine(deck);
                             }}
                           >
-                            <Text style={styles.actionText}>Sửa</Text>
-                          </Pressable>
-                          <Pressable onPress={() => setMovingFolderId(folder.id)}>
-                            <Text style={styles.actionText}>Chuyển</Text>
-                          </Pressable>
-                          <Pressable onPress={() => void handleDeleteFolder(folder.id)}>
-                            <Text style={[styles.actionText, styles.deleteText]}>Xóa</Text>
+                            <Text style={[styles.saveDeckBtnText, alreadySaved && styles.saveDeckBtnSavedText]}>
+                              {isSavingThis ? 'Đang lưu...' : alreadySaved ? '✓ Đã lưu' : '+ Lưu về của tôi'}
+                            </Text>
                           </Pressable>
                         </View>
-                      </>
-                    )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          ) : (
+            /* 3B. Tab Flashcard của tôi */
+            <View style={styles.lobbySection}>
+              <View style={styles.deckGrid}>
+                <Pressable
+                  style={[styles.deckCard, !isCompact && styles.deckCardWide]}
+                  onPress={() => openPersonalDeck(null, 'Tất cả từ của tôi', words.length)}
+                >
+                  <View style={styles.deckCardTop}>
+                    <View style={[styles.deckSourceBadge, styles.deckSourceMine]}>
+                      <Text style={[styles.deckSourceText, styles.deckSourceMineText]}>Tất cả</Text>
+                    </View>
+                    <Text style={styles.deckCountPill}>{words.length} từ</Text>
                   </View>
-                );
-              })}
-            </ScrollView>
-          </View>
+                  <Text style={styles.deckCardTitle}>Tất cả từ của tôi</Text>
+                  <Text style={styles.deckCardDesc}>Ôn tập toàn bộ kho từ vựng cá nhân của bạn</Text>
+                </Pressable>
+
+                {folderTreeRows.map(({ folder, count }) => (
+                  <Pressable
+                    key={folder.id}
+                    style={[styles.deckCard, !isCompact && styles.deckCardWide]}
+                    onPress={() => openPersonalDeck(folder.id, folder.name, count)}
+                  >
+                    <View style={styles.deckCardTop}>
+                      <View style={styles.folderIconChip}>
+                        <FolderIcon size={14} color={nihongoTheme.colors.accentHover} />
+                      </View>
+                      <Text style={styles.deckCountPill}>{count} từ</Text>
+                    </View>
+                    <Text style={styles.deckCardTitle} numberOfLines={2}>
+                      {folder.name}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
         </View>
-      </Modal>
+      ) : (
+        <>
+          {/* Mode Switcher */}
+          <View style={styles.tabsRow}>
+            {(
+              [
+                ['flashcard', 'Flashcard'],
+                ['quiz', 'Quiz gõ từ'],
+                ['library', 'Thư viện từ'],
+              ] as const
+            ).map(([key, label]) => {
+              const active = mode === key;
+              return (
+                <Pressable key={key} style={[styles.tabPill, active && styles.tabPillActive]} onPress={() => setMode(key)}>
+                  <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
 
       {/* MODE 1: EXACT QUIZLET SPACED REPETITION */}
       {mode === 'flashcard' ? (
@@ -1604,6 +1896,122 @@ export default function FlashcardQuizPracticeScreen() {
           })()}
         </View>
       ) : null}
+        </>
+      )}
+      <Modal
+        visible={folderModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFolderModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Quản lý thư mục ({folders.length})</Text>
+              <Pressable onPress={() => setFolderModalOpen(false)}>
+                <Text style={styles.modalClose}>Đóng</Text>
+              </Pressable>
+            </View>
+
+            {/* Quick create folder */}
+            <View style={styles.createRow}>
+              <TextInput
+                value={newFolderName}
+                onChangeText={setNewFolderName}
+                placeholder="Tên thư mục mới..."
+                placeholderTextColor={nihongoTheme.colors.textMuted}
+                style={styles.modalSearch}
+              />
+              <Pressable style={styles.createBtn} onPress={() => void handleCreateFolder()}>
+                <Text style={styles.createBtnText}>+ Thêm</Text>
+              </Pressable>
+            </View>
+
+            <TextInput
+              value={folderQuery}
+              onChangeText={setFolderQuery}
+              placeholder="Tìm tên thư mục..."
+              placeholderTextColor={nihongoTheme.colors.textMuted}
+              style={styles.modalSearch}
+            />
+
+            {folderError ? <Text style={styles.errorText}>{folderError}</Text> : null}
+
+            <ScrollView style={styles.modalList} showsVerticalScrollIndicator>
+              <Pressable
+                style={[styles.treeRow, folderId === null && styles.treeRowActive]}
+                onPress={() => {
+                  selectFolder(null);
+                  setShowLobby(false);
+                }}
+              >
+                <Text style={[styles.treeName, folderId === null && styles.treeNameActive]}>Tất cả thư mục</Text>
+                <Text style={styles.treeCount}>{words.length} từ</Text>
+              </Pressable>
+
+              {folderTreeRows.map(({ folder, count }) => {
+                const active = folderId === folder.id;
+                const isEditing = editingFolderId === folder.id;
+                return (
+                  <View
+                    key={folder.id}
+                    style={[styles.treeRow, active && styles.treeRowActive]}
+                  >
+                    {isEditing ? (
+                      <View style={styles.editRow}>
+                        <TextInput
+                          value={editingFolderName}
+                          onChangeText={setEditingFolderName}
+                          style={styles.inlineInput}
+                          autoFocus
+                        />
+                        <Pressable style={styles.smallPill} onPress={() => void handleRenameFolder(folder.id)}>
+                          <Text style={styles.smallPillText}>Lưu</Text>
+                        </Pressable>
+                        <Pressable onPress={() => setEditingFolderId(null)}>
+                          <Text style={styles.actionText}>Hủy</Text>
+                        </Pressable>
+                      </View>
+                    ) : (
+                      <>
+                        <Pressable
+                          style={styles.treeSelectArea}
+                          onPress={() => {
+                            selectFolder(folder.id);
+                            setShowLobby(false);
+                          }}
+                        >
+                          <FolderIcon
+                            size={15}
+                            color={active ? nihongoTheme.colors.accentHover : nihongoTheme.colors.textSecondary}
+                          />
+                          <Text style={[styles.treeName, active && styles.treeNameActive]} numberOfLines={1}>
+                            {folder.name}
+                          </Text>
+                          <Text style={styles.treeCount}>{count}</Text>
+                        </Pressable>
+                        <View style={styles.rowActions}>
+                          <Pressable
+                            onPress={() => {
+                              setEditingFolderId(folder.id);
+                              setEditingFolderName(folder.name);
+                            }}
+                          >
+                            <Text style={styles.actionText}>Sửa</Text>
+                          </Pressable>
+                          <Pressable onPress={() => void handleDeleteFolder(folder.id)}>
+                            <Text style={[styles.actionText, styles.deleteText]}>Xóa</Text>
+                          </Pressable>
+                        </View>
+                      </>
+                    )}
+                  </View>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
       <AiFlashcardModal
         visible={aiModalOpen}
         folderName={
@@ -2532,5 +2940,202 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: nihongoTheme.colors.textMuted,
     fontWeight: '700',
+  },
+  lobbyRoot: {
+    gap: 22,
+    paddingBottom: 24,
+  },
+  lobbySection: {
+    gap: 12,
+  },
+  lobbySectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  lobbySectionTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: nihongoTheme.colors.textPrimary,
+  },
+  recentRow: {
+    gap: 10,
+    paddingVertical: 2,
+  },
+  recentCard: {
+    width: 190,
+    backgroundColor: nihongoTheme.colors.surface,
+    borderRadius: nihongoTheme.radius.md,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.borderWarm,
+    padding: 14,
+    gap: 8,
+    ...nihongoTheme.shadow.card,
+  },
+  deckGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  deckCard: {
+    width: '100%',
+    backgroundColor: nihongoTheme.colors.surface,
+    borderRadius: nihongoTheme.radius.md,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.borderWarm,
+    padding: 15,
+    gap: 8,
+    ...nihongoTheme.shadow.card,
+  },
+  deckCardWide: {
+    width: '48.5%',
+    minWidth: 240,
+  },
+  deckCardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  deckSourceBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: nihongoTheme.radius.pill,
+  },
+  deckSourceAdmin: {
+    backgroundColor: '#EFF6FF',
+  },
+  deckSourceMine: {
+    backgroundColor: nihongoTheme.colors.accentSoft,
+  },
+  deckSourceText: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  deckSourceAdminText: {
+    color: '#1D4ED8',
+  },
+  deckSourceMineText: {
+    color: nihongoTheme.colors.accentHover,
+  },
+  folderIconChip: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: nihongoTheme.colors.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deckCountPill: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: nihongoTheme.colors.textSecondary,
+  },
+  deckCardTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: nihongoTheme.colors.textPrimary,
+  },
+  deckCardDesc: {
+    fontSize: 12,
+    color: nihongoTheme.colors.textSecondary,
+    lineHeight: 17,
+  },
+  lobbyEmptyCard: {
+    backgroundColor: nihongoTheme.colors.surface,
+    borderRadius: nihongoTheme.radius.md,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.borderWarm,
+    padding: 20,
+    alignItems: 'center',
+  },
+  lobbySwitcherRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  lobbySwitchPills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  lobbyPillBtn: {
+    backgroundColor: nihongoTheme.colors.surface,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.borderWarm,
+    borderRadius: nihongoTheme.radius.pill,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  lobbyPillBtnActive: {
+    backgroundColor: nihongoTheme.colors.accent,
+    borderColor: nihongoTheme.colors.accent,
+  },
+  lobbyPillText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: nihongoTheme.colors.textPrimary,
+  },
+  lobbyPillTextActive: {
+    color: '#FFFFFF',
+  },
+  manageFolderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: nihongoTheme.colors.accentSoft,
+    borderRadius: nihongoTheme.radius.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  manageFolderText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: nihongoTheme.colors.accentHover,
+  },
+  lobbyNoticeBanner: {
+    backgroundColor: nihongoTheme.colors.successBg,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  lobbyNoticeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: nihongoTheme.colors.successText,
+  },
+  deckActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: nihongoTheme.colors.borderLight,
+    gap: 8,
+  },
+  studyHintText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: nihongoTheme.colors.textMuted,
+  },
+  saveDeckBtn: {
+    backgroundColor: nihongoTheme.colors.accent,
+    borderRadius: nihongoTheme.radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  saveDeckBtnSaved: {
+    backgroundColor: nihongoTheme.colors.successBg,
+  },
+  saveDeckBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  saveDeckBtnSavedText: {
+    color: nihongoTheme.colors.successText,
   },
 });

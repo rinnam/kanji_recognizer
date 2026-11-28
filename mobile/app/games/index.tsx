@@ -196,19 +196,7 @@ export default function GamesHubScreen() {
         mode="subpage"
         title="Trung tâm Game Học tập"
         subtitle={isPhone ? undefined : 'Luyện phản xạ từ vựng, ngữ pháp và đấu đối kháng'}
-        rightSlot={
-          <Pressable
-            style={({ pressed }) => [styles.softPill, pressed && styles.pressedSoft]}
-            onPress={() => {
-              void loadRooms();
-              void loadBestScores();
-              void loadGrammarSummary();
-            }}
-          >
-            <ResetIcon size={13} color={nihongoTheme.colors.accentHover} />
-            <Text style={styles.softPillText}>Làm mới</Text>
-          </Pressable>
-        }
+        onBack={() => router.replace('/practice')}
       />
 
       {/* Hero Summary Strip */}

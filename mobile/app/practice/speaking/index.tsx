@@ -314,6 +314,7 @@ export default function SpeakingLobbyScreen() {
           mode="subpage"
           title="Luyện nói & Phỏng vấn 3D"
           subtitle="Tính năng dành riêng cho trình duyệt máy tính"
+          onBack={() => router.replace('/practice')}
         />
         <View style={styles.cvCard}>
           <View style={styles.cardTitleRow}>
@@ -337,6 +338,7 @@ export default function SpeakingLobbyScreen() {
         mode="subpage"
         title="Phỏng vấn & Roleplay 3D cùng AI"
         subtitle="Phỏng vấn chuẩn Nhật & tình huống đời sống 3D"
+        onBack={() => router.replace('/practice')}
       />
 
       {/* Membership + KS Wallet Strip */}
