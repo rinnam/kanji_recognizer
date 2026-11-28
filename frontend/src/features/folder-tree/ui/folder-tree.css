@@ -1,0 +1,215 @@
+.kn-ftree {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+/* Vùng trên cùng cố định: tiêu đề + "Tất cả từ vựng" */
+.kn-ftree__top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+/* Vùng cây cuộn riêng ở giữa */
+.kn-ftree__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.kn-ftree__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--kn-border);
+}
+.kn-ftree__title {
+  margin: 0;
+  font-size: 1rem;
+}
+.kn-ftree__all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--kn-border);
+  background: var(--kn-surface);
+  color: var(--kn-text);
+  border-radius: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.9rem;
+}
+.kn-ftree__all:focus-visible {
+  outline: 2px solid var(--kn-focus);
+  outline-offset: 1px;
+}
+/* Trạng thái chọn = nền tint + viền accent mảnh (KHÔNG tô đặc cả khối) */
+.kn-ftree__all--active {
+  color: var(--kn-primary);
+  background: color-mix(in srgb, var(--kn-primary) 12%, var(--kn-surface));
+  border-color: var(--kn-primary);
+  font-weight: 600;
+}
+.kn-ftree__all-label {
+  text-align: left;
+}
+.kn-ftree__section {
+  margin: 0.25rem 0 0;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--kn-text-muted);
+}
+.kn-ftree__badge {
+  min-width: 1.5rem;
+  text-align: center;
+  font-size: 0.72rem;
+  line-height: 1;
+  padding: 0.2rem 0.4rem;
+  border-radius: 999px;
+  background: var(--kn-bg);
+  color: var(--kn-text-muted);
+  border: 1px solid var(--kn-border);
+}
+.kn-ftree__all--active .kn-ftree__badge--all {
+  background: var(--kn-primary-contrast);
+  color: var(--kn-primary);
+  border-color: transparent;
+}
+.kn-ftree__root-drop {
+  font-size: 0.8rem;
+  color: var(--kn-text-muted);
+  border: 1px dashed var(--kn-border);
+  border-radius: 0.4rem;
+  padding: 0.35rem 0.5rem;
+  text-align: center;
+}
+.kn-ftree__root-drop--over {
+  border-color: var(--kn-primary);
+  color: var(--kn-primary);
+}
+.kn-ftree__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.kn-ftree__item {
+  position: relative;
+}
+.kn-ftree__gap {
+  height: 0.35rem;
+}
+.kn-ftree__gap--over {
+  background: var(--kn-primary);
+  border-radius: 2px;
+}
+.kn-ftree__row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.3rem;
+  border-radius: 0.4rem;
+}
+.kn-ftree__row--selected {
+  background: color-mix(in srgb, var(--kn-primary) 10%, transparent);
+  outline: 1px solid var(--kn-primary);
+  outline-offset: -1px;
+}
+.kn-ftree__row--over {
+  outline: 2px dashed var(--kn-primary);
+  outline-offset: -2px;
+}
+.kn-ftree__twisty {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--kn-text-muted);
+  width: 1.25rem;
+}
+.kn-ftree__twisty:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.kn-ftree__name {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--kn-text);
+  text-align: left;
+  flex: 1;
+  padding: 0.1rem 0.2rem;
+}
+.kn-ftree__name:focus-visible,
+.kn-ftree__twisty:focus-visible,
+.kn-ftree__icon:focus-visible {
+  outline: 2px solid var(--kn-focus);
+  outline-offset: 1px;
+}
+.kn-ftree__actions {
+  display: inline-flex;
+  gap: 0.1rem;
+  opacity: 0;
+}
+.kn-ftree__row:hover .kn-ftree__actions,
+.kn-ftree__row:focus-within .kn-ftree__actions {
+  opacity: 1;
+}
+/* Thiết bị cảm ứng (không hover): luôn hiện nút sửa/xóa/thêm con */
+@media (hover: none) {
+  .kn-ftree__actions {
+    opacity: 1;
+  }
+}
+.kn-ftree__icon {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0.1rem 0.25rem;
+  border-radius: 0.3rem;
+}
+.kn-ftree__edit,
+.kn-ftree__add {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0.3rem 0;
+}
+.kn-ftree__add {
+  margin-top: 0.5rem;
+}
+/* Lỗi trùng tên ngay dưới ô nhập (chiếm trọn hàng trong form) */
+.kn-ftree__error {
+  flex-basis: 100%;
+  margin: 0.1rem 0 0;
+  color: var(--kn-danger);
+  font-size: 0.78rem;
+}
+/* Thông báo khi kéo–thả bị chặn (role="alert") */
+.kn-ftree__alert {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--kn-danger);
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--kn-danger) 12%, transparent);
+  color: var(--kn-danger);
+  font-size: 0.78rem;
+}
+/* Dấu ⚠ cạnh thư mục cũ đang trùng tên cùng cấp */
+.kn-ftree__warn {
+  display: inline-flex;
+  align-items: center;
+  color: var(--kn-danger);
+  font-size: 0.9rem;
+}

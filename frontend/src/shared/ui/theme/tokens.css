@@ -1,0 +1,59 @@
+/* Design tokens — theme sáng/tối qua thuộc tính data-theme trên <html>. */
+:root,
+[data-theme='light'] {
+  --kn-bg: #efe9dc;
+  --kn-surface: #faf6ee;
+  --kn-text: #2b2622;
+  --kn-text-muted: #6b6257;
+  --kn-border: #d8cfbe;
+  --kn-primary: #b4532a;
+  --kn-primary-contrast: #ffffff;
+  --kn-danger: #a3301f;
+  --kn-focus: #b4532a;
+  /* Nút/điều khiển phụ (Phần 5B): nền + viền + chữ đủ tương phản trên nền thẻ (--kn-surface). */
+  --kn-btn-bg: #efe9dc;
+  --kn-btn-bg-hover: #e3dccb;
+  --kn-btn-border: #8a7f6e;
+  --kn-btn-fg: #2b2622;
+}
+
+[data-theme='dark'] {
+  --kn-bg: #1c1917;
+  --kn-surface: #262220;
+  --kn-text: #ece5d8;
+  --kn-text-muted: #a79e8e;
+  --kn-border: #3a342f;
+  --kn-primary: #e2794b;
+  --kn-primary-contrast: #1c1917;
+  --kn-danger: #e8795f;
+  --kn-focus: #e2794b;
+  /* Nút/điều khiển phụ (Phần 5B): nền SÁNG hơn nền thẻ một nấc; viền + chữ đủ tương phản. */
+  --kn-btn-bg: #3c352f;
+  --kn-btn-bg-hover: #4a423a;
+  --kn-btn-border: #7d7366;
+  --kn-btn-fg: #ece5d8;
+}
+
+/* Layout — độc lập theme */
+:root {
+  --kn-header-h: 3.5rem;
+  /* Chiều cao CỐ ĐỊNH của thẻ học (Flashcard + Quiz) — chống nhảy giao diện */
+  --kn-study-card-h: clamp(20rem, calc(100dvh - 26rem), 28rem);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--kn-bg);
+  color: var(--kn-text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
