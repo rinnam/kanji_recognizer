@@ -2,10 +2,28 @@
   "expo": {
     "name": "Kanji Smart",
     "slug": "kanji-smart",
+    "version": "0.1.0",
     "scheme": "kanjismart",
     "userInterfaceStyle": "automatic",
-    "android": { "softwareKeyboardLayoutMode": "resize" },
-    "plugins": ["expo-router"],
-    "web": { "bundler": "metro" }
+    "android": {
+      "package": "com.kanjismart.app",
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "web": {
+      "bundler": "metro"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "bd2d8f56-d53b-4aa3-8787-a97aa1a9a525"
+      }
+    }
   }
 }

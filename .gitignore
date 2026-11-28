@@ -53,3 +53,4 @@ test_module/
 
 # Uploaded study materials
 backend/uploads/
+.neon
