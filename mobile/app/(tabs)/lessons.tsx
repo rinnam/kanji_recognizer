@@ -69,22 +69,6 @@ export default function LessonsScreen() {
         title="Bài học"
         subtitle="Thư viện từ vựng và tài liệu theo cấp độ JLPT"
         showBack={false}
-        rightSlot={
-          <View style={styles.headerActions}>
-            <Pressable
-              style={({ pressed }) => [styles.softPill, styles.highlightSoftPill, pressed && styles.cardPressed]}
-              onPress={() => router.push('/practice/flashcard-quiz')}
-            >
-              <Text style={[styles.softPillText, styles.highlightSoftPillText]}>Flashcard</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.softPill, pressed && styles.cardPressed]}
-              onPress={() => router.push('/lookup')}
-            >
-              <Text style={styles.softPillText}>Tra cứu</Text>
-            </Pressable>
-          </View>
-        }
       />
 
       <ScrollView

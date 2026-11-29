@@ -252,7 +252,6 @@ export default function GamesHubScreen() {
       <TopHeader
         mode="subpage"
         title="Trung tâm Game Học tập"
-        subtitle={isPhone ? undefined : 'Luyện phản xạ từ vựng, ngữ pháp và đấu đối kháng'}
         onBack={() => router.replace('/practice')}
       />
 

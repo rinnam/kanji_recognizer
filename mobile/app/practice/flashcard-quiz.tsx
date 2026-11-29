@@ -1231,7 +1231,7 @@ export default function FlashcardQuizPracticeScreen() {
         title={showLobby ? 'Flashcard & Quiz' : activeAdminDeck ? activeAdminDeck.title : selectedFolderName}
         subtitle={
           showLobby
-            ? 'Chọn bộ từ vựng để bắt đầu ôn tập'
+            ? undefined
             : activeAdminDeck
               ? `Bộ có sẵn · ${activeAdminDeck.jlptLevel} · ${activeAdminDeck.words.length} từ`
               : `${activeWords.length} từ vựng cá nhân`

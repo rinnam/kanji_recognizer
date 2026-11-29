@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
@@ -8,7 +8,9 @@ import { ShibaAvatar } from '../src/components/ShibaAvatar';
 import { nihongoTheme } from '../src/theme/nihongo-theme';
 import { googleLoginApi, loginApi } from '../src/features/auth/auth-store';
 
-WebBrowser.maybeCompleteAuthSession();
+if (Platform.OS !== 'web') {
+  WebBrowser.maybeCompleteAuthSession();
+}
 
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '';
 const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim() || '';
@@ -25,8 +27,43 @@ export default function LoginScreen() {
     ...(GOOGLE_ANDROID_CLIENT_ID ? { androidClientId: GOOGLE_ANDROID_CLIENT_ID } : {}),
   });
 
+  // Web: bắt token từ URL hash khi Google redirect quay lại /login
   useEffect(() => {
-    if (!googleResponse) return;
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const rawHash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+    const rawSearch = window.location.search.startsWith('?') ? window.location.search.slice(1) : '';
+    const params = new URLSearchParams(rawHash || rawSearch);
+    const oauthError = params.get('error_description') || params.get('error');
+    const idToken = params.get('id_token') ?? undefined;
+    const accessToken = params.get('access_token') ?? undefined;
+
+    if (!oauthError && !idToken && !accessToken) return;
+
+    // Dọn URL cho sạch sau khi đọc token
+    window.history.replaceState(null, '', window.location.pathname);
+
+    if (oauthError) {
+      setError(`Đăng nhập Google thất bại: ${oauthError}`);
+      return;
+    }
+
+    setError(null);
+    setBusy(true);
+    void googleLoginApi({ idToken, accessToken })
+      .then(() => {
+        router.replace('/app');
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  }, [router]);
+
+  // Native (iOS / Android): xử lý response từ expo-auth-session
+  useEffect(() => {
+    if (Platform.OS === 'web' || !googleResponse) return;
     if (googleResponse.type === 'error') {
       setError(googleResponse.error?.message || 'Đăng nhập Google thất bại.');
       setBusy(false);
@@ -63,6 +100,20 @@ export default function LoginScreen() {
       return;
     }
     setError(null);
+
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      setBusy(true);
+      const redirectUri = `${window.location.origin}/login`;
+      const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      authUrl.searchParams.set('client_id', GOOGLE_WEB_CLIENT_ID);
+      authUrl.searchParams.set('redirect_uri', redirectUri);
+      authUrl.searchParams.set('response_type', 'token');
+      authUrl.searchParams.set('scope', 'openid profile email');
+      authUrl.searchParams.set('prompt', 'select_account');
+      window.location.assign(authUrl.toString());
+      return;
+    }
+
     setBusy(true);
     try {
       const res = await promptGoogleLogin();
@@ -138,9 +189,12 @@ export default function LoginScreen() {
         </View>
 
         <Pressable
-          style={[styles.googleBtn, (!googleRequest || busy) && styles.btnDisabled]}
+          style={[
+            styles.googleBtn,
+            ((Platform.OS !== 'web' && !googleRequest) || busy) && styles.btnDisabled,
+          ]}
           onPress={() => void handleGooglePress()}
-          disabled={!googleRequest || busy}
+          disabled={(Platform.OS !== 'web' && !googleRequest) || busy}
         >
           <Text style={styles.googleBtnText}>G  Tiếp tục với Google</Text>
         </Pressable>

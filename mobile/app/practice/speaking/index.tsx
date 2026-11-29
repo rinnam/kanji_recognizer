@@ -357,7 +357,6 @@ export default function SpeakingLobbyScreen() {
       <TopHeader
         mode="subpage"
         title="Phỏng vấn & Roleplay 3D cùng AI"
-        subtitle="Phỏng vấn chuẩn Nhật & tình huống đời sống 3D"
         onBack={() => router.replace('/practice')}
       />
 
