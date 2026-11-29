@@ -5,7 +5,6 @@
   },
   "include": [
     "app",
-    "src",
-    "../frontend/src/vite-env.d.ts"
+    "src"
   ]
 }

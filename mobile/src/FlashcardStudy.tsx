@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import * as Speech from 'expo-speech';
 import type { SrsRating, VocabularyDto } from '../../packages/contracts/src/study';
-import { selectResetTargets } from '../../frontend/src/features/flashcard/model/reset';
+import { selectResetTargets } from './domain/features/flashcard/model/reset';
 import { buildQueue, buildReviewAheadQueue, summarize, previewIntervalLabel, applyScope } from './study-model';
 import { CatFrame } from './CatFrame';
 import { KanjiWord } from './KanjiWord';

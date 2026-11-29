@@ -1,5 +1,5 @@
-import type { FolderDto, VocabularyDto } from '../../packages/contracts/src/study';
-import { compareFolders } from '../../frontend/src/entities/folder/model/path';
+﻿import type { FolderDto, VocabularyDto } from '../../packages/contracts/src/study';
+import { compareFolders } from './domain/entities/folder/model/path';
 
 export interface FolderRow {
   folder: FolderDto;
