@@ -1,22 +1,51 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import cors from '@fastify/cors';
+import websocket from '@fastify/websocket';
 import { sql } from 'kysely';
 import { ZodError } from 'zod';
 import { db, pool } from './config/database.js';
 import { env } from './config/env.js';
+import { adminRoutes } from './routes/admin.routes.js';
+import { aiStudyRoutes } from './routes/ai-study.routes.js';
+import { authRoutes } from './routes/auth.routes.js';
+import { dictionaryRoutes } from './routes/dictionary.routes.js';
 import { flashcardRoutes } from './routes/flashcard.routes.js';
 import { folderRoutes } from './routes/folder.routes.js';
+import { gameRoutes } from './routes/game.routes.js';
+import { grammarRoutes } from './routes/grammar.routes.js';
+import { interviewRoutes } from './routes/interview.routes.js';
+import { lessonRoutes } from './routes/lesson.routes.js';
+import { membershipRoutes } from './routes/membership.routes.js';
 import { quizRoutes } from './routes/quiz.routes.js';
+import { shadowingRoutes } from './routes/shadowing.routes.js';
 import { syncRoutes } from './routes/sync.routes.js';
+import { transcriptRoutes } from './routes/transcript.routes.js';
+import { ttsRoutes } from './routes/tts.routes.js';
 import { vocabularyRoutes } from './routes/vocabulary.routes.js';
+import { MembershipHttpError } from './services/membership.service.js';
 import {
   DuplicateError,
+  ForbiddenError,
   NotFoundError,
+  UnauthorizedError,
   ValidationFailedError,
 } from './utils/errors.js';
 import { ensureLocalOwner } from './utils/local-owner.js';
 
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: env.LOG_LEVEL } });
+
+  await app.register(cors, {
+    origin: [
+      /^https?:\/\/localhost(?::\d+)?$/,
+      /^https?:\/\/127\.0\.0\.1(?::\d+)?$/,
+      /^https?:\/\/10(?:\.\d{1,3}){3}(?::\d+)?$/,
+      /^https?:\/\/192\.168(?:\.\d{1,3}){2}(?::\d+)?$/,
+      /^https?:\/\/172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}(?::\d+)?$/,
+      /^https:\/\/[a-z0-9-]+\.vercel\.app$/i,
+    ],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  });
 
   // Error handler: map lỗi domain/validation → HTTP code phù hợp.
   app.setErrorHandler((error, _req, reply) => {
@@ -26,6 +55,22 @@ export async function buildServer(): Promise<FastifyInstance> {
         message: 'Request validation failed',
         details: error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
       });
+      return;
+    }
+    if (error instanceof MembershipHttpError) {
+      void reply.code(error.statusCode).send({
+        error: error.code,
+        code: error.code,
+        message: error.message,
+      });
+      return;
+    }
+    if (error instanceof UnauthorizedError) {
+      void reply.code(401).send({ error: 'Unauthorized', message: error.message });
+      return;
+    }
+    if (error instanceof ForbiddenError) {
+      void reply.code(403).send({ error: 'Forbidden', message: error.message });
       return;
     }
     if (error instanceof ValidationFailedError) {
@@ -73,6 +118,19 @@ export async function buildServer(): Promise<FastifyInstance> {
   await app.register(flashcardRoutes, { prefix: '/api' });
   await app.register(quizRoutes, { prefix: '/api' });
   await app.register(syncRoutes, { prefix: '/api' });
+  await app.register(ttsRoutes, { prefix: '/api' });
+  await app.register(websocket);
+  await app.register(authRoutes, { prefix: '/api' });
+  await app.register(aiStudyRoutes, { prefix: '/api' });
+  await app.register(dictionaryRoutes, { prefix: '/api' });
+  await app.register(gameRoutes, { prefix: '/api' });
+  await app.register(interviewRoutes, { prefix: '/api' });
+  await app.register(membershipRoutes, { prefix: '/api' });
+  await app.register(transcriptRoutes, { prefix: '/api' });
+  await app.register(shadowingRoutes, { prefix: '/api' });
+  await app.register(grammarRoutes, { prefix: '/api' });
+  await app.register(adminRoutes, { prefix: '/api' });
+  await app.register(lessonRoutes, { prefix: '/api' });
 
   return app;
 }

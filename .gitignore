@@ -33,6 +33,9 @@ desktop.ini
 # Build output
 dist/
 build/
+.expo/
+*.tsbuildinfo
+expo-env.d.ts
 .github/skills/create-skill/SKILL.md
 
 # Local transport archives
@@ -41,3 +44,13 @@ build/
 
 # Local database reference
 docs/database-schema.sql
+
+# Local DB backups
+backups/
+
+# Local test module
+test_module/
+
+# Uploaded study materials
+backend/uploads/
+.neon

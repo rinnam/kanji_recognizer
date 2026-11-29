@@ -1,10 +1,13 @@
 import { Fragment, useState, type PointerEvent as ReactPointerEvent, type ReactElement } from 'react';
+import { InteractiveKanjiText } from '../../../entities/kanji';
 import type { LocalVocabulary } from '../../../entities/vocabulary';
-import { EmptyState, IconChevron, IconTrash } from '../../../shared/ui';
+import { selectSpeechPrompt } from '../../../shared/lib';
+import { EmptyState, IconChevron, IconEdit, IconTrash, SpeakButton } from '../../../shared/ui';
 
 interface VocabularyListProps {
   items: LocalVocabulary[];
   onDelete: (item: LocalVocabulary) => void;
+  onEdit?: (item: LocalVocabulary) => void;
   /** Tập id đang chọn (theo id, giữ qua các trang). */
   selectedIds: ReadonlySet<string>;
   /** Trạng thái chọn của riêng TRANG hiện tại — lái checkbox tiêu đề (indeterminate). */
@@ -43,6 +46,7 @@ function detailRows(item: LocalVocabulary): DetailRow[] {
 export function VocabularyList({
   items,
   onDelete,
+  onEdit,
   selectedIds,
   pageSelectState,
   dragging,
@@ -124,7 +128,18 @@ export function VocabularyList({
                     />
                   </td>
                   <td className="kn-vtable__word" title={item.word}>
-                    {item.word}
+                    <div className="kn-vtable__word-cell">
+                      <InteractiveKanjiText
+                        text={item.word}
+                        sinoVietnamese={item.sinoVietnamese}
+                        meaning={item.meaning}
+                      />
+                      <SpeakButton
+                        text={selectSpeechPrompt(item.word, item.reading)}
+                        size="sm"
+                        label={`Nghe phát âm ${item.word}`}
+                      />
+                    </div>
                   </td>
                   <td title={item.reading ?? undefined}>{item.reading ?? '—'}</td>
                   <td className="kn-vtable__sino" title={item.sinoVietnamese ?? undefined}>
@@ -133,6 +148,17 @@ export function VocabularyList({
                   <td title={item.meaning}>{item.meaning}</td>
                   <td className="kn-vtable__jlpt">{item.jlptLevel ?? '—'}</td>
                   <td className="kn-vtable__actions">
+                    {onEdit ? (
+                      <button
+                        type="button"
+                        className="kn-vtable__trash"
+                        aria-label={`Sửa ${item.word}`}
+                        title="Sửa thẻ"
+                        onClick={() => onEdit(item)}
+                      >
+                        <IconEdit />
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className="kn-vtable__trash"

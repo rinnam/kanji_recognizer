@@ -11,6 +11,7 @@ import { ApiError } from '../../../shared/api';
 import { useDb } from '../../../shared/db';
 import { subscribeDataChanged } from '../../../shared/lib';
 import { runSync, type SyncRunSummary } from './runSync';
+import { readSyncCursor } from './cursor';
 import { SyncContext, type SyncContextValue, type SyncState } from './sync-context';
 
 /** Debounce đồng bộ sau khi ngừng thay đổi local (yêu cầu Mục 6/F5). */
@@ -105,6 +106,10 @@ export function SyncProvider({ children }: { children: ReactNode }): ReactElemen
 
   // Đồng bộ lần đầu khi mount + bám trạng thái mạng.
   useEffect(() => {
+    let active = true;
+    void readSyncCursor(db).then(({ lastPulledAt }) => {
+      if (active && lastPulledAt) setLastSyncedAt((current) => current ?? lastPulledAt);
+    }).catch((error: unknown) => console.error('[sync] Không đọc được trạng thái đồng bộ:', error));
     const handleOnline = (): void => {
       setIsOnline(true);
       syncNowRef.current();
@@ -115,17 +120,22 @@ export function SyncProvider({ children }: { children: ReactNode }): ReactElemen
     };
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+
     if (!offlineNow()) syncNowRef.current();
+
     return (): void => {
+      active = false;
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       if (debounceTimerRef.current !== null) clearTimeout(debounceTimerRef.current);
     };
-  }, []);
+  }, [db]);
+
+  const resetAndPull = syncNow;
 
   const value = useMemo<SyncContextValue>(
-    () => ({ state, isOnline, lastError, lastSummary, lastSyncedAt, syncNow, scheduleSync }),
-    [state, isOnline, lastError, lastSummary, lastSyncedAt, syncNow, scheduleSync],
+    () => ({ state, isOnline, lastError, lastSummary, lastSyncedAt, syncNow, resetAndPull, scheduleSync }),
+    [state, isOnline, lastError, lastSummary, lastSyncedAt, syncNow, resetAndPull, scheduleSync],
   );
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

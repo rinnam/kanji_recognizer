@@ -86,9 +86,10 @@ CREATE TABLE IF NOT EXISTS vocabularies (
 CREATE INDEX IF NOT EXISTS idx_vocab_owner_updated ON vocabularies(owner_id, updated_at);
 CREATE INDEX IF NOT EXISTS idx_vocab_next_review   ON vocabularies(owner_id, srs_next_review);
 CREATE INDEX IF NOT EXISTS idx_vocab_tags          ON vocabularies USING gin(tags);
--- Quick Add chống trùng: không cho 2 từ sống trùng (word, reading) trong cùng owner.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_vocab_owner_word_reading
-  ON vocabularies(owner_id, word, coalesce(reading, ''))
+-- Thẻ từ vựng độc lập theo từng thư mục (có thể trùng từ giữa các thư mục khác nhau).
+-- Chống trùng chỉ áp dụng trong phạm vi từng thư mục ở tầng application.
+CREATE INDEX IF NOT EXISTS idx_vocab_owner_word
+  ON vocabularies(owner_id, word)
   WHERE deleted_at IS NULL;
 
 -- ---------------------------------------------------------------------
@@ -198,3 +199,246 @@ CREATE TRIGGER trg_vocab_srv_recv
   FOR EACH ROW EXECUTE FUNCTION set_server_received_at();
 
 COMMIT;
+
+-- ---------------------------------------------------------------------
+-- video_folders & listening_videos (Shadowing YouTube library)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS video_folders (
+  id          text PRIMARY KEY,
+  name        text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  deleted_at  timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS listening_videos (
+  video_id    text PRIMARY KEY,
+  title       text NOT NULL,
+  channel     text,
+  level       text,
+  duration    text,
+  description text,
+  folder_id   text REFERENCES video_folders(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  deleted_at  timestamptz
+);
+CREATE INDEX IF NOT EXISTS idx_listening_videos_folder ON listening_videos(folder_id);
+
+-- ---------------------------------------------------------------------
+-- Auth & RBAC columns on users (Phase 1 of 003-kotobaweb-multiplayer-game)
+-- ---------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'user';
+
+-- ---------------------------------------------------------------------
+-- Per-user daily study timer, streak logs & learning profile
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_study_logs (
+  user_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  study_date   text NOT NULL,
+  seconds      integer NOT NULL DEFAULT 0 CHECK (seconds >= 0),
+  goal_seconds integer NOT NULL DEFAULT 1800 CHECK (goal_seconds > 0),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now(),
+  deleted_at   timestamptz,
+  PRIMARY KEY (user_id, study_date)
+);
+
+CREATE TABLE IF NOT EXISTS user_learning_profiles (
+  user_id       uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  display_name  text NOT NULL,
+  jlpt_level    text NOT NULL DEFAULT 'N3',
+  primary_goal  text NOT NULL DEFAULT 'Ôn thi JLPT',
+  daily_minutes integer NOT NULL DEFAULT 30 CHECK (daily_minutes > 0),
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  deleted_at    timestamptz
+);
+
+-- ---------------------------------------------------------------------
+-- Kanji Smart: Gói sử dụng, Xu KS (Ledger), Mở khóa Nói 3D, Quota & Anti-AFK
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_subscriptions (
+  user_id         uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  tier            text NOT NULL DEFAULT 'free' CHECK (tier IN ('free', 'plus', 'pro')),
+  billing_cycle   text NOT NULL DEFAULT 'monthly' CHECK (billing_cycle IN ('monthly', 'yearly')),
+  started_at      timestamptz NOT NULL DEFAULT now(),
+  expires_at      timestamptz,
+  demo_order_code text,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  deleted_at      timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS user_point_ledger (
+  id              text PRIMARY KEY,
+  user_id         uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  delta           integer NOT NULL,
+  balance_after   integer NOT NULL CHECK (balance_after >= 0),
+  reason_code     text NOT NULL,
+  description     text NOT NULL,
+  idempotency_key text UNIQUE,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  deleted_at      timestamptz
+);
+CREATE INDEX IF NOT EXISTS idx_user_point_ledger_user_created ON user_point_ledger(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_speaking_unlocks (
+  id              text PRIMARY KEY,
+  user_id         uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  scenario_id     text NOT NULL,
+  unlock_type     text NOT NULL CHECK (unlock_type IN ('single_ticket', 'pass_7d', 'permanent_weekly')),
+  remaining_uses  integer,
+  expires_at      timestamptz,
+  last_used_week  text,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  deleted_at      timestamptz
+);
+CREATE INDEX IF NOT EXISTS idx_user_speaking_unlocks_user_scenario ON user_speaking_unlocks(user_id, scenario_id);
+
+CREATE TABLE IF NOT EXISTS user_feature_usage (
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  feature_key text NOT NULL,
+  period_key  text NOT NULL,
+  used_count  integer NOT NULL DEFAULT 0 CHECK (used_count >= 0),
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  deleted_at  timestamptz,
+  PRIMARY KEY (user_id, feature_key, period_key)
+);
+
+CREATE TABLE IF NOT EXISTS user_study_sessions (
+  user_id           uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  active_session_id text NOT NULL,
+  last_heartbeat_at timestamptz NOT NULL DEFAULT now(),
+  last_action_at    timestamptz NOT NULL DEFAULT now(),
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  updated_at        timestamptz NOT NULL DEFAULT now(),
+  deleted_at        timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS user_ai_jobs (
+  user_id       uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  feature_key   text NOT NULL CHECK (feature_key IN ('reading_ai', 'writing_ai')),
+  status        text NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'ready', 'failed')),
+  payload_meta  jsonb,
+  result_json   jsonb,
+  error_message text,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  deleted_at    timestamptz,
+  PRIMARY KEY (user_id, feature_key)
+);
+
+-- ---------------------------------------------------------------------
+-- Admin RBAC, Đơn hàng doanh thu, Bài học & Tài liệu, Nhật ký quản trị
+-- ---------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_banned boolean NOT NULL DEFAULT false;
+
+CREATE TABLE IF NOT EXISTS payment_orders (
+  id            text PRIMARY KEY,
+  order_code    text NOT NULL UNIQUE,
+  user_id       uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tier          text NOT NULL CHECK (tier IN ('plus', 'pro')),
+  billing_cycle text NOT NULL CHECK (billing_cycle IN ('monthly', 'yearly')),
+  amount_vnd    integer NOT NULL CHECK (amount_vnd >= 0),
+  status        text NOT NULL DEFAULT 'paid' CHECK (status IN ('paid', 'pending', 'refunded')),
+  is_demo       boolean NOT NULL DEFAULT true,
+  provider      text NOT NULL DEFAULT 'demo',
+  note          text,
+  created_by    uuid REFERENCES users(id) ON DELETE SET NULL,
+  paid_at       timestamptz,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  deleted_at    timestamptz
+);
+CREATE INDEX IF NOT EXISTS idx_payment_orders_created ON payment_orders(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payment_orders_user_created ON payment_orders(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS lessons (
+  id          text PRIMARY KEY,
+  title       text NOT NULL,
+  jlpt_level  text NOT NULL CHECK (jlpt_level IN ('N5','N4','N3','N2','N1')),
+  category    text NOT NULL DEFAULT 'Từ vựng',
+  summary     text NOT NULL DEFAULT '',
+  content_md  text NOT NULL DEFAULT '',
+  access_tier text NOT NULL DEFAULT 'free' CHECK (access_tier IN ('free','plus','pro')),
+  status      text NOT NULL DEFAULT 'published' CHECK (status IN ('draft','published')),
+  sort_order  integer NOT NULL DEFAULT 0,
+  created_by  uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  deleted_at  timestamptz
+);
+CREATE INDEX IF NOT EXISTS idx_lessons_jlpt_status_order ON lessons(jlpt_level, status, sort_order) WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS lesson_items (
+  id              text PRIMARY KEY,
+  lesson_id       text NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  word            text NOT NULL,
+  reading         text,
+  meaning         text NOT NULL,
+  sino_vietnamese text,
+  example         text,
+  example_meaning text,
+  sort_order      integer NOT NULL DEFAULT 0,
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  updated_at      timestamptz NOT NULL DEFAULT now(),
+  deleted_at      timestamptz
+);
+CREATE INDEX IF NOT EXISTS idx_lesson_items_lesson_order ON lesson_items(lesson_id, sort_order) WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS lesson_materials (
+  id            text PRIMARY KEY,
+  lesson_id     text NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  title         text NOT NULL,
+  material_type text NOT NULL CHECK (material_type IN ('file','link')),
+  storage_name  text,
+  file_name     text,
+  mime_type     text,
+  file_size     integer,
+  external_url  text,
+  description   text NOT NULL DEFAULT '',
+  sort_order    integer NOT NULL DEFAULT 0,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  updated_at    timestamptz NOT NULL DEFAULT now(),
+  deleted_at    timestamptz
+);
+CREATE INDEX IF NOT EXISTS idx_lesson_materials_lesson_order ON lesson_materials(lesson_id, sort_order) WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id          text PRIMARY KEY,
+  admin_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  action      text NOT NULL,
+  target_type text NOT NULL,
+  target_id   text NOT NULL,
+  detail      text NOT NULL DEFAULT '',
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created ON admin_audit_logs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS subscription_plans (
+  tier                     text PRIMARY KEY CHECK (tier IN ('free', 'plus', 'pro')),
+  name                     text NOT NULL,
+  tagline                  text NOT NULL,
+  monthly_price_vnd        integer NOT NULL CHECK (monthly_price_vnd >= 0),
+  yearly_price_vnd         integer NOT NULL CHECK (yearly_price_vnd >= 0),
+  yearly_per_month_vnd     integer NOT NULL CHECK (yearly_per_month_vnd >= 0),
+  multiplier               double precision NOT NULL DEFAULT 1.0,
+  shadowing_custom_per_day integer,
+  reading_per_week         integer,
+  writing_per_week         integer,
+  speaking_life_per_day    integer,
+  speaking_work_per_day    integer,
+  it_engineer_allowed      boolean NOT NULL DEFAULT false,
+  upload_cv_allowed        boolean NOT NULL DEFAULT false,
+  full_rubric_allowed      boolean NOT NULL DEFAULT false,
+  highlights               jsonb NOT NULL DEFAULT '[]'::jsonb,
+  updated_by               uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_at               timestamptz NOT NULL DEFAULT now(),
+  updated_at               timestamptz NOT NULL DEFAULT now()
+);

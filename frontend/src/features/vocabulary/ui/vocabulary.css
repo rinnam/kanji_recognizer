@@ -140,6 +140,12 @@
 .kn-vtable__word {
   font-weight: 600;
 }
+.kn-vtable__word-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 100%;
+}
 .kn-vtable__sino {
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -381,4 +387,19 @@
   outline: 2px solid var(--kn-focus);
   outline-offset: 2px;
   border-radius: 0.2rem;
+}
+
+@media (max-width: 48rem) {
+  .kn-vlist {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .kn-vtable {
+    min-width: 38rem;
+  }
+  .kn-overview__bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
 }

@@ -167,11 +167,40 @@
     var(--kn-surface)
   );
   text-align: center;
-  overflow-y: auto;
+  overflow: visible; /* Cố định card tuyệt đối, không sinh thanh cuộn khi mở popover Kanji */
   perspective: 1000px;
 }
 .kn-fc-card--back {
   border-color: var(--kn-primary);
+  overflow-y: auto; /* Chỉ cho phép cuộn ở mặt sau nếu câu ví dụ quá dài */
+}
+/* Lớp hình nền các chú mèo mờ ảo bao quanh viền card tạo dấu ấn Kanji Nest */
+.kn-fc-card__cats-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  color: var(--kn-text);
+  opacity: 0.22;
+  transition: opacity 0.25s ease;
+}
+.kn-fc-card:hover .kn-fc-card__cats-overlay {
+  opacity: 0.32;
+}
+.kn-fc-card__cats-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.kn-fc-card__inner,
+.kn-fc-card__flip-hint,
+.kn-fc-card__edit-btn {
+  position: relative;
+  z-index: 1;
 }
 .kn-fc-card__flip-hint {
   position: absolute;
@@ -187,6 +216,36 @@
 }
 .kn-fc-card__flip-icon {
   font-size: 0.85rem;
+}
+.kn-fc-card__edit-btn {
+  position: absolute;
+  top: 0.75rem;
+  right: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--kn-text-muted);
+  background: var(--kn-surface);
+  border: 1px solid var(--kn-border);
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  z-index: 2;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.kn-fc-card__edit-btn:hover {
+  color: var(--kn-primary);
+  border-color: var(--kn-primary);
+  background: color-mix(in srgb, var(--kn-primary) 8%, var(--kn-surface));
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+.kn-fc-card__edit-icon {
+  width: 0.85rem;
+  height: 0.85rem;
 }
 .kn-fc-card__inner {
   width: 100%;
@@ -208,6 +267,14 @@
   gap: 0.85rem;
   align-items: center;
   width: 100%;
+}
+.kn-fc-card__word-row,
+.kn-fc-card__reading-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  max-width: 100%;
 }
 .kn-fc-card__word {
   margin: 0;
@@ -298,13 +365,66 @@
   width: 100%;
 }
 .kn-fc__ratings .kn-ui-btn {
-  flex: 1 1 6rem;
+  flex: 1 1 5.5rem;
   min-width: 0;
   max-width: none;
 }
-.kn-fc__kbd {
+.kn-fc__rating-btn {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.15rem !important;
+  padding: 0.4rem 0.5rem !important;
+  min-height: 3.4rem !important;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease !important;
+}
+.kn-fc__rating-time {
   font-size: 0.72rem;
-  padding: 0.05rem 0.35rem;
+  font-weight: 500;
+  line-height: 1;
+  opacity: 0.85;
+}
+.kn-fc__rating-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.kn-fc__rating-btn--again {
+  color: color-mix(in srgb, #ef4444 85%, var(--kn-text));
+  border-color: color-mix(in srgb, #ef4444 35%, var(--kn-border));
+}
+.kn-fc__rating-btn--again:hover {
+  background: color-mix(in srgb, #ef4444 12%, transparent);
+  border-color: #ef4444;
+}
+.kn-fc__rating-btn--hard {
+  color: color-mix(in srgb, #f59e0b 85%, var(--kn-text));
+  border-color: color-mix(in srgb, #f59e0b 35%, var(--kn-border));
+}
+.kn-fc__rating-btn--hard:hover {
+  background: color-mix(in srgb, #f59e0b 12%, transparent);
+  border-color: #f59e0b;
+}
+.kn-fc__rating-btn--good {
+  color: color-mix(in srgb, #10b981 85%, var(--kn-text));
+  border-color: color-mix(in srgb, #10b981 35%, var(--kn-border));
+}
+.kn-fc__rating-btn--good:hover {
+  background: color-mix(in srgb, #10b981 12%, transparent);
+  border-color: #10b981;
+}
+.kn-fc__rating-btn--easy {
+  color: color-mix(in srgb, #3b82f6 85%, var(--kn-text));
+  border-color: color-mix(in srgb, #3b82f6 35%, var(--kn-border));
+}
+.kn-fc__rating-btn--easy:hover {
+  background: color-mix(in srgb, #3b82f6 12%, transparent);
+  border-color: #3b82f6;
+}
+.kn-fc__kbd {
+  font-size: 0.68rem;
+  padding: 0.05rem 0.3rem;
   border: 1px solid currentColor;
   border-radius: 0.3rem;
   opacity: 0.7;
@@ -326,6 +446,8 @@
   /* Màn hẹp: nhóm chế độ xuống dòng riêng full width, icon ở dòng dưới (mỗi dòng 40px) */
   .kn-fc__control {
     flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.5rem;
   }
   .kn-fc__modes {
     flex: 1 1 100%;
@@ -334,15 +456,24 @@
   .kn-fc__tools {
     flex: 1 1 100%;
     margin-left: 0;
+    justify-content: flex-end;
   }
   .kn-fc-card {
-    padding: 1.5rem 1rem;
+    height: clamp(17.5rem, calc(100dvh - 21rem), 24rem);
+    padding: 1.5rem 0.85rem;
+  }
+  .kn-fc-card__word {
+    font-size: clamp(2rem, 10vw, 2.8rem);
+  }
+  .kn-fc-card__sino {
+    font-size: 0.85rem;
   }
   .kn-fc-card__meaning {
-    font-size: 1.8rem;
+    font-size: clamp(1.4rem, 6vw, 1.8rem);
   }
   .kn-fc__progress {
     flex-wrap: wrap;
+    gap: 0.35rem;
   }
   .kn-fc__summary {
     flex: 1 1 100%;
@@ -350,6 +481,33 @@
     text-align: right;
   }
   .kn-fc__hint-keys {
+    display: none;
+  }
+  .kn-fc__nav {
+    gap: 0.5rem;
+  }
+  .kn-fc__nav .kn-ui-btn {
+    flex: 1 1 0;
+    padding: 0.65rem 0.75rem;
+  }
+  .kn-fc__ratings {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.35rem;
+  }
+  .kn-fc__ratings .kn-ui-btn {
+    flex: none;
+    min-width: 0;
+    padding: 0.35rem 0.2rem !important;
+    min-height: 3rem !important;
+  }
+  .kn-fc__rating-time {
+    font-size: 0.65rem;
+  }
+  .kn-fc__rating-label {
+    font-size: 0.75rem;
+  }
+  .kn-fc__kbd {
     display: none;
   }
 }
