@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { pool } from '../config/database.js';
 import { fetchVideoTranscript } from '../services/transcript.service.js';
 import { tokenizeText } from '../services/tokenizer.service.js';
 import { recognizeKanjiStrokes } from '../services/kanji-recognizer.service.js';
@@ -63,6 +64,68 @@ export async function recognizeKanji(req: FastifyRequest, reply: FastifyReply): 
 }
 
 const translationCache = new Map<string, string>();
+let translationTableReadyPromise: Promise<void> | null = null;
+
+async function ensureTranslationCacheTable(): Promise<void> {
+  if (!translationTableReadyPromise) {
+    translationTableReadyPromise = pool
+      .query(`
+        CREATE TABLE IF NOT EXISTS ja_vi_translation_cache (
+          source_text text PRIMARY KEY,
+          translation text NOT NULL,
+          created_at  timestamptz NOT NULL DEFAULT now(),
+          updated_at  timestamptz NOT NULL DEFAULT now()
+        );
+      `)
+      .then(() => undefined)
+      .catch((err) => {
+        translationTableReadyPromise = null;
+        throw err;
+      });
+  }
+  await translationTableReadyPromise;
+}
+
+async function readTranslationsFromDb(texts: string[]): Promise<Record<string, string>> {
+  if (texts.length === 0) return {};
+  try {
+    await ensureTranslationCacheTable();
+    const res = await pool.query<{ source_text: string; translation: string }>(
+      'SELECT source_text, translation FROM ja_vi_translation_cache WHERE source_text = ANY($1::text[])',
+      [texts],
+    );
+    const out: Record<string, string> = {};
+    for (const row of res.rows) {
+      out[row.source_text] = row.translation;
+      translationCache.set(row.source_text, row.translation);
+    }
+    return out;
+  } catch (err) {
+    console.warn('[TranslationCache] Failed to read from DB:', err);
+    return {};
+  }
+}
+
+async function saveTranslationsToDb(entries: Array<[string, string]>): Promise<void> {
+  const valid = entries.filter(([src, tr]) => src.length > 0 && tr.length > 0);
+  if (valid.length === 0) return;
+  try {
+    await ensureTranslationCacheTable();
+    const sources = valid.map(([src]) => src);
+    const targets = valid.map(([, tr]) => tr);
+    await pool.query(
+      `INSERT INTO ja_vi_translation_cache (source_text, translation, created_at, updated_at)
+       SELECT src, tr, now(), now()
+       FROM unnest($1::text[], $2::text[]) AS t(src, tr)
+       ON CONFLICT (source_text) DO UPDATE SET
+         translation = EXCLUDED.translation,
+         updated_at = now()`,
+      [sources, targets],
+    );
+  } catch (err) {
+    console.warn('[TranslationCache] Failed to write to DB:', err);
+  }
+}
 
 async function callGoogleTranslateJaToVi(text: string): Promise<string | null> {
   const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
@@ -86,12 +149,17 @@ export async function translateSentence(
   if (cached !== undefined) {
     return reply.send({ translation: cached });
   }
+  const dbCached = await readTranslationsFromDb([text]);
+  if (dbCached[text] !== undefined) {
+    return reply.send({ translation: dbCached[text] });
+  }
   try {
     const translation = await callGoogleTranslateJaToVi(text);
     if (translation === null) {
       return reply.status(502).send({ message: 'Không gọi được dịch vụ dịch.' });
     }
     translationCache.set(text, translation);
+    await saveTranslationsToDb([[text, translation]]);
     return reply.send({ translation });
   } catch {
     return reply.status(502).send({ message: 'Lỗi kết nối dịch tiếng Việt.' });
@@ -114,12 +182,22 @@ export async function translateSentencesBatch(
   ).slice(0, 300);
 
   const translations: Record<string, string> = {};
-  const missing: string[] = [];
+  const missingAfterRam: string[] = [];
 
   for (const text of uniqueTexts) {
     const cached = translationCache.get(text);
     if (cached !== undefined) {
       translations[text] = cached;
+    } else {
+      missingAfterRam.push(text);
+    }
+  }
+
+  const dbHits = await readTranslationsFromDb(missingAfterRam);
+  const missing: string[] = [];
+  for (const text of missingAfterRam) {
+    if (dbHits[text] !== undefined) {
+      translations[text] = dbHits[text]!;
     } else {
       missing.push(text);
     }
@@ -143,6 +221,8 @@ export async function translateSentencesBatch(
   }
   if (currentChunk.length > 0) chunks.push(currentChunk);
 
+  const newlyTranslated: Array<[string, string]> = [];
+
   for (const chunk of chunks) {
     try {
       const joined = chunk.map((t) => t.replace(/\r?\n/g, ' ')).join('\n');
@@ -152,7 +232,10 @@ export async function translateSentencesBatch(
         if (splitLines.length === chunk.length) {
           chunk.forEach((orig, idx) => {
             const vi = splitLines[idx] ?? '';
-            translationCache.set(orig, vi);
+            if (vi) {
+              translationCache.set(orig, vi);
+              newlyTranslated.push([orig, vi]);
+            }
             translations[orig] = vi;
           });
           continue;
@@ -161,13 +244,18 @@ export async function translateSentencesBatch(
       // Fallback: translate individually if line count mismatched
       for (const orig of chunk) {
         const vi = (await callGoogleTranslateJaToVi(orig)) ?? '';
-        if (vi) translationCache.set(orig, vi);
+        if (vi) {
+          translationCache.set(orig, vi);
+          newlyTranslated.push([orig, vi]);
+        }
         translations[orig] = vi;
       }
     } catch {
       // Skip failed chunk so partial results still return cleanly
     }
   }
+
+  await saveTranslationsToDb(newlyTranslated);
 
   return reply.send({ translations });
 }
