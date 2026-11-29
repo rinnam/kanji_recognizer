@@ -25,12 +25,17 @@ import {
   fetchShadowingCatalog,
   getCachedShadowingCatalogSync,
   saveMyShadowingVideoApi,
+  ShadowingQuotaError,
 } from '../../../src/features/shadowing/video-library-store';
 import {
   fetchTranscriptApi,
   parseYouTubeVideoId,
   translateBatchJapaneseApi,
 } from '../../../src/features/shadowing/shadowing-api';
+import {
+  refreshMembership,
+  useMembership,
+} from '../../../src/features/membership/membership-store';
 import { recordMeaningfulStudyAction } from '../../../src/features/study-tracker/use-study-tracker';
 import type { AnalyzedToken, ShadowingLine, SampleVideoItem } from '../../../src/features/shadowing/types';
 
@@ -38,6 +43,8 @@ export default function ListeningScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 960;
+  const { summary } = useMembership();
+  const tier = summary.subscription.tier;
 
   // Screen mode: 'catalog' shows the list of videos + custom link input; 'player' shows the shadowing workspace
   const [screenMode, setScreenMode] = useState<'catalog' | 'player'>('catalog');
@@ -300,7 +307,14 @@ export default function ListeningScreen() {
             savedRes.video,
             ...prev.filter((v) => v.videoId !== savedRes.video.videoId),
           ]);
-        } catch {
+          void refreshMembership(true);
+        } catch (saveErr) {
+          if (saveErr instanceof ShadowingQuotaError) {
+            setErrorMessage(saveErr.message);
+            setLoading(false);
+            setLoadingVideoId(null);
+            return;
+          }
           // If unauthenticated or temporary save failure, continue transcript playback gracefully
           savedVideo = {
             videoId: extractedId,
@@ -407,6 +421,19 @@ export default function ListeningScreen() {
             title="Luyện nghe & Shadowing"
             onBack={() => router.replace('/practice')}
           />
+
+          <View style={styles.quotaStrip}>
+            <Text style={styles.quotaText}>
+              {summary.usage.shadowingLimitDay === null
+                ? `${summary.subscription.planName} · Không giới hạn video tự dán`
+                : `${summary.subscription.planName} · Đã dùng ${summary.usage.shadowingCustomToday}/${summary.usage.shadowingLimitDay} video tự dán hôm nay`}
+            </Text>
+            {tier === 'free' ? (
+              <Pressable style={styles.quotaUpgradeBtn} onPress={() => router.push('/billing?tab=plans')}>
+                <Text style={styles.quotaUpgradeText}>Nâng cấp</Text>
+              </Pressable>
+            ) : null}
+          </View>
 
           {/* Strictly 2 tabs: Tất cả (Admin + User) & Video của tôi */}
           <View style={styles.folderStrip}>
@@ -1045,5 +1072,35 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  quotaStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: nihongoTheme.colors.accentSoft,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.borderWarm,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  quotaText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: nihongoTheme.colors.textPrimary,
+  },
+  quotaUpgradeBtn: {
+    backgroundColor: nihongoTheme.colors.accent,
+    borderRadius: nihongoTheme.radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  quotaUpgradeText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '800',
   },
 });

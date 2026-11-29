@@ -6,6 +6,7 @@ import { DuplicateError, NotFoundError, ValidationFailedError } from '../utils/e
 import { extractYouTubeVideoId } from '../validators/shadowing.js';
 import { ensureAdminAndLessonTables } from './admin-schema.service.js';
 import type { AuthUser } from './auth.service.js';
+import { consumeShadowingCustomQuota } from './membership.service.js';
 
 export type ShadowingStatus = 'published' | 'hidden';
 
@@ -465,6 +466,8 @@ export async function saveUserShadowingVideo(
     if (!resolvedTitle) resolvedTitle = oembed?.title ?? `YouTube Video (${videoId})`;
     if (!resolvedChannel) resolvedChannel = oembed?.channel ?? 'YouTube (Đã lưu)';
   }
+
+  await consumeShadowingCustomQuota(user.id);
 
   const id = `ushv_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   const insertedRes = await pool.query<UserShadowingRow>(

@@ -102,6 +102,13 @@ export async function fetchShadowingCatalog(): Promise<ShadowingCatalogResponse>
   return { adminVideos: [], myVideos: [] };
 }
 
+export class ShadowingQuotaError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ShadowingQuotaError';
+  }
+}
+
 export async function saveMyShadowingVideoApi(input: {
   urlOrId: string;
   title?: string;
@@ -121,8 +128,14 @@ export async function saveMyShadowingVideoApi(input: {
   });
   const data = (await resp.json().catch(() => ({}))) as {
     video?: SampleVideoItem;
+    code?: string;
     message?: string;
   };
+  if (resp.status === 429 || data.code === 'SHADOWING_QUOTA_EXCEEDED') {
+    throw new ShadowingQuotaError(
+      data.message || 'Bạn đã dùng hết 2 lượt thêm video tự dán hôm nay của gói Miễn phí.',
+    );
+  }
   if (!resp.ok || !data.video) {
     throw new Error(data.message || `Không lưu được video (HTTP ${resp.status}).`);
   }
