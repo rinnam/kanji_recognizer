@@ -22,6 +22,7 @@ const envSchema = z.object({
   SEPAY_ACCOUNT_NUMBER: z.string().min(1).optional(),
   SEPAY_ACCOUNT_HOLDER: z.string().min(1).optional(),
   SEPAY_WEBHOOK_API_KEY: z.string().min(1).optional(),
+  SUPADATA_API_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

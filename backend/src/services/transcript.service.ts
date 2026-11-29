@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { pool } from '../config/database.js';
 import { type AnalyzedToken, tokenizeText } from './tokenizer.service.js';
 
 const execFileAsync = promisify(execFile);
@@ -177,6 +178,107 @@ async function fetchRawLinesViaInnerTube(cleanId: string): Promise<RawTranscript
   return lines;
 }
 
+let cacheTableReadyPromise: Promise<void> | null = null;
+
+async function ensureTranscriptCacheTable(): Promise<void> {
+  if (!cacheTableReadyPromise) {
+    cacheTableReadyPromise = pool
+      .query(`
+        CREATE TABLE IF NOT EXISTS youtube_transcript_cache (
+          video_id   text PRIMARY KEY,
+          lines_json jsonb NOT NULL,
+          source     text NOT NULL DEFAULT 'supadata',
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now()
+        );
+      `)
+      .then(() => undefined)
+      .catch((err) => {
+        cacheTableReadyPromise = null;
+        throw err;
+      });
+  }
+  await cacheTableReadyPromise;
+}
+
+async function readTranscriptFromDb(videoId: string): Promise<VideoTranscriptResult | null> {
+  try {
+    await ensureTranscriptCacheTable();
+    const res = await pool.query<{ lines_json: TranscriptLine[] | string }>(
+      'SELECT lines_json FROM youtube_transcript_cache WHERE video_id = $1',
+      [videoId],
+    );
+    const row = res.rows[0];
+    if (!row) return null;
+    const lines = typeof row.lines_json === 'string'
+      ? (JSON.parse(row.lines_json) as TranscriptLine[])
+      : row.lines_json;
+    if (!Array.isArray(lines) || lines.length === 0) return null;
+    return { videoId, lines };
+  } catch (err) {
+    console.warn('[TranscriptCache] Failed to read from DB:', err);
+    return null;
+  }
+}
+
+async function saveTranscriptToDb(
+  videoId: string,
+  lines: TranscriptLine[],
+  source: string,
+): Promise<void> {
+  try {
+    await ensureTranscriptCacheTable();
+    await pool.query(
+      `INSERT INTO youtube_transcript_cache (video_id, lines_json, source, created_at, updated_at)
+       VALUES ($1, $2::jsonb, $3, now(), now())
+       ON CONFLICT (video_id) DO UPDATE SET
+         lines_json = EXCLUDED.lines_json,
+         source = EXCLUDED.source,
+         updated_at = now()`,
+      [videoId, JSON.stringify(lines), source],
+    );
+  } catch (err) {
+    console.warn('[TranscriptCache] Failed to write to DB:', err);
+  }
+}
+
+async function fetchRawLinesViaSupadata(cleanId: string): Promise<RawTranscriptLine[]> {
+  const apiKey = (process.env.SUPADATA_API_KEY ?? '').trim();
+  if (!apiKey) {
+    throw new Error('SUPADATA_API_KEY chưa được cấu hình.');
+  }
+
+  const videoUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(cleanId)}`;
+  for (const lang of ['ja', 'en'] as const) {
+    const endpoint = `https://api.supadata.ai/v1/youtube/transcript?url=${encodeURIComponent(videoUrl)}&lang=${lang}`;
+    const resp = await fetch(endpoint, {
+      headers: { 'x-api-key': apiKey },
+    });
+    if (resp.status === 404) continue;
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => '');
+      throw new Error(`Supadata HTTP ${resp.status}: ${errText.slice(0, 200)}`);
+    }
+    const data = (await resp.json()) as {
+      content?: Array<{ text?: string; offset?: number; duration?: number }>;
+    };
+    if (!Array.isArray(data.content) || data.content.length === 0) continue;
+    const lines: RawTranscriptLine[] = [];
+    for (const item of data.content) {
+      const text = (item.text ?? '').trim();
+      if (!text) continue;
+      lines.push({
+        start: Math.round(((item.offset ?? 0) / 1000) * 100) / 100,
+        duration: Math.round(((item.duration ?? 0) / 1000) * 100) / 100,
+        text,
+      });
+    }
+    if (lines.length > 0) return lines;
+  }
+
+  throw new Error('Supadata không tìm thấy phụ đề tiếng Nhật hoặc tiếng Anh cho video này.');
+}
+
 export async function fetchVideoTranscript(videoId: string): Promise<VideoTranscriptResult> {
   const cleanId = videoId.trim();
   if (!cleanId) {
@@ -186,17 +288,42 @@ export async function fetchVideoTranscript(videoId: string): Promise<VideoTransc
   const cached = transcriptCache.get(cleanId);
   if (cached) return cached;
 
-  let rawLines: RawTranscriptLine[];
-  try {
-    rawLines = await fetchRawLinesViaPython(cleanId);
-  } catch (pyErr: unknown) {
-    const pyMsg = pyErr instanceof Error ? pyErr.message : String(pyErr);
+  const dbCached = await readTranscriptFromDb(cleanId);
+  if (dbCached) {
+    transcriptCache.set(cleanId, dbCached);
+    return dbCached;
+  }
+
+  let rawLines: RawTranscriptLine[] | null = null;
+  let source = 'supadata';
+  const errors: string[] = [];
+
+  if ((process.env.SUPADATA_API_KEY ?? '').trim()) {
     try {
-      rawLines = await fetchRawLinesViaInnerTube(cleanId);
-    } catch (itErr: unknown) {
-      const itMsg = itErr instanceof Error ? itErr.message : String(itErr);
-      throw new Error(`Python: ${pyMsg} | Fallback: ${itMsg}`);
+      rawLines = await fetchRawLinesViaSupadata(cleanId);
+      source = 'supadata';
+    } catch (sdErr: unknown) {
+      errors.push(`Supadata: ${sdErr instanceof Error ? sdErr.message : String(sdErr)}`);
     }
+  }
+
+  if (!rawLines) {
+    try {
+      rawLines = await fetchRawLinesViaPython(cleanId);
+      source = 'python';
+    } catch (pyErr: unknown) {
+      errors.push(`Python: ${pyErr instanceof Error ? pyErr.message : String(pyErr)}`);
+      try {
+        rawLines = await fetchRawLinesViaInnerTube(cleanId);
+        source = 'innertube';
+      } catch (itErr: unknown) {
+        errors.push(`Fallback: ${itErr instanceof Error ? itErr.message : String(itErr)}`);
+      }
+    }
+  }
+
+  if (!rawLines) {
+    throw new Error(errors.join(' | '));
   }
 
   // Tokenize each line
@@ -217,5 +344,6 @@ export async function fetchVideoTranscript(videoId: string): Promise<VideoTransc
   };
 
   transcriptCache.set(cleanId, result);
+  await saveTranscriptToDb(cleanId, linesWithTokens, source);
   return result;
 }
