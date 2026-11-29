@@ -32,15 +32,15 @@ const PAYMENT_CHANNELS: readonly {
   label: string;
   sublabel: string;
 }[] = [
-  { key: 'bank_transfer', label: 'Chuyển khoản VietQR', sublabel: 'Hỗ trợ mọi ngân hàng 24/7' },
-  { key: 'momo', label: 'Ví MoMo', sublabel: 'Quét mã qua ứng dụng MoMo' },
-  { key: 'vnpay', label: 'VNPay QR', sublabel: 'Cổng thanh toán VNPay' },
+  {
+    key: 'bank_transfer',
+    label: 'Chuyển khoản ngân hàng (VietQR)',
+    sublabel: 'Quét mã QR · Hỗ trợ mọi ngân hàng 24/7',
+  },
 ];
 
 const PROVIDER_LABELS: Record<string, string> = {
-  bank_transfer: 'Chuyển khoản VietQR',
-  momo: 'Ví MoMo',
-  vnpay: 'VNPay QR',
+  bank_transfer: 'Chuyển khoản ngân hàng (VietQR)',
 };
 
 function formatVnd(amount: number): string {
