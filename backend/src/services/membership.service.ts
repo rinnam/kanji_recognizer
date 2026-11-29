@@ -2653,3 +2653,50 @@ export async function adminAdjustUserKs(input: {
 
   return ledgerResult;
 }
+
+export async function consumeShadowingCustomQuota(
+  userId: string,
+  dateKeyRaw?: string,
+): Promise<{ tier: SubscriptionTier; used: number; limit: number | null }> {
+  await ensureMembershipTables();
+  const todayKey = sanitizeDateKey(dateKeyRaw);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`shadowing_custom:${userId}`]);
+
+    const sub = await resolveActiveTier(client, userId);
+    const plan = PLAN_CATALOG[sub.tier];
+    const limit = plan.shadowingCustomPerDay;
+
+    if (limit === null) {
+      await client.query('COMMIT');
+      return { tier: sub.tier, used: 0, limit: null };
+    }
+
+    const curRes = await client.query<{ used_count: number }>(
+      `SELECT used_count FROM user_feature_usage
+       WHERE user_id = $1 AND feature_key = 'shadowing_custom' AND period_key = $2 AND deleted_at IS NULL`,
+      [userId, todayKey],
+    );
+    const used = Number(curRes.rows[0]?.used_count ?? 0);
+
+    if (used >= limit) {
+      throw new MembershipHttpError(
+        429,
+        'SHADOWING_QUOTA_EXCEEDED',
+        `Gói Miễn phí chỉ cho phép thêm tối đa ${limit} video tự dán mỗi ngày (${used}/${limit}). Hãy nâng cấp Plus hoặc Pro để dán không giới hạn!`,
+      );
+    }
+
+    await incrementFeatureUsage(client, userId, 'shadowing_custom', todayKey);
+    await client.query('COMMIT');
+    return { tier: sub.tier, used: used + 1, limit };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
