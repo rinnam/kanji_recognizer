@@ -165,6 +165,125 @@ export async function loginUser(emailRaw: string, password: string) {
   return { accessToken: signToken(user, 'user'), user, portal: 'user' as const };
 }
 
+function getAllowedGoogleClientIds(): string[] {
+  const raw = process.env.GOOGLE_CLIENT_ID ?? '';
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+async function verifyGoogleCredential(input: {
+  idToken?: string | undefined;
+  accessToken?: string | undefined;
+}): Promise<{ email: string; displayName: string }> {
+  const allowedIds = getAllowedGoogleClientIds();
+  const idToken = input.idToken?.trim();
+  const accessToken = input.accessToken?.trim();
+
+  if (idToken) {
+    const resp = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
+    );
+    if (!resp.ok) {
+      throw new Error('Token Google không hợp lệ hoặc đã hết hạn.');
+    }
+    const info = (await resp.json()) as {
+      aud?: string;
+      email?: string;
+      email_verified?: string | boolean;
+      name?: string;
+    };
+    if (allowedIds.length > 0 && (!info.aud || !allowedIds.includes(info.aud))) {
+      throw new Error('Google Client ID không khớp với hệ thống.');
+    }
+    const verified = info.email_verified === true || info.email_verified === 'true';
+    const email = info.email?.trim().toLowerCase();
+    if (!verified || !email) {
+      throw new Error('Tài khoản Google chưa xác minh email.');
+    }
+    return {
+      email,
+      displayName: info.name?.trim() || email.split('@')[0] || 'User',
+    };
+  }
+
+  if (accessToken) {
+    const [tokenInfoResp, userInfoResp] = await Promise.all([
+      fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`),
+      fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }),
+    ]);
+    if (!tokenInfoResp.ok || !userInfoResp.ok) {
+      throw new Error('Phiên đăng nhập Google không hợp lệ hoặc đã hết hạn.');
+    }
+    const tokenInfo = (await tokenInfoResp.json()) as { aud?: string; azp?: string };
+    const audience = tokenInfo.aud || tokenInfo.azp;
+    if (allowedIds.length > 0 && (!audience || !allowedIds.includes(audience))) {
+      throw new Error('Google Client ID không khớp với hệ thống.');
+    }
+    const userInfo = (await userInfoResp.json()) as {
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+    };
+    const email = userInfo.email?.trim().toLowerCase();
+    if (!userInfo.email_verified || !email) {
+      throw new Error('Tài khoản Google chưa xác minh email.');
+    }
+    return {
+      email,
+      displayName: userInfo.name?.trim() || email.split('@')[0] || 'User',
+    };
+  }
+
+  throw new Error('Thiếu Google token.');
+}
+
+/** Đăng nhập / tự động tạo tài khoản học viên qua Google OAuth. */
+export async function loginWithGoogle(input: {
+  idToken?: string | undefined;
+  accessToken?: string | undefined;
+}) {
+  const profile = await verifyGoogleCredential(input);
+  await ensureAdminAndLessonTables();
+
+  const existing = await pool.query<{
+    id: string;
+    email: string;
+    displayName: string | null;
+    role: UserRole;
+    is_banned?: boolean;
+  }>(
+    'SELECT id, email, display_name AS "displayName", role, is_banned FROM users WHERE email = $1',
+    [profile.email],
+  );
+
+  if (existing.rows.length > 0) {
+    const row = existing.rows[0]!;
+    if (row.is_banned) {
+      throw new ForbiddenError('Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.');
+    }
+    const user: AuthUser = {
+      id: row.id,
+      email: row.email,
+      displayName: row.displayName || profile.displayName,
+      role: row.role === 'admin' ? 'admin' : 'user',
+    };
+    return { accessToken: signToken(user, 'user'), user, portal: 'user' as const };
+  }
+
+  const inserted = await pool.query(
+    `INSERT INTO users (email, password_hash, display_name, role)
+     VALUES ($1, NULL, $2, 'user')
+     RETURNING id, email, display_name AS "displayName", role`,
+    [profile.email, profile.displayName],
+  );
+  const user = inserted.rows[0] as AuthUser;
+  return { accessToken: signToken(user, 'user'), user, portal: 'user' as const };
+}
+
 /** Đăng nhập cổng Quản trị: bắt buộc tài khoản đang có role='admin', cấp phiên portal='admin'. */
 export async function loginAdmin(emailRaw: string, password: string) {
   const user = await authenticateCredentials(emailRaw, password);

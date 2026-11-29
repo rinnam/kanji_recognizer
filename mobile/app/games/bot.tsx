@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { VocabularyDto } from '../../../packages/contracts/src/study';
@@ -166,7 +166,7 @@ export default function BotGameScreen() {
   const [qTimeLeftSec, setQTimeLeftSec] = useState(questionLimitSec);
   const [qTimeRatio, setQTimeRatio] = useState(1);
 
-  // Skills: Q (50/50 arrows), E (Momo Shield)
+  // Skills: Q (50/50 arrows), E (Shiba Shield)
   const [hiddenIndices, setHiddenIndices] = useState<number[]>([]);
   const [arrowCooldown, setArrowCooldown] = useState(0);
   const [shieldActive, setShieldActive] = useState(false);
@@ -309,7 +309,7 @@ export default function BotGameScreen() {
           } else if (res.dailyGameCapReached) {
             setKsMsg('Đã đạt trần thưởng 3 game/ngày hôm nay (quay lại ngày mai để nhận tiếp Xu KS).');
           } else {
-            setKsMsg('Đã nhận thưởng Xu KS Công thành Momo hôm nay rồi.');
+            setKsMsg('Đã nhận thưởng Xu KS Công thành Shiba hôm nay rồi.');
           }
         })
         .catch(() => undefined);
@@ -449,7 +449,7 @@ export default function BotGameScreen() {
     hapticTap();
     setShieldActive(true);
     setShieldCooldown(4);
-    setBattleLog('Khiên Momo đã bật — miễn nhiễm sát thương lượt này!');
+    setBattleLog('Khiên Shiba đã bật — miễn nhiễm sát thương lượt này!');
   };
 
   const handleAnswer = (opt: string) => {
@@ -492,7 +492,7 @@ export default function BotGameScreen() {
       if (shieldActive) {
         hapticSuccess();
         triggerFloatPopup('ĐỠ ĐÒN!', 'block');
-        setBattleLog(`Khiên Momo đã đỡ trọn đòn phản công! Đáp án đúng: "${formatWordWithReading(question.word)}" = ${question.word.meaning}`);
+        setBattleLog(`Khiên Shiba đã đỡ trọn đòn phản công! Đáp án đúng: "${formatWordWithReading(question.word)}" = ${question.word.meaning}`);
       } else {
         hapticError();
         nextPlayerHp = Math.max(0, playerHp - incoming);
@@ -526,7 +526,7 @@ export default function BotGameScreen() {
     if (shieldActive) {
       hapticSuccess();
       triggerFloatPopup('ĐỠ ĐÒN!', 'block');
-      setBattleLog(`Hết giờ câu này! Khiên Momo đã chặn sát thương. Đáp án: "${formatWordWithReading(question.word)}" = ${question.word.meaning}`);
+      setBattleLog(`Hết giờ câu này! Khiên Shiba đã chặn sát thương. Đáp án: "${formatWordWithReading(question.word)}" = ${question.word.meaning}`);
     } else {
       hapticError();
       nextPlayerHp = Math.max(0, playerHp - incoming);
@@ -638,7 +638,7 @@ export default function BotGameScreen() {
     <AppShell>
       <TopHeader
         mode="subpage"
-        title="Công thành Momo"
+        title="Công thành Shiba"
         subtitle={
           isPhone && phase === 'battle'
             ? `${activeDeckLabel} (${deck.length} từ)`
@@ -949,7 +949,7 @@ export default function BotGameScreen() {
       ) : (
         <View style={styles.card}>
           <Text style={styles.summaryTitle}>
-            {victory ? 'Toàn thắng 3 Wave Công thành Momo!' : 'Trận chiến kết thúc'}
+            {victory ? 'Toàn thắng 3 Wave Công thành Shiba!' : 'Trận chiến kết thúc'}
           </Text>
           <Text style={styles.summaryScore}>
             Điểm trận này: {score}đ · Kỷ lục cá nhân: {bestScore}đ · Đòn Chí mạng: {critCount}

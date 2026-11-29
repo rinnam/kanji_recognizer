@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -13,6 +14,7 @@ import { ShieldCheckIcon } from '../../components/AppIcons';
 import { nihongoTheme } from '../../theme/nihongo-theme';
 import {
   confirmCheckout,
+  getCheckoutStatus,
   initiateCheckout,
   type BillingCycle,
   type CheckoutOrderDto,
@@ -172,6 +174,31 @@ export function CheckoutFlowModal({
     return () => clearInterval(timer);
   }, [visible, step, order]);
 
+  useEffect(() => {
+    if (!visible || step !== 'qr' || !order?.sepayEnabled) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const res = await getCheckoutStatus(order.id);
+        if (!active) return;
+        if (res.status === 'paid' && res.receipt && res.summary) {
+          setReceipt(res.receipt);
+          setStep('success');
+          onCompleted(res.summary, res.receipt);
+        }
+      } catch {
+        // ignore transient polling errors
+      }
+    };
+    const interval = setInterval(() => {
+      void poll();
+    }, 3000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [visible, step, order, onCompleted]);
+
   if (!plan || plan.tier === 'free') {
     return null;
   }
@@ -203,10 +230,21 @@ export function CheckoutFlowModal({
     setBusy(true);
     setErrorMsg(null);
     try {
-      const res = await confirmCheckout(order.id);
-      setReceipt(res.receipt);
-      setStep('success');
-      onCompleted(res.summary, res.receipt);
+      if (order.sepayEnabled) {
+        const res = await getCheckoutStatus(order.id);
+        if (res.status === 'paid' && res.receipt && res.summary) {
+          setReceipt(res.receipt);
+          setStep('success');
+          onCompleted(res.summary, res.receipt);
+        } else {
+          setErrorMsg('Hệ thống chưa nhận được giao dịch. Vui lòng đợi 5–10 giây sau khi chuyển khoản.');
+        }
+      } else {
+        const res = await confirmCheckout(order.id);
+        setReceipt(res.receipt);
+        setStep('success');
+        onCompleted(res.summary, res.receipt);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Xác nhận thanh toán thất bại.');
     } finally {
@@ -333,9 +371,17 @@ export function CheckoutFlowModal({
                 </Text>
 
                 <View style={styles.qrFrame}>
-                  <QrSvgCode seed={`${order.orderCode}|${order.amountVnd}|${order.provider}`} />
+                  {order.qrUrl ? (
+                    <Image
+                      source={{ uri: order.qrUrl }}
+                      style={{ width: 200, height: 200 }}
+                      resizeMode="contain"
+                    />
+                  ) : (
+                    <QrSvgCode seed={`${order.orderCode}|${order.amountVnd}|${order.provider}`} />
+                  )}
                   <Text style={styles.qrChannelBadge}>
-                    {PROVIDER_LABELS[order.provider] ?? order.provider}
+                    {order.sepayEnabled ? 'VietQR SePay · Tự động xác nhận' : (PROVIDER_LABELS[order.provider] ?? order.provider)}
                   </Text>
                 </View>
 

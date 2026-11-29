@@ -16,6 +16,12 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   LOCAL_OWNER_ID: z.string().uuid(),
   GEMINI_API_KEY: z.string().min(1).optional(),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  SEPAY_BANK_CODE: z.string().min(1).optional(),
+  SEPAY_BANK_NAME: z.string().min(1).optional(),
+  SEPAY_ACCOUNT_NUMBER: z.string().min(1).optional(),
+  SEPAY_ACCOUNT_HOLDER: z.string().min(1).optional(),
+  SEPAY_WEBHOOK_API_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

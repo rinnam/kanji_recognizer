@@ -1,6 +1,6 @@
-import { isFolderNameTaken } from '../../frontend/src/entities/folder/model/path';
-import { collectDescendantFolderIds } from '../../frontend/src/entities/vocabulary/model/scope';
-import { ORDER_STEP, reparentAppend, reorderBefore, siblingsOf } from '../../frontend/src/features/folder-tree/model/tree';
+﻿import { isFolderNameTaken } from './domain/entities/folder/model/path';
+import { collectDescendantFolderIds } from './domain/entities/vocabulary/model/scope';
+import { ORDER_STEP, reparentAppend, reorderBefore, siblingsOf } from './domain/features/folder-tree/model/tree';
 import { createLocalFolder, type LocalWorkspace } from './workspace-storage';
 
 export type FolderAction =

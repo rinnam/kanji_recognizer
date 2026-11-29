@@ -1,7 +1,7 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Modal, Text, View } from 'react-native';
-import { lookupKanji } from '../../frontend/src/entities/kanji/model/kanji-dict';
-import { mapSinoForKanjiIndex, segmentJapaneseWord } from '../../frontend/src/entities/kanji/model/kanji-utils';
+import { lookupKanji } from './domain/entities/kanji/model/kanji-dict';
+import { mapSinoForKanjiIndex, segmentJapaneseWord } from './domain/entities/kanji/model/kanji-utils';
 import type { VocabularyDto } from '../../packages/contracts/src/study';
 import { Control } from './WorkspaceButton';
 import type { WorkspaceTheme } from './workspace-theme';

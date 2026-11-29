@@ -1,9 +1,9 @@
-import React, { useCallback, useState } from 'react';
+﻿import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AppShell } from '../../src/components/AppShell';
 import { TopHeader } from '../../src/components/TopHeader';
-import { MomoAvatar } from '../../src/components/MomoAvatar';
+import { ShibaAvatar } from '../../src/components/ShibaAvatar';
 import { CoinKsIcon, CrownIcon } from '../../src/components/AppIcons';
 import { nihongoTheme } from '../../src/theme/nihongo-theme';
 import { useIsMobilePhone } from '../../src/utils/device';
@@ -86,7 +86,7 @@ export default function ProfileScreen() {
             <Text style={styles.heroEmail}>{email}</Text>
           </View>
         </View>
-        <MomoAvatar size={52} />
+        <ShibaAvatar size={52} />
       </View>
 
       {/* 3-Card Grid */}

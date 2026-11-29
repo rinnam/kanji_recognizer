@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
-import { folderPath } from '../../frontend/src/entities/folder/model/path';
+import { folderPath } from './domain/entities/folder/model/path';
 import { Control } from './WorkspaceButton';
 import { deletionPreview, type FolderAction } from './folder-actions';
 import type { FolderRow } from './workspace-model';

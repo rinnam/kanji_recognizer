@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+﻿import crypto from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { pool } from '../config/database.js';
 import { appendAdminAuditLog } from '../utils/audit-log.js';
@@ -1117,6 +1117,16 @@ export async function initiateCheckoutOrder(
     ],
   );
 
+  const sepayAcc = (process.env.SEPAY_ACCOUNT_NUMBER ?? '').trim();
+  const sepayBankCode = (process.env.SEPAY_BANK_CODE ?? '').trim();
+  const sepayBankName = (process.env.SEPAY_BANK_NAME ?? '').trim() || sepayBankCode || 'Vietcombank (VCB)';
+  const sepayHolder = (process.env.SEPAY_ACCOUNT_HOLDER ?? '').trim() || 'KANJI SMART EDUCATION';
+  const sepayEnabled = Boolean(sepayAcc && sepayBankCode);
+  const transferContent = `KANJISMART ${orderCode}`;
+  const qrUrl = sepayEnabled
+    ? `https://qr.sepay.vn/img?acc=${encodeURIComponent(sepayAcc)}&bank=${encodeURIComponent(sepayBankCode)}&amount=${amountVnd}&des=${encodeURIComponent(transferContent)}`
+    : null;
+
   return {
     id: orderId,
     orderCode,
@@ -1127,13 +1137,112 @@ export async function initiateCheckoutOrder(
     amountVnd,
     provider: input.provider,
     status: 'pending' as const,
-    transferContent: `KANJISMART ${orderCode}`,
-    bankName: 'Vietcombank (VCB)',
-    accountNumber: '1028 6688 9999',
-    accountHolder: 'KANJI SMART EDUCATION',
+    transferContent,
+    bankName: sepayEnabled ? sepayBankName : 'Vietcombank (VCB)',
+    accountNumber: sepayEnabled ? sepayAcc : '1028 6688 9999',
+    accountHolder: sepayHolder,
+    qrUrl,
+    sepayEnabled,
     expiresAtPreview: expiresAtPreview.toISOString(),
     paymentHoldUntil: paymentHoldUntil.toISOString(),
     createdAt: now.toISOString(),
+  };
+}
+
+async function activatePaidOrderInTx(
+  client: import('pg').PoolClient,
+  order: {
+    id: string;
+    order_code: string;
+    user_id: string;
+    tier: string;
+    billing_cycle: string;
+    amount_vnd: number;
+    status: string;
+    provider: string;
+    paid_at: Date | null;
+  },
+  extraNote?: string,
+) {
+  const orderTier: 'plus' | 'pro' = order.tier === 'pro' ? 'pro' : 'plus';
+  const orderCycle: BillingCycle = order.billing_cycle === 'yearly' ? 'yearly' : 'monthly';
+  const durationDays = orderCycle === 'yearly' ? 365 : 30;
+  const plan = PLAN_CATALOG[orderTier];
+
+  const subRes = await client.query<{
+    tier: string;
+    started_at: Date;
+    expires_at: Date | null;
+    deleted_at: Date | null;
+  }>(
+    `SELECT tier, started_at, expires_at, deleted_at
+     FROM user_subscriptions
+     WHERE user_id = $1
+     FOR UPDATE`,
+    [order.user_id],
+  );
+  const existingSub = subRes.rows[0];
+
+  let paidAtDate = order.paid_at ?? new Date();
+  let startedAtDate = existingSub?.started_at ?? new Date();
+  let expiresAtDate =
+    existingSub?.expires_at ?? new Date(Date.now() + durationDays * 86_400_000);
+
+  if (order.status !== 'paid') {
+    const paidUpdate = await client.query<{ paid_at: Date }>(
+      `UPDATE payment_orders
+       SET status = 'paid',
+           paid_at = COALESCE(paid_at, now()),
+           note = CASE WHEN $2::text IS NOT NULL AND $2::text <> '' THEN concat(note, ' | ', $2::text) ELSE note END,
+           updated_at = now()
+       WHERE id = $1
+       RETURNING paid_at`,
+      [order.id, extraNote ?? null],
+    );
+    paidAtDate = paidUpdate.rows[0]?.paid_at ?? new Date();
+
+    const now = new Date();
+    const canExtendExisting =
+      existingSub &&
+      existingSub.deleted_at === null &&
+      existingSub.tier === orderTier &&
+      existingSub.expires_at !== null &&
+      existingSub.expires_at.getTime() > now.getTime() &&
+      existingSub.expires_at.getUTCFullYear() < 2090;
+
+    startedAtDate = canExtendExisting ? existingSub.started_at : now;
+    const baseExpiry =
+      canExtendExisting && existingSub.expires_at ? existingSub.expires_at : now;
+    expiresAtDate = new Date(baseExpiry.getTime() + durationDays * 86_400_000);
+
+    await client.query(
+      `INSERT INTO user_subscriptions
+        (user_id, tier, billing_cycle, started_at, expires_at, demo_order_code, updated_at, deleted_at)
+       VALUES ($1, $2, $3, $4, $5, $6, now(), NULL)
+       ON CONFLICT (user_id) DO UPDATE SET
+         tier = EXCLUDED.tier,
+         billing_cycle = EXCLUDED.billing_cycle,
+         started_at = EXCLUDED.started_at,
+         expires_at = EXCLUDED.expires_at,
+         demo_order_code = EXCLUDED.demo_order_code,
+         updated_at = now(),
+         deleted_at = NULL`,
+      [order.user_id, orderTier, orderCycle, startedAtDate, expiresAtDate, order.order_code],
+    );
+  }
+
+  return {
+    id: order.id,
+    orderCode: order.order_code,
+    tier: orderTier,
+    planName: plan.name,
+    billingCycle: orderCycle,
+    amountVnd: Number(order.amount_vnd) || 0,
+    provider: order.provider,
+    status: 'paid' as const,
+    paidAt: paidAtDate.toISOString(),
+    startedAt: startedAtDate.toISOString(),
+    expiresAt: expiresAtDate.toISOString(),
   };
 }
 
@@ -1146,19 +1255,7 @@ export async function confirmCheckoutOrder(
   await ensureAdminAndLessonTables();
 
   const client = await pool.connect();
-  let receipt: {
-    id: string;
-    orderCode: string;
-    tier: 'plus' | 'pro';
-    planName: string;
-    billingCycle: BillingCycle;
-    amountVnd: number;
-    provider: string;
-    status: 'paid';
-    paidAt: string;
-    startedAt: string;
-    expiresAt: string;
-  };
+  let receipt: Awaited<ReturnType<typeof activatePaidOrderInTx>>;
 
   try {
     await client.query('BEGIN');
@@ -1187,86 +1284,8 @@ export async function confirmCheckoutOrder(
       throw new ValidationFailedError('Đơn thanh toán này đã được hoàn tiền.');
     }
 
-    const orderTier: 'plus' | 'pro' = order.tier === 'pro' ? 'pro' : 'plus';
-    const orderCycle: BillingCycle = order.billing_cycle === 'yearly' ? 'yearly' : 'monthly';
-    const durationDays = orderCycle === 'yearly' ? 365 : 30;
-    const plan = PLAN_CATALOG[orderTier];
-
-    const subRes = await client.query<{
-      tier: string;
-      started_at: Date;
-      expires_at: Date | null;
-      deleted_at: Date | null;
-    }>(
-      `SELECT tier, started_at, expires_at, deleted_at
-       FROM user_subscriptions
-       WHERE user_id = $1
-       FOR UPDATE`,
-      [userId],
-    );
-    const existingSub = subRes.rows[0];
-
-    let paidAtDate = order.paid_at ?? new Date();
-    let startedAtDate = existingSub?.started_at ?? new Date();
-    let expiresAtDate =
-      existingSub?.expires_at ?? new Date(Date.now() + durationDays * 86_400_000);
-
-    if (order.status !== 'paid') {
-      const paidUpdate = await client.query<{ paid_at: Date }>(
-        `UPDATE payment_orders
-         SET status = 'paid',
-             paid_at = COALESCE(paid_at, now()),
-             updated_at = now()
-         WHERE id = $1
-         RETURNING paid_at`,
-        [order.id],
-      );
-      paidAtDate = paidUpdate.rows[0]?.paid_at ?? new Date();
-
-      const now = new Date();
-      const canExtendExisting =
-        existingSub &&
-        existingSub.deleted_at === null &&
-        existingSub.tier === orderTier &&
-        existingSub.expires_at !== null &&
-        existingSub.expires_at.getTime() > now.getTime() &&
-        existingSub.expires_at.getUTCFullYear() < 2090;
-
-      startedAtDate = canExtendExisting ? existingSub.started_at : now;
-      const baseExpiry =
-        canExtendExisting && existingSub.expires_at ? existingSub.expires_at : now;
-      expiresAtDate = new Date(baseExpiry.getTime() + durationDays * 86_400_000);
-
-      await client.query(
-        `INSERT INTO user_subscriptions
-          (user_id, tier, billing_cycle, started_at, expires_at, demo_order_code, updated_at, deleted_at)
-         VALUES ($1, $2, $3, $4, $5, $6, now(), NULL)
-         ON CONFLICT (user_id) DO UPDATE SET
-           tier = EXCLUDED.tier,
-           billing_cycle = EXCLUDED.billing_cycle,
-           started_at = EXCLUDED.started_at,
-           expires_at = EXCLUDED.expires_at,
-           demo_order_code = EXCLUDED.demo_order_code,
-           updated_at = now(),
-           deleted_at = NULL`,
-        [userId, orderTier, orderCycle, startedAtDate, expiresAtDate, order.order_code],
-      );
-    }
-
+    receipt = await activatePaidOrderInTx(client, order);
     await client.query('COMMIT');
-    receipt = {
-      id: order.id,
-      orderCode: order.order_code,
-      tier: orderTier,
-      planName: plan.name,
-      billingCycle: orderCycle,
-      amountVnd: Number(order.amount_vnd) || 0,
-      provider: order.provider,
-      status: 'paid',
-      paidAt: paidAtDate.toISOString(),
-      startedAt: startedAtDate.toISOString(),
-      expiresAt: expiresAtDate.toISOString(),
-    };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -1276,6 +1295,161 @@ export async function confirmCheckoutOrder(
 
   const summary = await getMembershipSummary(userId, dateKey);
   return { ok: true, receipt, summary };
+}
+
+export async function getCheckoutOrderStatus(
+  userId: string,
+  orderId: string,
+  dateKey?: string,
+) {
+  await ensureMembershipTables();
+  await ensureAdminAndLessonTables();
+
+  const orderRes = await pool.query<{
+    id: string;
+    order_code: string;
+    user_id: string;
+    tier: string;
+    billing_cycle: string;
+    amount_vnd: number;
+    status: string;
+    provider: string;
+    paid_at: Date | null;
+  }>(
+    `SELECT id, order_code, user_id, tier, billing_cycle, amount_vnd, status, provider, paid_at
+     FROM payment_orders
+     WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
+    [orderId, userId],
+  );
+  const order = orderRes.rows[0];
+  if (!order) {
+    throw new NotFoundError('Không tìm thấy đơn thanh toán.');
+  }
+
+  if (order.status !== 'paid') {
+    return {
+      ok: true,
+      status: order.status as 'pending' | 'refunded',
+      receipt: null,
+      summary: null,
+    };
+  }
+
+  const client = await pool.connect();
+  let receipt: Awaited<ReturnType<typeof activatePaidOrderInTx>>;
+  try {
+    receipt = await activatePaidOrderInTx(client, order);
+  } finally {
+    client.release();
+  }
+  const summary = await getMembershipSummary(userId, dateKey);
+  return {
+    ok: true,
+    status: 'paid' as const,
+    receipt,
+    summary,
+  };
+}
+
+function extractOrderCodeFromSepay(text: string): string | null {
+  const upper = text.toUpperCase();
+  const hyphenMatch = upper.match(/KS-ORD-[A-Z0-9]{6}/);
+  if (hyphenMatch) return hyphenMatch[0];
+  const compact = upper.replace(/[^A-Z0-9]/g, '');
+  const compactMatch = compact.match(/KSORD([A-Z0-9]{6})/);
+  if (compactMatch) return `KS-ORD-${compactMatch[1]}`;
+  return null;
+}
+
+export async function processSepayWebhook(payload: {
+  id?: number | string;
+  gateway?: string;
+  code?: string | null;
+  content?: string | null;
+  description?: string | null;
+  transferType?: string;
+  transferAmount?: number;
+  referenceCode?: string | null;
+}) {
+  if (payload.transferType !== 'in' || !payload.transferAmount || payload.transferAmount <= 0) {
+    return { success: true, ignored: true, reason: 'not_incoming_transfer' };
+  }
+
+  const combinedText = [payload.code, payload.content, payload.description]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .join(' ');
+  const orderCode = extractOrderCodeFromSepay(combinedText);
+  if (!orderCode) {
+    return { success: true, ignored: true, reason: 'order_code_not_found' };
+  }
+
+  await ensureMembershipTables();
+  await ensureAdminAndLessonTables();
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const orderRes = await client.query<{
+      id: string;
+      order_code: string;
+      user_id: string;
+      tier: string;
+      billing_cycle: string;
+      amount_vnd: number;
+      status: string;
+      provider: string;
+      paid_at: Date | null;
+    }>(
+      `SELECT id, order_code, user_id, tier, billing_cycle, amount_vnd, status, provider, paid_at
+       FROM payment_orders
+       WHERE order_code = $1 AND deleted_at IS NULL
+       FOR UPDATE`,
+      [orderCode],
+    );
+    const order = orderRes.rows[0];
+    if (!order) {
+      await client.query('COMMIT');
+      return { success: true, ignored: true, reason: 'order_not_found', orderCode };
+    }
+
+    if (order.status === 'paid') {
+      await client.query('COMMIT');
+      return { success: true, alreadyPaid: true, orderCode };
+    }
+
+    if (order.status === 'refunded') {
+      await client.query('COMMIT');
+      return { success: true, ignored: true, reason: 'order_refunded', orderCode };
+    }
+
+    if (Number(payload.transferAmount) < Number(order.amount_vnd)) {
+      await client.query('COMMIT');
+      return {
+        success: true,
+        ignored: true,
+        reason: 'insufficient_amount',
+        orderCode,
+        expected: Number(order.amount_vnd),
+        received: Number(payload.transferAmount),
+      };
+    }
+
+    const refInfo = [
+      payload.gateway ? `SePay:${payload.gateway}` : 'SePay',
+      payload.referenceCode || (payload.id != null ? String(payload.id) : ''),
+    ]
+      .filter(Boolean)
+      .join('#');
+
+    await activatePaidOrderInTx(client, order, refInfo);
+    await client.query('COMMIT');
+    return { success: true, activated: true, orderCode };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function activateDemoSubscription(
@@ -1580,7 +1754,7 @@ export type GameRewardKey = 'grammar_star' | 'grammar_blitz' | 'momo_boss' | 'su
 const GAME_REWARD_LABELS: Record<GameRewardKey, string> = {
   grammar_star: 'Game Xếp câu Dấu Sao ★',
   grammar_blitz: 'Game Bắn Trợ từ & Chia thể 60s',
-  momo_boss: 'Công thành Momo (Solo Boss)',
+  momo_boss: 'Công thành Shiba (Solo Boss)',
   sushi_match: 'Quán Sushi Băng Chuyền',
 };
 

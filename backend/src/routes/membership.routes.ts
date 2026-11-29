@@ -8,8 +8,10 @@ import {
   claimDailyGoalReward,
   claimStreakMilestoneReward,
   confirmCheckoutOrder,
+  getCheckoutOrderStatus,
   getMembershipSummary,
   initiateCheckoutOrder,
+  processSepayWebhook,
   recordStudyHeartbeat,
   redeemKsShopItem,
 } from '../services/membership.service.js';
@@ -90,6 +92,40 @@ export const membershipRoutes: FastifyPluginAsync = async (app) => {
     const parsed = confirmCheckoutSchema.parse(req.body ?? {});
     const result = await confirmCheckoutOrder(user.id, parsed.orderId, parsed.dateKey);
     return reply.send(result);
+  });
+
+  app.get('/membership/checkout/status/:orderId', async (req, reply) => {
+    const user = await resolveAuthenticatedUser(req.headers.authorization);
+    if (!user) return reply.status(401).send({ message: 'Vui lòng đăng nhập để kiểm tra đơn.' });
+    const params = (req.params ?? {}) as { orderId?: string };
+    const query = (req.query ?? {}) as { dateKey?: string };
+    const orderId = (params.orderId ?? '').trim();
+    if (!orderId) return reply.status(400).send({ message: 'Thiếu orderId.' });
+    const result = await getCheckoutOrderStatus(user.id, orderId, query.dateKey);
+    return reply.send(result);
+  });
+
+  app.post('/hooks/sepay-payment', async (req, reply) => {
+    const expectedKey = (process.env.SEPAY_WEBHOOK_API_KEY ?? '').trim();
+    if (expectedKey) {
+      const authHeader = (req.headers.authorization ?? '').trim();
+      const token = authHeader.replace(/^(Apikey|Bearer)\s+/i, '').trim();
+      if (!token || token !== expectedKey) {
+        return reply.status(401).send({ success: false, message: 'Invalid webhook API key' });
+      }
+    }
+    const body = (req.body ?? {}) as {
+      id?: number | string;
+      gateway?: string;
+      code?: string | null;
+      content?: string | null;
+      description?: string | null;
+      transferType?: string;
+      transferAmount?: number;
+      referenceCode?: string | null;
+    };
+    const result = await processSepayWebhook(body);
+    return reply.status(200).send(result);
   });
 
   app.post('/membership/demo-checkout', async (req, reply) => {

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+﻿import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { AppShell } from '../src/components/AppShell';
@@ -22,7 +22,7 @@ export default function PlanScreen() {
 
   return (
     <AppShell>
-      <TopHeader mode="subpage" title="Kế hoạch học tập" subtitle="Lộ trình cá nhân hóa cùng Momo" />
+      <TopHeader mode="subpage" title="Kế hoạch học tập" subtitle="Lộ trình cá nhân hóa cùng Shiba" />
 
       <View style={styles.card}>
         <Text style={styles.title}>Thiết lập hiện tại</Text>
