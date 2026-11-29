@@ -3,6 +3,7 @@ import {
   extractBearerUser,
   loginAdmin,
   loginUser,
+  loginWithGoogle,
   registerUser,
   resolveAuthRecordByHeader,
 } from '../services/auth.service.js';
@@ -32,6 +33,22 @@ export async function handleLogin(req: FastifyRequest, reply: FastifyReply) {
   } catch (err) {
     const status = err instanceof ForbiddenError ? 403 : 401;
     return reply.status(status).send({ message: err instanceof Error ? err.message : 'Đăng nhập thất bại.' });
+  }
+}
+
+export async function handleGoogleLogin(req: FastifyRequest, reply: FastifyReply) {
+  const body = (req.body ?? {}) as { idToken?: string; accessToken?: string };
+  try {
+    const result = await loginWithGoogle({
+      idToken: body.idToken,
+      accessToken: body.accessToken,
+    });
+    return reply.send(result);
+  } catch (err) {
+    const status = err instanceof ForbiddenError ? 403 : 401;
+    return reply.status(status).send({
+      message: err instanceof Error ? err.message : 'Đăng nhập Google thất bại.',
+    });
   }
 }
 

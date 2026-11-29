@@ -1,10 +1,17 @@
-import React, { useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import * as Google from 'expo-auth-session/providers/google';
 import { AppShell } from '../src/components/AppShell';
-import { MomoAvatar } from '../src/components/MomoAvatar';
+import { ShibaAvatar } from '../src/components/ShibaAvatar';
 import { nihongoTheme } from '../src/theme/nihongo-theme';
-import { loginApi } from '../src/features/auth/auth-store';
+import { googleLoginApi, loginApi } from '../src/features/auth/auth-store';
+
+WebBrowser.maybeCompleteAuthSession();
+
+const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '';
+const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim() || '';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -12,6 +19,61 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [googleRequest, googleResponse, promptGoogleLogin] = Google.useAuthRequest({
+    webClientId: GOOGLE_WEB_CLIENT_ID || 'unconfigured',
+    ...(GOOGLE_ANDROID_CLIENT_ID ? { androidClientId: GOOGLE_ANDROID_CLIENT_ID } : {}),
+  });
+
+  useEffect(() => {
+    if (!googleResponse) return;
+    if (googleResponse.type === 'error') {
+      setError(googleResponse.error?.message || 'Đăng nhập Google thất bại.');
+      setBusy(false);
+      return;
+    }
+    if (googleResponse.type !== 'success') {
+      setBusy(false);
+      return;
+    }
+    const idToken = googleResponse.authentication?.idToken ?? googleResponse.params?.id_token;
+    const accessToken = googleResponse.authentication?.accessToken ?? googleResponse.params?.access_token;
+    if (!idToken && !accessToken) {
+      setError('Không nhận được token xác thực từ Google.');
+      setBusy(false);
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    void googleLoginApi({ idToken, accessToken })
+      .then(() => {
+        router.replace('/app');
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  }, [googleResponse, router]);
+
+  const handleGooglePress = async () => {
+    if (!GOOGLE_WEB_CLIENT_ID) {
+      setError('Chưa cấu hình Google Client ID.');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await promptGoogleLogin();
+      if (res.type !== 'success') {
+        setBusy(false);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không mở được cửa sổ Google.');
+      setBusy(false);
+    }
+  };
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim();
@@ -39,7 +101,7 @@ export default function LoginScreen() {
     <AppShell scroll contentStyle={styles.centerShell}>
       <View style={styles.card}>
         <View style={styles.brand}>
-          <MomoAvatar size={54} />
+          <ShibaAvatar size={54} />
           <Text style={styles.title}>Đăng nhập Kanji Smart</Text>
           <Text style={styles.subtitle}>Đồng bộ dữ liệu học &amp; tham gia game đối kháng</Text>
         </View>
@@ -67,6 +129,20 @@ export default function LoginScreen() {
 
         <Pressable style={styles.primaryBtn} onPress={() => void handleLogin()} disabled={busy}>
           <Text style={styles.primaryBtnText}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</Text>
+        </Pressable>
+
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>hoặc</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        <Pressable
+          style={[styles.googleBtn, (!googleRequest || busy) && styles.btnDisabled]}
+          onPress={() => void handleGooglePress()}
+          disabled={!googleRequest || busy}
+        >
+          <Text style={styles.googleBtnText}>G  Tiếp tục với Google</Text>
         </Pressable>
 
         <Pressable style={styles.linkBtn} onPress={() => router.push('/register')}>
@@ -139,6 +215,38 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 15,
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginVertical: 2,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: nihongoTheme.colors.borderWarm,
+  },
+  dividerText: {
+    fontSize: 12,
+    color: nihongoTheme.colors.textMuted,
+    fontWeight: '600',
+  },
+  googleBtn: {
+    backgroundColor: nihongoTheme.colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.borderWarm,
+    borderRadius: nihongoTheme.radius.button,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  googleBtnText: {
+    color: nihongoTheme.colors.textPrimary,
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  btnDisabled: {
+    opacity: 0.6,
   },
   linkBtn: {
     alignItems: 'center',

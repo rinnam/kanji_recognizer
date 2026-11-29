@@ -28,6 +28,8 @@ export interface CheckoutOrderDto {
   bankName: string;
   accountNumber: string;
   accountHolder: string;
+  qrUrl?: string | null;
+  sepayEnabled?: boolean;
   expiresAtPreview: string;
   paymentHoldUntil: string;
   createdAt: string;
@@ -400,6 +402,30 @@ export async function confirmCheckout(
   saveSummaryCache(uid, res.summary);
   notifyListeners();
   return { receipt: res.receipt, summary: res.summary };
+}
+
+export async function getCheckoutStatus(orderId: string): Promise<{
+  status: 'pending' | 'paid' | 'refunded';
+  receipt: CheckoutReceiptDto | null;
+  summary: MembershipSummaryDto | null;
+}> {
+  const dateKey = encodeURIComponent(getMembershipLocalDateKey());
+  const res = await authedRequest<{
+    ok: boolean;
+    status: 'pending' | 'paid' | 'refunded';
+    receipt: CheckoutReceiptDto | null;
+    summary: MembershipSummaryDto | null;
+  }>(`/membership/checkout/status/${encodeURIComponent(orderId)}?dateKey=${dateKey}`, 'GET');
+  if (res.status === 'paid' && res.summary) {
+    const uid = (await resolveSession())?.user.id ?? activeUid;
+    saveSummaryCache(uid, res.summary);
+    notifyListeners();
+  }
+  return {
+    status: res.status,
+    receipt: res.receipt,
+    summary: res.summary,
+  };
 }
 
 export async function demoCheckout(

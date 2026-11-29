@@ -235,6 +235,33 @@ export async function registerApi(email: string, password: string, displayName: 
   return session;
 }
 
+export async function googleLoginApi(input: {
+  idToken?: string;
+  accessToken?: string;
+}): Promise<AuthSession> {
+  const resp = await fetch(`${apiBase()}/auth/google`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = (await resp.json().catch(() => ({}))) as {
+    accessToken?: string;
+    user?: AuthUser;
+    portal?: AuthPortal;
+    message?: string;
+  };
+  if (!resp.ok || !data.accessToken || !data.user) {
+    throw new Error(data.message || 'Đăng nhập Google thất bại.');
+  }
+  const session: AuthSession = {
+    accessToken: data.accessToken,
+    user: data.user,
+    portal: data.portal ?? 'user',
+  };
+  await saveAuthSession(session);
+  return session;
+}
+
 /** Đồng bộ lại phiên học viên từ máy chủ. */
 export async function refreshAuthMe(): Promise<AuthSession | null> {
   const cur = cachedSession !== undefined ? cachedSession : await readAuthSession();

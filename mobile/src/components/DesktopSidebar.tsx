@@ -1,8 +1,8 @@
-import React from 'react';
+﻿import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { nihongoTheme } from '../theme/nihongo-theme';
-import { MomoAvatar } from './MomoAvatar';
+import { ShibaAvatar } from './ShibaAvatar';
 import {
   CoinKsIcon,
   CrownIcon,
@@ -75,7 +75,7 @@ export function DesktopSidebar() {
   return (
     <View style={styles.sidebar}>
       <Pressable style={styles.brand} onPress={() => navigateIfNeeded('/app')}>
-        <MomoAvatar size={36} />
+        <ShibaAvatar size={36} />
         <Text style={styles.brandText}>
           <Text style={styles.brandDark}>Kanji </Text>
           <Text style={styles.brandOrange}>Smart</Text>

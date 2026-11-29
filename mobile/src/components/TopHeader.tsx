@@ -1,8 +1,8 @@
-import React from 'react';
+﻿import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { nihongoTheme } from '../theme/nihongo-theme';
-import { MomoAvatar } from './MomoAvatar';
+import { ShibaAvatar } from './ShibaAvatar';
 import { ChevronLeftIcon, CoinKsIcon } from './AppIcons';
 import { DESKTOP_BREAKPOINT } from './AppShell';
 import { useIsMobilePhone } from '../utils/device';
@@ -61,7 +61,7 @@ export function TopHeader({
         <View style={styles.brandRow}>
           {!isDesktop ? (
             <Pressable style={styles.brandLeft} onPress={() => router.push('/app')}>
-              <MomoAvatar size={isPhone ? 30 : 34} />
+              <ShibaAvatar size={isPhone ? 30 : 34} />
               <Text style={[styles.brandText, isPhone && styles.brandTextPhone]}>
                 <Text style={styles.brandDark}>Kanji </Text>
                 <Text style={styles.brandOrange}>Smart</Text>

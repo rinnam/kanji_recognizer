@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+﻿import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -58,7 +58,7 @@ const SOLO_GAMES: ReadonlyArray<SoloGameCardConfig> = [
   {
     key: 'momo_boss',
     badge: 'Từ vựng · Boss Raid',
-    title: 'Công thành Momo',
+    title: 'Công thành Shiba',
     desc: 'Hạ 3 đợt Boss qua câu hỏi Kanji, nghe phát âm và nghĩa Việt.',
     ctaLabel: 'Vào Công thành',
     route: '/games/bot',

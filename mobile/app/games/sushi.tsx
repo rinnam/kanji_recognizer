@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -17,7 +17,7 @@ import type { VocabularyDto } from '../../../packages/contracts/src/study';
 import { AppShell } from '../../src/components/AppShell';
 import { SmoothProgressBar } from '../../src/components/SmoothProgressBar';
 import { TopHeader } from '../../src/components/TopHeader';
-import { MomoAvatar } from '../../src/components/MomoAvatar';
+import { ShibaAvatar } from '../../src/components/ShibaAvatar';
 import {
   ClockIcon,
   CoinKsIcon,
@@ -1048,10 +1048,10 @@ export default function KaitenSushiScreen() {
             </View>
 
             <View style={[styles.orderBubble, isPhone && styles.orderBubblePhone]}>
-              <MomoAvatar size={isPhone ? 36 : 48} />
+              <ShibaAvatar size={isPhone ? 36 : 48} />
               <View style={{ flex: 1, gap: 4 }}>
                 <View style={styles.orderHeaderRow}>
-                  <Text style={styles.orderEyebrow}>KHÁCH HÀNG MOMO GỌI MÓN:</Text>
+                  <Text style={styles.orderEyebrow}>KHÁCH HÀNG SHIBA GỌI MÓN:</Text>
                   <OrderCountdownBadge
                     running={phase === 'playing'}
                     orderRunId={orderRunId}

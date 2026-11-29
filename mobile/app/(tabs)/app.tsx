@@ -1,11 +1,11 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { VocabularyDto } from '../../../packages/contracts/src/study';
 import { AppShell } from '../../src/components/AppShell';
 import { TopHeader } from '../../src/components/TopHeader';
-import { MomoAvatar } from '../../src/components/MomoAvatar';
+import { ShibaAvatar } from '../../src/components/ShibaAvatar';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -364,7 +364,7 @@ export default function HomeScreen() {
           </Text>
           <Text style={styles.heroSubtitle}>Một chút tiếng Nhật, mỗi ngày.</Text>
         </View>
-        <MomoAvatar size={isPhone ? 52 : 64} />
+        <ShibaAvatar size={isPhone ? 52 : 64} />
       </View>
 
       {/* Quick Search */}
@@ -667,10 +667,10 @@ export default function HomeScreen() {
         onPress={() => router.push('/plan')}
       >
         <View style={styles.planLeft}>
-          <Text style={styles.planEyebrow}>HỌC CÙNG MOMO</Text>
+          <Text style={styles.planEyebrow}>HỌC CÙNG SHIBA</Text>
           <Text style={styles.planTitle}>Một lộ trình vừa sức dành cho bạn</Text>
         </View>
-        <MomoAvatar size={46} badgeColor="#FFFFFF" />
+        <ShibaAvatar size={46} badgeColor="#FFFFFF" />
       </Pressable>
 
       {/* Daily 5-Question Challenge Modal */}

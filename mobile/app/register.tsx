@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppShell } from '../src/components/AppShell';
-import { MomoAvatar } from '../src/components/MomoAvatar';
+import { ShibaAvatar } from '../src/components/ShibaAvatar';
 import { nihongoTheme } from '../src/theme/nihongo-theme';
 import { registerApi } from '../src/features/auth/auth-store';
 
@@ -45,7 +45,7 @@ export default function RegisterScreen() {
     <AppShell scroll contentStyle={styles.centerShell}>
       <View style={styles.card}>
           <View style={styles.brand}>
-            <MomoAvatar size={54} />
+            <ShibaAvatar size={54} />
             <Text style={styles.title}>Tạo tài khoản mới</Text>
             <Text style={styles.subtitle}>Tham gia học tiếng Nhật & đấu đối kháng Kotoba</Text>
           </View>

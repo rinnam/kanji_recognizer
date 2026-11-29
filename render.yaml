@@ -20,7 +20,19 @@ services:
         value: 24.14.1
       - key: LOCAL_OWNER_ID
         value: 00000000-0000-4000-8000-000000000000
+      - key: GOOGLE_CLIENT_ID
+        value: 41334425233-hporrvc9v774m9dh8m7grq7bp7g7utld.apps.googleusercontent.com
       - key: DATABASE_URL
         sync: false
       - key: GEMINI_API_KEY
+        sync: false
+      - key: SEPAY_BANK_CODE
+        sync: false
+      - key: SEPAY_BANK_NAME
+        sync: false
+      - key: SEPAY_ACCOUNT_NUMBER
+        sync: false
+      - key: SEPAY_ACCOUNT_HOLDER
+        sync: false
+      - key: SEPAY_WEBHOOK_API_KEY
         sync: false
