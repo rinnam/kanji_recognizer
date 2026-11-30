@@ -483,9 +483,6 @@ export default function BotGameScreen() {
       setBattleLog(
         `${isCrit ? 'CHÍ MẠNG! ' : ''}Gây ${dmg} sát thương!${nextCombo >= 3 ? ` (Combo ×${nextCombo})` : ''} · "${formatWordWithReading(question.word)}" = ${question.word.meaning}`,
       );
-      if (question.kind !== 'audio_to_word') {
-        void speakJapanese(question.word.reading || question.word.word);
-      }
     } else {
       nextCombo = 0;
       const incoming = difficulty === 'Dễ' ? 12 : difficulty === 'Khó' ? 24 : 18;
