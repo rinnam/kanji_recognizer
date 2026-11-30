@@ -194,6 +194,27 @@ export function useJapaneseMic(options?: {
     setListening(false);
   }, []);
 
+  const cancelListening = useCallback(() => {
+    try {
+      if (recorderRef.current) {
+        recorderRef.current.onstop = null;
+        recorderRef.current.ondataavailable = null;
+        if (recorderRef.current.state !== 'inactive') {
+          recorderRef.current.stop();
+        }
+        recorderRef.current = null;
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      chunksRef.current = [];
+    } catch {
+      // ignore
+    }
+    setListening(false);
+  }, []);
+
   return {
     supported,
     listening,
@@ -206,5 +227,6 @@ export function useJapaneseMic(options?: {
     micError,
     startListening,
     stopListening,
+    cancelListening,
   };
 }
