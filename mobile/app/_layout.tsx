@@ -244,7 +244,11 @@ export default function RootLayout() {
   }, []);
 
   const showLearnerChrome =
-    checked && Boolean(learnerSession) && !isLearnerAuthPage && !isAdminRoute;
+    checked &&
+    Boolean(learnerSession) &&
+    !isLearnerAuthPage &&
+    !isOnboardingPage &&
+    !isAdminRoute;
   const showDesktopSidebar = showLearnerChrome && isDesktop;
   const showScenicBackdrop = !isAdminRoute;
 
@@ -252,7 +256,7 @@ export default function RootLayout() {
     <View style={[styles.root, isAdminRoute && styles.rootAdmin]} onTouchStart={markStudyInteraction}>
       {showScenicBackdrop ? (
         <View pointerEvents="none" style={styles.bgLayer}>
-          <Image source={kyotoBgSource} resizeMode="cover" style={styles.scenicBgImage} />
+          <Image source={kyotoBgSource} resizeMode="cover" fadeDuration={0} style={styles.scenicBgImage} />
         </View>
       ) : null}
 
@@ -265,8 +269,8 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: 'transparent' },
-                animation: 'fade',
-                animationDuration: 180,
+                animation: Platform.OS === 'web' ? 'fade' : 'none',
+                animationDuration: Platform.OS === 'web' ? 180 : 0,
               }}
             />
           </ThemeProvider>

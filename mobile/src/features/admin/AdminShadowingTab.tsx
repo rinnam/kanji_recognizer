@@ -15,6 +15,7 @@ import {
 import { LinkExternalIcon, TrashIcon } from '../../components/AppIcons';
 import { parseYouTubeVideoId } from '../shadowing/shadowing-api';
 import { AdminConfirmModal } from './AdminConfirmModal';
+import { AdminPagination, paginateItems } from './AdminPagination';
 import { adminTheme } from './admin-theme';
 import {
   createAdminShadowingVideo,
@@ -46,6 +47,11 @@ export function AdminShadowingTab({ refreshSignal = 0 }: AdminShadowingTabProps)
   const [debouncedQ, setDebouncedQ] = useState('');
 
   const [videos, setVideos] = useState<AdminShadowingVideoDto[]>([]);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, debouncedQ]);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -281,8 +287,9 @@ export function AdminShadowingTab({ refreshSignal = 0 }: AdminShadowingTabProps)
               : 'Chưa có video Shadowing nào trong mục này.'}
           </Text>
         ) : (
-          <View style={styles.listGap}>
-            {videos.map((v) => {
+          <>
+            <View style={styles.listGap}>
+              {paginateItems(videos, page).pageItems.map((v) => {
               const hidden = v.status === 'hidden';
               return (
                 <View key={v.id} style={[styles.videoRow, hidden && styles.videoRowHidden]}>
@@ -352,7 +359,13 @@ export function AdminShadowingTab({ refreshSignal = 0 }: AdminShadowingTabProps)
                 </View>
               );
             })}
-          </View>
+            </View>
+            <AdminPagination
+              page={paginateItems(videos, page).safePage}
+              totalItems={videos.length}
+              onPageChange={setPage}
+            />
+          </>
         )}
       </View>
 

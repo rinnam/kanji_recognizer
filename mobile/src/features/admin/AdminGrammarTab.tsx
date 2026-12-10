@@ -13,6 +13,7 @@ import { TrashIcon } from '../../components/AppIcons';
 import { GRAMMAR_CATEGORIES, type GrammarCategory } from '../grammar/grammar-api';
 import type { JlptLevel } from '../lessons/lessons-api';
 import { AdminConfirmModal } from './AdminConfirmModal';
+import { AdminPagination, paginateItems } from './AdminPagination';
 import { adminTheme } from './admin-theme';
 import {
   createAdminGrammarBlitz,
@@ -62,6 +63,11 @@ export function AdminGrammarTab({ refreshSignal = 0 }: AdminGrammarTabProps) {
   const [points, setPoints] = useState<AdminGrammarPointDto[]>([]);
   const [starList, setStarList] = useState<AdminGrammarStarDto[]>([]);
   const [blitzList, setBlitzList] = useState<AdminGrammarBlitzDto[]>([]);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [subTab, levelFilter, categoryFilter, blitzKindFilter, statusFilter, debouncedQ]);
   const [totals, setTotals] = useState({ points: 0, star: 0, blitz: 0 });
   const [loading, setLoading] = useState(true);
   const [loadedOnce, setLoadedOnce] = useState(false);
@@ -562,8 +568,9 @@ export function AdminGrammarTab({ refreshSignal = 0 }: AdminGrammarTabProps) {
           points.length === 0 ? (
             <Text style={styles.emptyText}>Không có mẫu ngữ pháp phù hợp.</Text>
           ) : (
-            <View style={styles.listGap}>
-              {points.map((p) => {
+            <>
+              <View style={styles.listGap}>
+                {paginateItems(points, page).pageItems.map((p) => {
                 const hidden = p.status === 'hidden';
                 return (
                   <View key={p.id} style={[styles.itemRow, hidden && styles.itemRowHidden]}>
@@ -613,14 +620,21 @@ export function AdminGrammarTab({ refreshSignal = 0 }: AdminGrammarTabProps) {
                   </View>
                 );
               })}
-            </View>
+              </View>
+              <AdminPagination
+                page={paginateItems(points, page).safePage}
+                totalItems={points.length}
+                onPageChange={setPage}
+              />
+            </>
           )
         ) : subTab === 'star' ? (
           starList.length === 0 ? (
             <Text style={styles.emptyText}>Không có câu ghép ★ phù hợp.</Text>
           ) : (
-            <View style={styles.listGap}>
-              {starList.map((s) => {
+            <>
+              <View style={styles.listGap}>
+                {paginateItems(starList, page).pageItems.map((s) => {
                 const hidden = s.status === 'hidden';
                 return (
                   <View key={s.id} style={[styles.itemRow, hidden && styles.itemRowHidden]}>
@@ -666,13 +680,20 @@ export function AdminGrammarTab({ refreshSignal = 0 }: AdminGrammarTabProps) {
                   </View>
                 );
               })}
-            </View>
+              </View>
+              <AdminPagination
+                page={paginateItems(starList, page).safePage}
+                totalItems={starList.length}
+                onPageChange={setPage}
+              />
+            </>
           )
         ) : blitzList.length === 0 ? (
           <Text style={styles.emptyText}>Không có câu hỏi Blitz phù hợp.</Text>
         ) : (
-          <View style={styles.listGap}>
-            {blitzList.map((b) => {
+          <>
+            <View style={styles.listGap}>
+              {paginateItems(blitzList, page).pageItems.map((b) => {
               const hidden = b.status === 'hidden';
               return (
                 <View key={b.id} style={[styles.itemRow, hidden && styles.itemRowHidden]}>
@@ -722,7 +743,13 @@ export function AdminGrammarTab({ refreshSignal = 0 }: AdminGrammarTabProps) {
                 </View>
               );
             })}
-          </View>
+            </View>
+            <AdminPagination
+              page={paginateItems(blitzList, page).safePage}
+              totalItems={blitzList.length}
+              onPageChange={setPage}
+            />
+          </>
         )}
       </View>
 

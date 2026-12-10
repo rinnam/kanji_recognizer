@@ -4,10 +4,38 @@
     "slug": "kanji-smart",
     "version": "0.1.0",
     "scheme": "kanjismart",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ECFDF3"
+    },
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.kanjismart.app",
-      "softwareKeyboardLayoutMode": "resize"
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#ECFDF3"
+      },
+      "softwareKeyboardLayoutMode": "resize",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "com.googleusercontent.apps.41334425233-2r93v9idfcfpk2j3k1jg3rquppkovd8f",
+              "path": "/oauth2redirect/google"
+            },
+            {
+              "scheme": "com.kanjismart.app"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "plugins": [
       "expo-router",

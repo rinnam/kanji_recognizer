@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { pool } from '../config/database.js';
+import { callGeminiJson } from './gemini-client.js';
 import { type AnalyzedToken, tokenizeText } from './tokenizer.service.js';
 
 const execFileAsync = promisify(execFile);
@@ -201,11 +202,174 @@ async function ensureTranscriptCacheTable(): Promise<void> {
   await cacheTableReadyPromise;
 }
 
-async function readTranscriptFromDb(videoId: string): Promise<VideoTranscriptResult | null> {
+const MERGE_CACHE_VERSION = ':v2';
+const MERGE_MODELS = [
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-3.6-flash',
+] as const;
+const MERGE_CHUNK_SIZE = 80;
+
+function joinTranscriptSegments(parts: string[]): string {
+  let out = '';
+  for (const raw of parts) {
+    const part = raw.trim();
+    if (!part) continue;
+    if (!out) {
+      out = part;
+      continue;
+    }
+    const lastChar = out[out.length - 1] ?? '';
+    const firstChar = part[0] ?? '';
+    const needsSpace = /[A-Za-z0-9]/.test(lastChar) && /[A-Za-z0-9]/.test(firstChar);
+    out += (needsSpace ? ' ' : '') + part;
+  }
+  return out;
+}
+
+function buildMergedLine(lines: RawTranscriptLine[], indices: number[]): RawTranscriptLine {
+  const first = lines[indices[0]!]!;
+  const last = lines[indices[indices.length - 1]!]!;
+  const end = Math.max(first.start, last.start + last.duration);
+  return {
+    start: first.start,
+    duration: Math.round((end - first.start) * 100) / 100,
+    text: joinTranscriptSegments(indices.map((i) => lines[i]!.text)),
+  };
+}
+
+function mergeLinesRuleBased(lines: RawTranscriptLine[]): RawTranscriptLine[] {
+  if (lines.length <= 1) return lines;
+  const merged: RawTranscriptLine[] = [];
+  let group: number[] = [];
+  let charCount = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const curr = lines[i]!;
+    group.push(i);
+    charCount += curr.text.trim().length;
+
+    const next = lines[i + 1];
+    const first = lines[group[0]!]!;
+    const groupDuration = curr.start + curr.duration - first.start;
+    const gapToNext = next ? next.start - (curr.start + curr.duration) : 999;
+    const endsSentence = /[。！？!?♪」』]$/.test(curr.text.trim());
+
+    if (!next || endsSentence || gapToNext >= 1.0 || charCount >= 45 || groupDuration >= 10) {
+      merged.push(buildMergedLine(lines, group));
+      group = [];
+      charCount = 0;
+    }
+  }
+
+  if (group.length > 0) {
+    merged.push(buildMergedLine(lines, group));
+  }
+  return merged;
+}
+
+function validateAndBuildGroups(lines: RawTranscriptLine[], rawGroups: unknown): RawTranscriptLine[] | null {
+  if (!Array.isArray(rawGroups) || rawGroups.length === 0) return null;
+  const seen = new Set<number>();
+  const result: RawTranscriptLine[] = [];
+  let expectedNext = 0;
+
+  for (const g of rawGroups) {
+    if (!Array.isArray(g) || g.length === 0) return null;
+    const indices: number[] = [];
+    for (const item of g) {
+      if (typeof item !== 'number' || !Number.isInteger(item)) return null;
+      if (item !== expectedNext || item < 0 || item >= lines.length || seen.has(item)) {
+        return null;
+      }
+      seen.add(item);
+      indices.push(item);
+      expectedNext++;
+    }
+    result.push(buildMergedLine(lines, indices));
+  }
+
+  if (expectedNext !== lines.length) return null;
+  return result;
+}
+
+async function mergeChunkWithGemini(chunk: RawTranscriptLine[]): Promise<RawTranscriptLine[]> {
+  const formatted = chunk
+    .map((line, idx) => `[${idx}] ${line.text.replace(/\r?\n/g, ' ').trim()}`)
+    .join('\n');
+
+  const prompt = [
+    'You are an expert Japanese subtitle editor preparing transcripts for shadowing practice.',
+    'Raw YouTube auto-captions arbitrarily break natural Japanese sentences into fragmented lines (splitting words, isolating particles, or cutting mid-phrase).',
+    '',
+    '### TASK',
+    `Group consecutive subtitle lines (indices 0 to ${chunk.length - 1}) into complete, natural-sounding sentences or meaningful breath groups suitable for shadowing.`,
+    '',
+    '### STRICT GROUPING RULES',
+    '1. **NEVER SPLIT (Must merge with the next line):**',
+    '   - Split words/conjugations across lines (e.g., [0] "食べ" + [1] "ました" -> merge).',
+    '   - Lines ending with particles (は, が, を, に, で, と, の, へ, から, まで, も) or conjunctive particles (けど, ので, から, し, て).',
+    '   - Modifiers separated from the noun they modify (e.g., [0] "昨日買った" + [1] "本" -> merge).',
+    '2. **IDEAL BREAK POINTS (End the group here):**',
+    '   - Sentence-ending predicates/particles (です, ます, だ, よ, ね, か, た, ない, etc.).',
+    '   - Standalone filler words or interjections (えーと, あの, 実は, それで, つまり).',
+    '   - For overly long run-on sentences (>5 lines), break at natural clause boundaries (after 〜て, 〜けど, 〜が) only if the preceding clause forms a complete thought.',
+    '3. **INTEGRITY:**',
+    '   - Output ONLY a valid JSON object: {"groups": [[0, 1], [2, 3, 4], ...]}.',
+    `   - Cover ALL indices from 0 to ${chunk.length - 1} sequentially without gaps, overlaps, or reordering.`,
+    '',
+    '### EXAMPLE',
+    'Input:',
+    '[0] 今日は',
+    '[1] 友達と渋谷に',
+    '[2] 行って映画を',
+    '[3] 見ました',
+    '[4] とても',
+    '[5] 面白かったです',
+    'Output:',
+    '{"groups": [[0, 1, 2, 3], [4, 5]]}',
+    '',
+    '### SUBTITLE LINES',
+    formatted,
+  ].join('\n');
+
+  try {
+    const res = await callGeminiJson<{ groups?: unknown }>(
+      [{ text: prompt }],
+      {
+        models: MERGE_MODELS,
+        temperature: 0.1,
+        maxOutputTokens: 4096,
+        timeoutMs: 25000,
+      },
+    );
+    const validated = validateAndBuildGroups(chunk, res.groups);
+    if (validated) return validated;
+    console.warn('[TranscriptMerge] Gemini returned invalid groups, falling back to rule-based.');
+  } catch (err) {
+    console.warn('[TranscriptMerge] Gemini failed, falling back to rule-based:', err);
+  }
+  return mergeLinesRuleBased(chunk);
+}
+
+async function mergeTranscriptLines(rawLines: RawTranscriptLine[]): Promise<RawTranscriptLine[]> {
+  if (rawLines.length <= 1) return rawLines;
+  const merged: RawTranscriptLine[] = [];
+  for (let i = 0; i < rawLines.length; i += MERGE_CHUNK_SIZE) {
+    const chunk = rawLines.slice(i, i + MERGE_CHUNK_SIZE);
+    const chunkMerged = await mergeChunkWithGemini(chunk);
+    merged.push(...chunkMerged);
+  }
+  return merged;
+}
+
+async function readTranscriptFromDb(
+  videoId: string,
+): Promise<{ result: VideoTranscriptResult; source: string; isMerged: boolean } | null> {
   try {
     await ensureTranscriptCacheTable();
-    const res = await pool.query<{ lines_json: TranscriptLine[] | string }>(
-      'SELECT lines_json FROM youtube_transcript_cache WHERE video_id = $1',
+    const res = await pool.query<{ lines_json: TranscriptLine[] | string; source: string }>(
+      'SELECT lines_json, source FROM youtube_transcript_cache WHERE video_id = $1',
       [videoId],
     );
     const row = res.rows[0];
@@ -214,7 +378,12 @@ async function readTranscriptFromDb(videoId: string): Promise<VideoTranscriptRes
       ? (JSON.parse(row.lines_json) as TranscriptLine[])
       : row.lines_json;
     if (!Array.isArray(lines) || lines.length === 0) return null;
-    return { videoId, lines };
+    const source = row.source || 'supadata';
+    return {
+      result: { videoId, lines },
+      source,
+      isMerged: source.endsWith(MERGE_CACHE_VERSION),
+    };
   } catch (err) {
     console.warn('[TranscriptCache] Failed to read from DB:', err);
     return null;
@@ -289,16 +458,26 @@ export async function fetchVideoTranscript(videoId: string): Promise<VideoTransc
   if (cached) return cached;
 
   const dbCached = await readTranscriptFromDb(cleanId);
-  if (dbCached) {
-    transcriptCache.set(cleanId, dbCached);
-    return dbCached;
+  if (dbCached?.isMerged) {
+    transcriptCache.set(cleanId, dbCached.result);
+    return dbCached.result;
   }
 
   let rawLines: RawTranscriptLine[] | null = null;
   let source = 'supadata';
   const errors: string[] = [];
 
-  if ((process.env.SUPADATA_API_KEY ?? '').trim()) {
+  if (dbCached && !dbCached.isMerged) {
+    // Upgrade legacy unmerged DB cache without re-fetching Supadata/YouTube
+    rawLines = dbCached.result.lines.map((l) => ({
+      start: l.start,
+      duration: l.duration,
+      text: l.text,
+    }));
+    source = dbCached.source;
+  }
+
+  if (!rawLines && (process.env.SUPADATA_API_KEY ?? '').trim()) {
     try {
       rawLines = await fetchRawLinesViaSupadata(cleanId);
       source = 'supadata';
@@ -326,9 +505,12 @@ export async function fetchVideoTranscript(videoId: string): Promise<VideoTransc
     throw new Error(errors.join(' | '));
   }
 
-  // Tokenize each line
+  // Merge fragmented caption lines into complete sentences before tokenizing
+  const mergedLines = await mergeTranscriptLines(rawLines);
+
+  // Tokenize each merged sentence
   const linesWithTokens: TranscriptLine[] = [];
-  for (const rawLine of rawLines) {
+  for (const rawLine of mergedLines) {
     const tokens = await tokenizeText(rawLine.text);
     linesWithTokens.push({
       start: rawLine.start,
@@ -343,7 +525,11 @@ export async function fetchVideoTranscript(videoId: string): Promise<VideoTransc
     lines: linesWithTokens,
   };
 
+  const versionedSource = source.endsWith(MERGE_CACHE_VERSION)
+    ? source
+    : `${source}${MERGE_CACHE_VERSION}`;
+
   transcriptCache.set(cleanId, result);
-  await saveTranscriptToDb(cleanId, linesWithTokens, source);
+  await saveTranscriptToDb(cleanId, linesWithTokens, versionedSource);
   return result;
 }

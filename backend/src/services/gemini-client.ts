@@ -30,14 +30,20 @@ function markModelCooldown(model: string, status: number): void {
 
 export async function callGeminiJson<T>(
   parts: Array<Record<string, unknown>>,
-  options?: { temperature?: number; maxOutputTokens?: number; timeoutMs?: number },
+  options?: {
+    temperature?: number;
+    maxOutputTokens?: number;
+    timeoutMs?: number;
+    models?: readonly string[];
+  },
 ): Promise<T> {
   if (!env.GEMINI_API_KEY) {
     throw new Error('GEMINI_API_KEY is missing in backend/.env');
   }
 
-  const activeModels = GEMINI_MODEL_CHAIN.filter((m) => !isModelOnCooldown(m));
-  const candidates = activeModels.length > 0 ? activeModels : [...GEMINI_MODEL_CHAIN];
+  const poolModels = options?.models && options.models.length > 0 ? options.models : GEMINI_MODEL_CHAIN;
+  const activeModels = poolModels.filter((m) => !isModelOnCooldown(m));
+  const candidates = activeModels.length > 0 ? activeModels : [...poolModels];
 
   let lastErr = 'Unknown Gemini error';
   for (const model of candidates) {

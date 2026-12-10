@@ -271,7 +271,7 @@ export async function loginWithGoogle(input: {
       displayName: row.displayName || profile.displayName,
       role: row.role === 'admin' ? 'admin' : 'user',
     };
-    return { accessToken: signToken(user, 'user'), user, portal: 'user' as const };
+    return { accessToken: signToken(user, 'user'), user, portal: 'user' as const, isNewUser: false };
   }
 
   const inserted = await pool.query(
@@ -281,7 +281,7 @@ export async function loginWithGoogle(input: {
     [profile.email, profile.displayName],
   );
   const user = inserted.rows[0] as AuthUser;
-  return { accessToken: signToken(user, 'user'), user, portal: 'user' as const };
+  return { accessToken: signToken(user, 'user'), user, portal: 'user' as const, isNewUser: true };
 }
 
 /** Đăng nhập cổng Quản trị: bắt buộc tài khoản đang có role='admin', cấp phiên portal='admin'. */

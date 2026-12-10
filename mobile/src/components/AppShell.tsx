@@ -17,17 +17,20 @@ export function AppShell({ children, scroll = true, contentStyle }: AppShellProp
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const isAuthPage = pathname === '/login' || pathname === '/register';
-  const isDesktop = width >= DESKTOP_BREAKPOINT && !isAuthPage;
+  const isStandalonePage = isAuthPage || pathname === '/onboarding';
+  const isDesktop = width >= DESKTOP_BREAKPOINT && !isStandalonePage;
 
+  const enableMotion = Platform.OS === 'web';
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(scroll ? 4 : 0)).current;
+  const fadeAnim = useRef(new Animated.Value(enableMotion ? 0 : 1)).current;
+  const slideAnim = useRef(new Animated.Value(enableMotion && scroll ? 4 : 0)).current;
   const hasAnimatedInRef = useRef(false);
   const wasBlurredRef = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
+      if (!enableMotion) return;
       if (!hasAnimatedInRef.current) {
         hasAnimatedInRef.current = true;
         wasBlurredRef.current = false;
@@ -74,7 +77,7 @@ export function AppShell({ children, scroll = true, contentStyle }: AppShellProp
         fadeAnim.stopAnimation();
         slideAnim.stopAnimation();
       };
-    }, [fadeAnim, slideAnim]),
+    }, [enableMotion, fadeAnim, slideAnim]),
   );
 
   const mobileBottomPad = !isDesktop ? Math.max(40, insets.bottom + 28) : 48;
@@ -86,10 +89,12 @@ export function AppShell({ children, scroll = true, contentStyle }: AppShellProp
       }
     : undefined;
 
-  const animatedMotionStyle = {
-    opacity: fadeAnim,
-    transform: [{ translateY: slideAnim }],
-  };
+  const animatedMotionStyle = enableMotion
+    ? {
+        opacity: fadeAnim,
+        transform: [{ translateY: slideAnim }],
+      }
+    : undefined;
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>

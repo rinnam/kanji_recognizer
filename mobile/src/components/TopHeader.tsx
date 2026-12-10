@@ -57,7 +57,7 @@ export function TopHeader({
 
   return (
     <View style={[styles.wrapper, isPhone && styles.wrapperPhone]}>
-      {!isDesktop || mode === 'home' ? (
+      {mode === 'home' ? (
         <View style={styles.brandRow}>
           {!isDesktop ? (
             <Pressable style={styles.brandLeft} onPress={() => router.push('/app')}>
@@ -71,31 +71,22 @@ export function TopHeader({
             <View />
           )}
 
-          {mode === 'home' ? (
-            <View style={styles.chipsRow}>
-              <Pressable style={styles.ksPill} onPress={handleOpenBilling}>
-                <CoinKsIcon size={13} color={nihongoTheme.colors.warning} />
-                <Text style={styles.ksPillText}>
-                  {ksBalance.toLocaleString('vi-VN')} KS · {tierShort}
-                </Text>
-              </Pressable>
-              <Pressable style={[styles.pill, styles.jlptPill]} onPress={() => router.push('/plan')}>
-                <Text style={styles.pillAccentText}>{jlptLevel}</Text>
-              </Pressable>
-              {!isPhone ? (
-                <Pressable style={styles.pill} onPress={() => router.push('/plan')}>
-                  <Text style={styles.pillText}>{dailyMinutes} phút/ngày</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : !isDesktop ? (
+          <View style={styles.chipsRow}>
             <Pressable style={styles.ksPill} onPress={handleOpenBilling}>
               <CoinKsIcon size={13} color={nihongoTheme.colors.warning} />
               <Text style={styles.ksPillText}>
                 {ksBalance.toLocaleString('vi-VN')} KS · {tierShort}
               </Text>
             </Pressable>
-          ) : null}
+            <Pressable style={[styles.pill, styles.jlptPill]} onPress={() => router.push('/plan')}>
+              <Text style={styles.pillAccentText}>{jlptLevel}</Text>
+            </Pressable>
+            {!isPhone ? (
+              <Pressable style={styles.pill} onPress={() => router.push('/plan')}>
+                <Text style={styles.pillText}>{dailyMinutes} phút/ngày</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       ) : null}
 
@@ -108,8 +99,18 @@ export function TopHeader({
               </Pressable>
             ) : null}
             <View style={styles.titleCol}>
-              <Text style={[styles.pageTitle, isPhone && styles.pageTitlePhone]}>{title}</Text>
-              {subtitle ? <Text style={styles.pageSubtitle}>{subtitle}</Text> : null}
+              <Text
+                style={[styles.pageTitle, isPhone && styles.pageTitlePhone]}
+                numberOfLines={rightSlot ? 1 : undefined}
+                ellipsizeMode="tail"
+              >
+                {title}
+              </Text>
+              {subtitle ? (
+                <Text style={styles.pageSubtitle} numberOfLines={1} ellipsizeMode="tail">
+                  {subtitle}
+                </Text>
+              ) : null}
             </View>
           </View>
           {rightSlot ? <View style={styles.rightSlot}>{rightSlot}</View> : null}
@@ -205,7 +206,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   backButton: {
     width: 38,
@@ -252,17 +254,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexShrink: 0,
   },
   wrapperPhone: {
     marginBottom: 14,
     gap: 10,
   },
   subHeaderRowPhone: {
-    flexWrap: 'wrap',
     gap: 8,
   },
   titleCol: {
-    flexShrink: 1,
+    flex: 1,
+    minWidth: 0,
   },
   pageTitlePhone: {
     fontSize: 19,
