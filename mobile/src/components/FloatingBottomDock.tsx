@@ -3,6 +3,7 @@ import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePathname, useRouter } from 'expo-router';
 import { nihongoTheme } from '../theme/nihongo-theme';
+import { useBottomDockHidden } from './bottom-dock-visibility';
 import { DESKTOP_BREAKPOINT } from './AppShell';
 import {
   HomeNavIcon,
@@ -71,8 +72,9 @@ export function FloatingBottomDock() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
+  const dockHidden = useBottomDockHidden();
 
-  if (width >= DESKTOP_BREAKPOINT) return null;
+  if (width >= DESKTOP_BREAKPOINT || dockHidden) return null;
   if (
     pathname === '/onboarding' ||
     pathname === '/profile/learning' ||

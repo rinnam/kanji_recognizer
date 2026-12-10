@@ -24,6 +24,8 @@ interface ShadowingToolbarProps {
   onToggleAutoPause: () => void;
   showTranslation?: boolean;
   onToggleTranslation?: () => void;
+  showFurigana?: boolean;
+  onToggleFurigana?: () => void;
   transcriptOpen?: boolean;
   onOpenTranscript?: () => void;
 }
@@ -39,6 +41,8 @@ export function ShadowingToolbar({
   onToggleAutoPause,
   showTranslation = true,
   onToggleTranslation,
+  showFurigana = false,
+  onToggleFurigana,
   transcriptOpen = false,
   onOpenTranscript,
 }: ShadowingToolbarProps) {
@@ -166,6 +170,21 @@ export function ShadowingToolbar({
             accessibilityLabel={showTranslation ? 'Tắt dịch câu' : 'Bật dịch câu'}
           >
             <TranslateIcon size={17} color={showTranslation ? '#FFFFFF' : nihongoTheme.colors.textSecondary} />
+          </Pressable>
+
+          <Pressable
+            style={[styles.iconActionBtn, showFurigana && styles.iconActionBtnActive]}
+            onPress={onToggleFurigana}
+            accessibilityLabel={showFurigana ? 'Ẩn Hiragana (Furigana)' : 'Hiện Hiragana (Furigana)'}
+          >
+            <Text
+              style={[
+                styles.furiganaBtnText,
+                showFurigana && styles.furiganaBtnTextActive,
+              ]}
+            >
+              あ
+            </Text>
           </Pressable>
 
           <Pressable
@@ -384,6 +403,15 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.accentSoft,
     borderWidth: 1,
     borderColor: nihongoTheme.colors.accent,
+  },
+  furiganaBtnText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: nihongoTheme.colors.textSecondary,
+    lineHeight: 18,
+  },
+  furiganaBtnTextActive: {
+    color: '#FFFFFF',
   },
   recordIconBtn: {
     backgroundColor: nihongoTheme.colors.dangerBg,

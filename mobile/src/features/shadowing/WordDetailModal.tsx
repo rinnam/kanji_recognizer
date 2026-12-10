@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -81,6 +82,8 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
   // Save to flashcard state
   const [savingWord, setSavingWord] = useState<DictionaryWordEntry | null>(null);
   const [folders, setFolders] = useState<SimpleFolder[]>([]);
+  const [existingVocabId, setExistingVocabId] = useState<string | null>(null);
+  const [existingFolderIds, setExistingFolderIds] = useState<string[]>([]);
   const [loadingFolders, setLoadingFolders] = useState(false);
   const [savingBusy, setSavingBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -99,6 +102,8 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
     setWords([]);
     setKanjiList([]);
     setSavingWord(null);
+    setExistingVocabId(null);
+    setExistingFolderIds([]);
     setSaveError(null);
     setSavedNotice(null);
 
@@ -146,6 +151,8 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
     setSavingWord(entry);
     setSavedNotice(null);
     setSaveError(null);
+    setExistingVocabId(null);
+    setExistingFolderIds([]);
     setNewFolderName('');
     setLoadingFolders(true);
     try {
@@ -155,6 +162,16 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
         void saveServerCache(libraryEndpoint, lib).catch(() => undefined);
       }
       setFolders(lib.folders.filter((f) => !f.deletedAt).map((f) => ({ id: f.id, name: f.name })));
+      const normalizedWord = entry.word.trim();
+      const normalizedReading = (entry.reading ?? '').trim();
+      const matchedVocab = lib.vocabularies.find(
+        (v) =>
+          !v.deletedAt &&
+          (v.id === entry.id ||
+            (v.word.trim() === normalizedWord && (v.reading ?? '').trim() === normalizedReading)),
+      );
+      setExistingVocabId(matchedVocab?.id ?? null);
+      setExistingFolderIds(matchedVocab?.folderIds ?? []);
     } catch {
       setFolders([]);
       setSaveError('Không tải được danh sách thư mục. Bạn vẫn có thể tạo thư mục mới.');
@@ -173,32 +190,62 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
   };
 
   const persistWordToFolder = async (entry: DictionaryWordEntry, folder: SimpleFolder): Promise<boolean> => {
+    if (existingFolderIds.includes(folder.id)) {
+      setSaveError(`Từ "${entry.word}" đã có trong bộ "${folder.name}".`);
+      return false;
+    }
+
     const session = await readAuthSession();
     const base = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
-    const res = await fetch(`${base}/vocabularies`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        word: entry.word,
-        reading: entry.reading || null,
-        meaning: entry.meaningVi,
-        sinoVietnamese: entry.sinoVietnamese ?? null,
-        jlptLevel: resolveJlptLevel(entry.jlpt),
-        folderIds: [folder.id],
-      }),
-    });
-    if (res.status === 409) {
-      setSaveError(`Từ "${entry.word}" đã có trong thư mục "${folder.name}".`);
-      return false;
-    }
-    if (!res.ok) {
-      const msg = await extractApiError(res, `Không thể lưu từ này (HTTP ${res.status}).`);
-      setSaveError(msg);
-      return false;
+
+    let savedId = existingVocabId;
+    let nextFolderIds = Array.from(new Set([...existingFolderIds, folder.id]));
+
+    if (existingVocabId) {
+      const res = await fetch(`${base}/vocabularies/${encodeURIComponent(existingVocabId)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ folderIds: nextFolderIds }),
+      });
+      if (!res.ok) {
+        const msg = await extractApiError(res, `Không thể thêm vào bộ này (HTTP ${res.status}).`);
+        setSaveError(msg);
+        return false;
+      }
+      const updated = (await res.json()) as { id?: string; folderIds?: string[] };
+      if (updated.id) savedId = updated.id;
+      if (Array.isArray(updated.folderIds)) nextFolderIds = updated.folderIds;
+    } else {
+      const res = await fetch(`${base}/vocabularies`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          word: entry.word,
+          reading: entry.reading || null,
+          meaning: entry.meaningVi,
+          sinoVietnamese: entry.sinoVietnamese ?? null,
+          jlptLevel: resolveJlptLevel(entry.jlpt),
+          folderIds: [folder.id],
+        }),
+      });
+      if (res.status === 409) {
+        setSaveError(`Từ "${entry.word}" đã có trong thư viện. Hãy quay lại và mở lại để đồng bộ bộ thẻ.`);
+        return false;
+      }
+      if (!res.ok) {
+        const msg = await extractApiError(res, `Không thể lưu từ này (HTTP ${res.status}).`);
+        setSaveError(msg);
+        return false;
+      }
+      const created = (await res.json()) as { id?: string; folderIds?: string[] };
+      if (created.id) savedId = created.id;
+      nextFolderIds = Array.isArray(created.folderIds) ? created.folderIds : [folder.id];
     }
 
+    setExistingVocabId(savedId);
+    setExistingFolderIds(nextFolderIds);
     setWords((prev) =>
       prev.map((w) => (w.id === entry.id ? { ...w, source: 'library' as const } : w)),
     );
@@ -208,8 +255,7 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
         .then((fresh) => saveServerCache(libraryEndpoint!, fresh))
         .catch(() => undefined);
     }
-    setSavedNotice(`Đã lưu "${entry.word}" vào thư mục "${folder.name}".`);
-    setSavingWord(null);
+    setSavedNotice(`Đã lưu "${entry.word}" vào bộ "${folder.name}".`);
     return true;
   };
 
@@ -267,9 +313,10 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
   };
 
   return (
-    <View style={styles.overlay}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={styles.card}>
+    <Modal visible={Boolean(token)} transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.overlay}>
+        <Pressable style={styles.backdrop} onPress={onClose} />
+        <View style={styles.card}>
         {/* Top Token Header */}
         <View style={styles.header}>
           <View style={styles.titleCol}>
@@ -356,17 +403,44 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
                 <ActivityIndicator color={nihongoTheme.colors.accent} size="small" />
               ) : (
                 <View style={styles.folderList}>
-                  {folders.map((folder) => (
-                    <Pressable
-                      key={folder.id}
-                      style={styles.folderItem}
-                      disabled={savingBusy}
-                      onPress={() => void handleSaveToFolder(folder)}
-                    >
-                      <Text style={styles.folderItemText}>{folder.name}</Text>
-                      <Text style={styles.folderItemAction}>+ Lưu</Text>
-                    </Pressable>
-                  ))}
+                  {folders.map((folder) => {
+                    const alreadySaved = existingFolderIds.includes(folder.id);
+                    return (
+                      <Pressable
+                        key={folder.id}
+                        style={[
+                          styles.folderItem,
+                          alreadySaved && styles.folderItemExisting,
+                          savingBusy && !alreadySaved && { opacity: 0.6 },
+                        ]}
+                        disabled={savingBusy || alreadySaved}
+                        onPress={() => void handleSaveToFolder(folder)}
+                      >
+                        <Text
+                          style={[
+                            styles.folderItemText,
+                            alreadySaved && styles.folderItemTextExisting,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {folder.name}
+                        </Text>
+                        <View
+                          style={
+                            alreadySaved ? styles.folderStatusSavedBadge : styles.folderStatusAddBadge
+                          }
+                        >
+                          <Text
+                            style={
+                              alreadySaved ? styles.folderStatusSavedText : styles.folderStatusAddText
+                            }
+                          >
+                            {alreadySaved ? '✓ Đã có' : '+ Thêm'}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
                   {folders.length === 0 ? (
                     <Text style={styles.emptySmall}>Chưa có thư mục nào. Tạo thư mục mới bên dưới:</Text>
                   ) : null}
@@ -448,14 +522,14 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
                         >
                           <Text style={styles.miniActionText}>🔊 Nghe</Text>
                         </Pressable>
-                        {item.source !== 'library' ? (
-                          <Pressable
-                            style={styles.saveActionBtn}
-                            onPress={() => void openSavePicker(item)}
-                          >
-                            <Text style={styles.saveActionText}>+ Lưu Flashcard</Text>
-                          </Pressable>
-                        ) : null}
+                        <Pressable
+                          style={styles.saveActionBtn}
+                          onPress={() => void openSavePicker(item)}
+                        >
+                          <Text style={styles.saveActionText}>
+                            {item.source === 'library' ? '+ Lưu thêm bộ' : '+ Lưu Flashcard'}
+                          </Text>
+                        </Pressable>
                       </View>
                     </View>
                   </View>
@@ -518,17 +592,17 @@ export function WordDetailModal({ token, onClose }: WordDetailModalProps) {
             </View>
           )}
         </ScrollView>
+        </View>
       </View>
-    </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFill,
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 1000,
     padding: 16,
   },
   backdrop: {
@@ -539,6 +613,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 480,
     maxHeight: '85%',
+    alignSelf: 'center',
     backgroundColor: nihongoTheme.colors.surface,
     borderRadius: nihongoTheme.radius.card,
     padding: 18,
@@ -875,6 +950,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
     backgroundColor: nihongoTheme.colors.surfaceSubtle,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -882,15 +958,44 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: nihongoTheme.colors.borderWarm,
   },
+  folderItemExisting: {
+    backgroundColor: nihongoTheme.colors.successBg,
+    borderColor: nihongoTheme.colors.successBorder,
+  },
   folderItemText: {
+    flex: 1,
     fontSize: 13,
     fontWeight: '700',
     color: nihongoTheme.colors.textPrimary,
   },
-  folderItemAction: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: nihongoTheme.colors.accentHover,
+  folderItemTextExisting: {
+    color: nihongoTheme.colors.successText,
+  },
+  folderStatusSavedBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.successBorder,
+  },
+  folderStatusSavedText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: nihongoTheme.colors.successText,
+  },
+  folderStatusAddBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: nihongoTheme.colors.accentSoft,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.accentBorder,
+  },
+  folderStatusAddText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: nihongoTheme.colors.accent,
   },
   newFolderRow: {
     flexDirection: 'row',

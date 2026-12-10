@@ -111,11 +111,13 @@ export default function ListeningScreen() {
   const [isLooping, setIsLooping] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null);
+  const [preparingVideoIds, setPreparingVideoIds] = useState<Record<string, boolean>>({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [videoPickerOpen, setVideoPickerOpen] = useState<boolean>(false);
   const [desktopTranscriptOpen, setDesktopTranscriptOpen] = useState<boolean>(true);
   const [mobileTranscriptOpen, setMobileTranscriptOpen] = useState<boolean>(false);
   const [showTranslation, setShowTranslation] = useState<boolean>(false);
+  const [showFurigana, setShowFurigana] = useState<boolean>(false);
   const [translationsMap, setTranslationsMap] = useState<Record<string, string>>({});
   const [translatingAll, setTranslatingAll] = useState<boolean>(false);
   const [quickUrl, setQuickUrl] = useState<string>('');
@@ -241,6 +243,7 @@ export default function ListeningScreen() {
 
   // User selects a curated video from the catalog
   const handleSelectCatalogVideo = async (video: SampleVideoItem) => {
+    if (preparingVideoIds[video.videoId]) return;
     setErrorMessage(null);
 
     // If lines are already cached in current session
@@ -252,6 +255,7 @@ export default function ListeningScreen() {
       setCurrentIndex(0);
       lastPausedLineRef.current = -1;
       setShowTranslation(false);
+      setShowFurigana(false);
       setScreenMode('player');
       return;
     }
@@ -272,6 +276,7 @@ export default function ListeningScreen() {
       setCurrentIndex(0);
       lastPausedLineRef.current = -1;
       setShowTranslation(false);
+      setShowFurigana(false);
       setScreenMode('player');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không tải được phụ đề của video này.';
@@ -282,16 +287,15 @@ export default function ListeningScreen() {
     }
   };
 
-  // User submits a custom YouTube link -> saves to "Video của tôi" in DB & opens player
-  const handleCustomUrlSubmit = async (url: string) => {
+  // User submits a custom YouTube link -> saves to "Video của tôi" & prepares transcript in background
+  const handleCustomUrlSubmit = async (url: string): Promise<boolean> => {
     const extractedId = parseYouTubeVideoId(url);
     if (!extractedId) {
       setErrorMessage('Link YouTube không hợp lệ. Vui lòng kiểm tra lại đường dẫn.');
-      return;
+      return false;
     }
 
     setErrorMessage(null);
-    setLoading(true);
     setLoadingVideoId('custom');
 
     let savedVideo: SampleVideoItem | null = null;
@@ -311,52 +315,49 @@ export default function ListeningScreen() {
         } catch (saveErr) {
           if (saveErr instanceof ShadowingQuotaError) {
             setErrorMessage(saveErr.message);
-            setLoading(false);
-            setLoadingVideoId(null);
-            return;
+            return false;
           }
-          // If unauthenticated or temporary save failure, continue transcript playback gracefully
+          // If unauthenticated or temporary save failure, still add locally so user sees preparation status
           savedVideo = {
             videoId: extractedId,
             title: `YouTube Video (${extractedId})`,
             channel: 'YouTube (Đã lưu)',
             source: 'user',
           };
+          setMyVideos((prev) => [
+            savedVideo!,
+            ...prev.filter((v) => v.videoId !== extractedId),
+          ]);
         }
       }
-
-      if (linesCacheRef.current[extractedId]) {
-        const cached = linesCacheRef.current[extractedId];
-        setVideoId(extractedId);
-        setVideoTitle(savedVideo.title);
-        setLines(cached);
-        setCurrentIndex(0);
-        lastPausedLineRef.current = -1;
-        setShowTranslation(false);
-        setScreenMode('player');
-        return;
-      }
-
-      const res = await fetchTranscriptApi(extractedId);
-      if (!res.lines || res.lines.length === 0) {
-        throw new Error('Đã lưu vào Video của tôi, nhưng video này không có phụ đề tiếng Nhật (CC) để luyện Shadowing.');
-      }
-
-      linesCacheRef.current[extractedId] = res.lines;
-      setVideoId(extractedId);
-      setVideoTitle(savedVideo.title);
-      setLines(res.lines);
-      setCurrentIndex(0);
-      lastPausedLineRef.current = -1;
-      setShowTranslation(false);
-      setScreenMode('player');
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Không tải được phụ đề';
-      setErrorMessage(msg);
     } finally {
-      setLoading(false);
-      setLoadingVideoId(null);
+      setLoadingVideoId((prev) => (prev === 'custom' ? null : prev));
     }
+
+    if (!linesCacheRef.current[extractedId]) {
+      setPreparingVideoIds((prev) => ({ ...prev, [extractedId]: true }));
+      void fetchTranscriptApi(extractedId)
+        .then((res) => {
+          if (!res.lines || res.lines.length === 0) {
+            setErrorMessage('Đã lưu video, nhưng video này không có phụ đề tiếng Nhật (CC) để luyện Shadowing.');
+            return;
+          }
+          linesCacheRef.current[extractedId] = res.lines;
+        })
+        .catch((err: unknown) => {
+          const msg = err instanceof Error ? err.message : 'Không chuẩn bị được phụ đề cho video này.';
+          setErrorMessage(msg);
+        })
+        .finally(() => {
+          setPreparingVideoIds((prev) => {
+            const next = { ...prev };
+            delete next[extractedId];
+            return next;
+          });
+        });
+    }
+
+    return true;
   };
 
   const handleConfirmDeleteMyVideo = async () => {
@@ -467,10 +468,11 @@ export default function ListeningScreen() {
               videos={catalogVideos}
               activeScope={activeScope}
               onSelectVideo={(v) => void handleSelectCatalogVideo(v)}
-              onSubmitUrl={(url) => void handleCustomUrlSubmit(url)}
+              onSubmitUrl={(url) => handleCustomUrlSubmit(url)}
               onDeleteVideo={(video) => setDeleteConfirmVideo(video)}
               isLoading={loading}
               loadingVideoId={loadingVideoId}
+              preparingVideoIds={preparingVideoIds}
               deletingVideoId={deletingVideoId}
               errorMessage={errorMessage}
             />
@@ -619,12 +621,16 @@ export default function ListeningScreen() {
                     onToggleAutoPause={() => setAutoPause((prev) => !prev)}
                     showTranslation={showTranslation}
                     onToggleTranslation={() => setShowTranslation((prev) => !prev)}
+                    showFurigana={showFurigana}
+                    onToggleFurigana={() => setShowFurigana((prev) => !prev)}
                     transcriptOpen={desktopTranscriptOpen}
                     onOpenTranscript={() => setDesktopTranscriptOpen((prev) => !prev)}
                   />
 
                   <CurrentSentenceView
                     showTranslation={showTranslation}
+                    showFurigana={showFurigana}
+                    translatingAll={translatingAll}
                     pretranslatedText={currentLine ? translationsMap[currentLine.text.trim()] : undefined}
                     line={currentLine}
                     onSelectToken={(token) => {
@@ -664,6 +670,8 @@ export default function ListeningScreen() {
                       onToggleAutoPause={() => setAutoPause((prev) => !prev)}
                       showTranslation={showTranslation}
                       onToggleTranslation={() => setShowTranslation((prev) => !prev)}
+                      showFurigana={showFurigana}
+                      onToggleFurigana={() => setShowFurigana((prev) => !prev)}
                       transcriptOpen={mobileTranscriptOpen}
                       onOpenTranscript={() => setMobileTranscriptOpen((prev) => !prev)}
                     />
@@ -671,6 +679,8 @@ export default function ListeningScreen() {
 
                   <CurrentSentenceView
                     showTranslation={showTranslation}
+                    showFurigana={showFurigana}
+                    translatingAll={translatingAll}
                     pretranslatedText={currentLine ? translationsMap[currentLine.text.trim()] : undefined}
                     line={currentLine}
                     onSelectToken={(token) => {

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
@@ -12,6 +12,7 @@ import {
 } from '../../src/features/flashcards/AiFlashcardModal';
 import { parseCsv } from '../../src/import-parser';
 import { AppShell } from '../../src/components/AppShell';
+import { setBottomDockHidden } from '../../src/components/bottom-dock-visibility';
 import { TopHeader } from '../../src/components/TopHeader';
 import { CatFrame } from '../../src/CatFrame';
 import {
@@ -19,7 +20,9 @@ import {
   ClockIcon,
   FileTextIcon,
   FolderIcon,
+  MoreVerticalIcon,
   ResetIcon,
+  SearchNavIcon,
   ShuffleIcon,
   UploadIcon,
   VolumeIcon,
@@ -255,13 +258,43 @@ export default function FlashcardQuizPracticeScreen() {
   const [newHanViet, setNewHanViet] = useState('');
   const [libQuery, setLibQuery] = useState('');
   const [libLimit, setLibLimit] = useState(40);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [rowMenuWord, setRowMenuWord] = useState<VocabularyDto | null>(null);
+  const [quizSettingsOpen, setQuizSettingsOpen] = useState(false);
 
   // Exact Quizlet Spaced Repetition session state
   const [srsStates, setSrsStates] = useState<Record<string, QuizletCardState>>(() => initBoot.srsStates);
   const [currentCardId, setCurrentCardId] = useState<string | null>(() => initBoot.currentCardId);
   const [batchNewCount, setBatchNewCount] = useState(() => initBoot.batchNewCount);
   const [flipped, setFlipped] = useState(false);
+  const flipAnim = useRef(new Animated.Value(0)).current;
   const [srsFeedback, setSrsFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    Animated.spring(flipAnim, {
+      toValue: flipped ? 1 : 0,
+      friction: 8,
+      tension: 65,
+      useNativeDriver: true,
+    }).start();
+  }, [flipped, flipAnim]);
+
+  const frontRotateY = flipAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '180deg'],
+  });
+  const backRotateY = flipAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['180deg', '360deg'],
+  });
+  const frontOpacity = flipAnim.interpolate({
+    inputRange: [0, 0.49, 0.5, 1],
+    outputRange: [1, 1, 0, 0],
+  });
+  const backOpacity = flipAnim.interpolate({
+    inputRange: [0, 0.49, 0.5, 1],
+    outputRange: [0, 0, 1, 1],
+  });
 
   // Quizlet Options modal state
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -629,6 +662,15 @@ export default function FlashcardQuizPracticeScreen() {
       setSavingDeckId(null);
     }
   };
+
+  useFocusEffect(
+    useCallback(() => {
+      setBottomDockHidden(!showLobby);
+      return () => {
+        setBottomDockHidden(false);
+      };
+    }, [showLobby]),
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -1246,11 +1288,19 @@ export default function FlashcardQuizPracticeScreen() {
         rightSlot={
           showLobby ? undefined : (
             <View style={styles.headerRight}>
-              <Pressable style={styles.ttsBtn} onPress={() => setOptionsOpen(true)} accessibilityLabel="Cài đặt">
-                <Text style={styles.ttsText}>{isCompact ? '⚙' : '⚙ Cài đặt'}</Text>
+              <Pressable
+                style={styles.headerCircleBtn}
+                onPress={() => void fetchFromBackend()}
+                accessibilityLabel="Đồng bộ"
+              >
+                <ResetIcon size={16} color={nihongoTheme.colors.textPrimary} />
               </Pressable>
-              <Pressable style={styles.ttsBtn} onPress={() => void fetchFromBackend()} accessibilityLabel="Đồng bộ">
-                <Text style={styles.ttsText}>{isCompact ? '↻' : '↻ Đồng bộ'}</Text>
+              <Pressable
+                style={styles.headerCircleBtn}
+                onPress={() => setOptionsOpen(true)}
+                accessibilityLabel="Cài đặt"
+              >
+                <Text style={styles.headerCircleGear}>⚙</Text>
               </Pressable>
             </View>
           )
@@ -1436,9 +1486,13 @@ export default function FlashcardQuizPracticeScreen() {
               </Pressable>
             </View>
 
-            <Pressable style={styles.manageFolderBtn} onPress={() => setFolderModalOpen(true)}>
-              <FolderIcon size={14} color={nihongoTheme.colors.accentHover} />
-              <Text style={styles.manageFolderText}>Quản lý thư mục</Text>
+            <Pressable
+              style={[styles.manageFolderBtn, isCompact && styles.manageFolderBtnCompact]}
+              onPress={() => setFolderModalOpen(true)}
+              accessibilityLabel="Quản lý thư mục"
+            >
+              <FolderIcon size={isCompact ? 16 : 14} color={nihongoTheme.colors.accentHover} />
+              {!isCompact ? <Text style={styles.manageFolderText}>Quản lý thư mục</Text> : null}
             </Pressable>
           </View>
 
@@ -1584,17 +1638,26 @@ export default function FlashcardQuizPracticeScreen() {
           <View style={styles.srsProgressWrap}>
             <View style={styles.srsHeaderRow}>
               <Text style={styles.progressFraction}>
-                {completedCount} / {activeWordIds.length} hoàn thành
+                {completedCount} / {activeWordIds.length}
               </Text>
-              <View style={styles.quizletPills}>
-                <View style={styles.reviewPill}>
-                  <Text style={styles.reviewPillText}>Cần ôn: {dueReviewCount}</Text>
+              <View style={styles.srsDotsRow}>
+                <View style={styles.srsDotItem}>
+                  <View style={[styles.srsDot, { backgroundColor: '#1E7E58' }]} />
+                  <Text style={styles.srsDotLabel}>
+                    Cần ôn: <Text style={styles.srsDotValue}>{dueReviewCount}</Text>
+                  </Text>
                 </View>
-                <View style={styles.learningBadge}>
-                  <Text style={styles.learningBadgeText}>Thẻ mới: {dueNewCount}</Text>
+                <View style={styles.srsDotItem}>
+                  <View style={[styles.srsDot, { backgroundColor: '#F59E0B' }]} />
+                  <Text style={styles.srsDotLabel}>
+                    Mới: <Text style={styles.srsDotValue}>{dueNewCount}</Text>
+                  </Text>
                 </View>
-                <View style={styles.knownBadge}>
-                  <Text style={styles.knownBadgeText}>Đã xong: {completedCount}</Text>
+                <View style={styles.srsDotItem}>
+                  <View style={[styles.srsDot, { backgroundColor: '#94A3B8' }]} />
+                  <Text style={styles.srsDotLabel}>
+                    Xong: <Text style={styles.srsDotValue}>{completedCount}</Text>
+                  </Text>
                 </View>
               </View>
             </View>
@@ -1628,54 +1691,122 @@ export default function FlashcardQuizPracticeScreen() {
             </View>
           ) : currentCard && currentCardState ? (
             <>
-              <Pressable
-                style={styles.flashcard}
-                onPress={() => {
-                  recordMeaningfulStudyAction('flashcard_flip');
-                  setFlipped((v) => !v);
-                }}
-              >
-                <View pointerEvents="none" style={styles.catFrameOverlay}>
-                  <CatFrame color={nihongoTheme.colors.borderStrong} />
-                </View>
+              <View style={[styles.flashcardFlipWrap, isCompact && styles.flashcardCompact]}>
+                {/* MẶT TRƯỚC THẺ */}
+                <Animated.View
+                  pointerEvents={flipped ? 'none' : 'auto'}
+                  style={[
+                    styles.flashcardFace,
+                    {
+                      opacity: frontOpacity,
+                      transform: [{ perspective: 1200 }, { rotateY: frontRotateY }],
+                    },
+                  ]}
+                >
+                  <Pressable
+                    style={styles.flashcardFacePressable}
+                    onPress={() => {
+                      recordMeaningfulStudyAction('flashcard_flip');
+                      setFlipped(true);
+                    }}
+                  >
+                    <View pointerEvents="none" style={styles.catFrameOverlay}>
+                      <CatFrame color="#1E7E58" />
+                    </View>
 
-                <View style={styles.cardTopRow}>
-                  <View style={styles.cardTopLeft}>
-                    <Text style={styles.flipTag}>⇄ BẤM ĐỂ LẬT</Text>
-                    {currentCardState.stage === 'new' ? (
-                      <View style={styles.newPill}>
-                        <Text style={styles.newPillText}>New</Text>
-                      </View>
-                    ) : currentCardState.stage === 'review' ? (
-                      <View style={styles.reviewPill}>
-                        <Text style={styles.reviewPillText}>Review</Text>
-                      </View>
-                    ) : (
-                      <View style={styles.learningBadge}>
-                        <Text style={styles.learningBadgeText}>Đang ôn</Text>
-                      </View>
-                    )}
-                  </View>
-                  <Pressable style={[styles.ttsBtn, styles.iconPillBtn]} onPress={() => speak(currentCard.reading || currentCard.word)}>
-                    <VolumeIcon size={14} color={nihongoTheme.colors.accentHover} />
-                    <Text style={styles.ttsText}>Nghe</Text>
+                    <View style={styles.cardTopRow}>
+                      {currentCardState.stage === 'new' ? (
+                        <View style={styles.newPill}>
+                          <Text style={styles.newPillText}>Thẻ mới</Text>
+                        </View>
+                      ) : currentCardState.stage === 'review' ? (
+                        <View style={styles.reviewPill}>
+                          <Text style={styles.reviewPillText}>Cần ôn</Text>
+                        </View>
+                      ) : (
+                        <View style={styles.learningBadge}>
+                          <Text style={styles.learningBadgeText}>Đang ôn</Text>
+                        </View>
+                      )}
+
+                      <Pressable
+                        style={styles.audioPillBtn}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          speak(currentCard.reading || currentCard.word);
+                        }}
+                      >
+                        <VolumeIcon size={14} color="#1E7E58" />
+                        <Text style={styles.audioPillText}>Nghe</Text>
+                      </Pressable>
+                    </View>
+
+                    <View style={styles.cardCenter}>
+                      <Text style={styles.kanjiLarge}>
+                        {options.frontSide === 'japanese' ? currentCard.word : currentCard.meaning}
+                      </Text>
+                    </View>
+
+                    <Text style={styles.cardBottomHint}>↕ Chạm thẻ để lật</Text>
                   </Pressable>
-                </View>
+                </Animated.View>
 
-                <View style={styles.cardCenter}>
-                  {flipped ? (
-                    <View style={styles.backBox}>
-                      <View style={styles.readingRow}>
-                        <Text style={styles.readingText}>
-                          {options.frontSide === 'japanese' ? currentCard.reading : currentCard.word}
-                        </Text>
+                {/* MẶT SAU THẺ */}
+                <Animated.View
+                  pointerEvents={flipped ? 'auto' : 'none'}
+                  style={[
+                    styles.flashcardFace,
+                    styles.flashcardFaceBack,
+                    {
+                      opacity: backOpacity,
+                      transform: [{ perspective: 1200 }, { rotateY: backRotateY }],
+                    },
+                  ]}
+                >
+                  <Pressable
+                    style={styles.flashcardFacePressable}
+                    onPress={() => {
+                      recordMeaningfulStudyAction('flashcard_flip');
+                      setFlipped(false);
+                    }}
+                  >
+                    <View style={styles.cardTopRow}>
+                      <View style={styles.backAnswerPill}>
+                        <Text style={styles.backAnswerPillText}>Mặt sau · Đáp án</Text>
                       </View>
+                      <Pressable
+                        style={styles.audioPillBtn}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          speak(currentCard.reading || currentCard.word);
+                        }}
+                      >
+                        <VolumeIcon size={14} color="#1E7E58" />
+                        <Text style={styles.audioPillText}>Nghe</Text>
+                      </Pressable>
+                    </View>
+
+                    <ScrollView
+                      style={styles.backScroll}
+                      contentContainerStyle={styles.backBox}
+                      showsVerticalScrollIndicator={false}
+                      nestedScrollEnabled
+                    >
+                      <Text style={styles.readingText}>
+                        {options.frontSide === 'japanese' ? currentCard.reading : currentCard.word}
+                      </Text>
+                      <Text style={styles.backWordText}>
+                        {options.frontSide === 'japanese' ? currentCard.word : currentCard.meaning}
+                      </Text>
+                      {currentCard.sinoVietnamese ? (
+                        <View style={styles.hanVietPill}>
+                          <Text style={styles.hanVietText}>[{currentCard.sinoVietnamese}]</Text>
+                        </View>
+                      ) : null}
+                      <View style={styles.backDivider} />
                       <Text style={styles.meaningLarge}>
                         {options.frontSide === 'japanese' ? currentCard.meaning : currentCard.reading}
                       </Text>
-                      {currentCard.sinoVietnamese ? (
-                        <Text style={styles.hanVietText}>{currentCard.sinoVietnamese}</Text>
-                      ) : null}
                       {currentCard.example ? (
                         <View style={styles.exampleBox}>
                           <Text style={styles.exampleLabel}>VÍ DỤ</Text>
@@ -1698,7 +1829,7 @@ export default function FlashcardQuizPracticeScreen() {
                         </View>
                       ) : (
                         <Pressable
-                          style={[styles.modeToggle, { marginTop: 8 }]}
+                          style={[styles.modeToggle, { marginTop: 10 }]}
                           onPress={(e) => {
                             e.stopPropagation();
                             void handleFetchMnemonic(currentCard);
@@ -1709,18 +1840,24 @@ export default function FlashcardQuizPracticeScreen() {
                           </Text>
                         </Pressable>
                       )}
-                    </View>
-                  ) : (
-                    <Text style={styles.kanjiLarge}>
-                      {options.frontSide === 'japanese' ? currentCard.word : currentCard.meaning}
-                    </Text>
-                  )}
-                </View>
+                    </ScrollView>
 
-                <View style={styles.cardSpacer} />
-              </Pressable>
+                    <Text style={styles.cardBottomHint}>Chọn mức độ nhớ bên dưới</Text>
+                  </Pressable>
+                </Animated.View>
+              </View>
 
-              {options.sortingMode === 'basic' ? (
+              {!flipped ? (
+                <Pressable
+                  style={styles.revealBtn}
+                  onPress={() => {
+                    recordMeaningfulStudyAction('flashcard_flip');
+                    setFlipped(true);
+                  }}
+                >
+                  <Text style={styles.revealBtnText}>Xem đáp án</Text>
+                </Pressable>
+              ) : options.sortingMode === 'basic' ? (
                 <View style={styles.quizletActions}>
                   <Pressable style={styles.stillLearningBtn} onPress={() => handleRate('repeat')}>
                     <Text style={styles.stillLearningText}>✕ Đang học</Text>
@@ -1731,12 +1868,42 @@ export default function FlashcardQuizPracticeScreen() {
                 </View>
               ) : (
                 <View style={styles.ratingRow}>
-                  {quizletOptions.map((opt) => (
-                    <Pressable key={opt.rating} style={styles.ratingBtn} onPress={() => handleRate(opt.rating)}>
-                      <Text style={styles.ratingLabel}>{opt.label}</Text>
-                      <Text style={styles.ratingHint}>{opt.intervalLabel}</Text>
-                    </Pressable>
-                  ))}
+                  {quizletOptions.map((opt) => {
+                    const toneStyle =
+                      opt.rating === 'repeat'
+                        ? styles.ratingBtnRepeat
+                        : opt.rating === 'hard'
+                          ? styles.ratingBtnHard
+                          : opt.rating === 'okay'
+                            ? styles.ratingBtnGood
+                            : styles.ratingBtnEasy;
+                    const labelToneStyle =
+                      opt.rating === 'repeat'
+                        ? styles.ratingLabelRepeat
+                        : opt.rating === 'hard'
+                          ? styles.ratingLabelHard
+                          : opt.rating === 'okay'
+                            ? styles.ratingLabelGood
+                            : styles.ratingLabelEasy;
+                    const hintToneStyle =
+                      opt.rating === 'repeat'
+                        ? styles.ratingHintRepeat
+                        : opt.rating === 'hard'
+                          ? styles.ratingHintHard
+                          : opt.rating === 'okay'
+                            ? styles.ratingHintGood
+                            : styles.ratingHintEasy;
+                    return (
+                      <Pressable
+                        key={opt.rating}
+                        style={[styles.ratingBtn, toneStyle]}
+                        onPress={() => handleRate(opt.rating)}
+                      >
+                        <Text style={[styles.ratingLabel, labelToneStyle]}>{opt.label}</Text>
+                        <Text style={[styles.ratingHint, hintToneStyle]}>{opt.intervalLabel}</Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               )}
             </>
@@ -1748,21 +1915,17 @@ export default function FlashcardQuizPracticeScreen() {
         </View>
       ) : null}
 
-      {/* MODE 2: TYPING QUIZ (3 modes + Sino-Vietnamese hint + CatFrame style) */}
+      {/* MODE 2: TYPING QUIZ (Redesigned clean glass card) */}
       {mode === 'quiz' && currentQuiz ? (
         <View style={styles.section}>
           <View style={[styles.quizCatCard, isCompact && styles.quizCatCardCompact]}>
-            <View pointerEvents="none" style={styles.catFrameOverlay}>
-              <CatFrame color={nihongoTheme.colors.borderStrong} />
-            </View>
-
             <View style={styles.quizTopBar}>
               <View style={styles.quizModeRow}>
                 {(
                   [
                     ['random', 'Ngẫu nhiên'],
-                    ['jp_to_vi', isCompact ? 'Nhật → Việt' : 'Dạng 1 (Nhật → Việt)'],
-                    ['vi_to_jp', isCompact ? 'Việt → Nhật' : 'Dạng 2 (Việt → Nhật)'],
+                    ['jp_to_vi', 'Nhật→Việt'],
+                    ['vi_to_jp', 'Việt→Nhật'],
                   ] as const
                 ).map(([key, label]) => {
                   const active = quizMode === key;
@@ -1783,39 +1946,13 @@ export default function FlashcardQuizPracticeScreen() {
                 })}
               </View>
 
-              <View style={styles.quizToolsRow}>
-                <Pressable
-                  style={[styles.toolIconBtn, quizShuffled && styles.toolIconBtnActive]}
-                  onPress={() => {
-                    setQuizShuffled((v) => !v);
-                    setQuizShuffleSeed((s) => s + 1);
-                    setQuizIndex(0);
-                    setQuizResult('idle');
-                    setAnswer('');
-                  }}
-                  accessibilityLabel="Xáo trộn câu hỏi"
-                >
-                  <ShuffleIcon size={16} color={quizShuffled ? nihongoTheme.colors.accentHover : nihongoTheme.colors.textSecondary} />
-                </Pressable>
-                <Pressable
-                  style={styles.toolIconBtn}
-                  onPress={handleResetQuiz}
-                  accessibilityLabel="Reset Quiz"
-                >
-                  <ResetIcon size={16} color={nihongoTheme.colors.textSecondary} />
-                </Pressable>
-                <View style={styles.timerBox}>
-                  <ClockIcon size={15} color={nihongoTheme.colors.textMuted} />
-                  <TextInput
-                    value={quizAutoSecInput}
-                    onChangeText={(val) => setQuizAutoSecInput(val.replace(/[^0-9]/g, '').slice(0, 2))}
-                    keyboardType="numeric"
-                    style={styles.timerInput}
-                    accessibilityLabel="Số giây tự chuyển câu"
-                  />
-                  <Text style={styles.timerUnit}>s</Text>
-                </View>
-              </View>
+              <Pressable
+                style={styles.quizSettingsBtn}
+                onPress={() => setQuizSettingsOpen(true)}
+                accessibilityLabel="Cài đặt Quiz"
+              >
+                <Text style={styles.quizSettingsBtnText}>⚙</Text>
+              </Pressable>
             </View>
 
             <View style={styles.cardTopRow}>
@@ -1823,41 +1960,49 @@ export default function FlashcardQuizPracticeScreen() {
                 Câu {(quizIndex % activeWords.length) + 1}/{activeWords.length} · {quizScore}đ
               </Text>
               <View style={styles.headerRight}>
-                <Pressable style={styles.iconPillBtn} onPress={() => setShowHint((v) => !v)}>
-                  <BulbIcon size={14} color={nihongoTheme.colors.accentHover} />
-                  <Text style={styles.ttsText}>{isCompact ? 'Gợi ý' : 'Gợi ý Hán Việt'}</Text>
+                <Pressable style={styles.quizHintPillBtn} onPress={() => setShowHint((v) => !v)}>
+                  <BulbIcon size={13} color="#92400E" />
+                  <Text style={styles.quizHintPillText}>Gợi ý</Text>
                 </Pressable>
                 {currentQuizDirection === 'jp_to_vi' || quizResult !== 'idle' ? (
-                  <Pressable style={styles.iconPillBtn} onPress={() => speak(currentQuiz.reading || currentQuiz.word)}>
-                    <VolumeIcon size={14} color={nihongoTheme.colors.accentHover} />
-                    {!isCompact ? <Text style={styles.ttsText}>Nghe</Text> : null}
+                  <Pressable
+                    style={styles.quizAudioCircleBtn}
+                    onPress={() => speak(currentQuiz.reading || currentQuiz.word)}
+                    accessibilityLabel="Nghe phát âm"
+                  >
+                    <VolumeIcon size={14} color="#1E7E58" />
                   </Pressable>
                 ) : null}
               </View>
             </View>
 
-            <Text style={styles.kanjiLarge}>
-              {currentQuizDirection === 'jp_to_vi' ? currentQuiz.word : currentQuiz.meaning}
-            </Text>
+            <View style={styles.quizPromptCenter}>
+              <Text style={styles.quizDirectionHint}>
+                {currentQuizDirection === 'jp_to_vi'
+                  ? 'Nhập nghĩa tiếng Việt'
+                  : 'Nhập tiếng Nhật (Hiragana hoặc Kanji)'}
+              </Text>
+              <Text
+                style={
+                  currentQuizDirection === 'jp_to_vi' ? styles.quizPromptJp : styles.quizPromptVi
+                }
+              >
+                {currentQuizDirection === 'jp_to_vi' ? currentQuiz.word : currentQuiz.meaning}
+              </Text>
 
-            <View style={styles.hintSlot}>
               {showHint ? (
                 <View style={styles.hintBox}>
-                  <BulbIcon size={14} color={nihongoTheme.colors.accentHover} />
+                  <BulbIcon size={13} color="#92400E" />
                   <Text style={styles.hintText} numberOfLines={1}>
-                    Âm Hán Việt:{' '}
                     {currentQuiz.sinoVietnamese
-                      ? currentQuiz.sinoVietnamese
+                      ? `Âm Hán Việt: [${currentQuiz.sinoVietnamese}]`
                       : currentQuiz.reading
-                        ? `(Không có · Gợi ý chữ đầu: ${currentQuiz.reading.slice(0, 2)}…)`
+                        ? `Cách đọc: ${currentQuiz.reading.slice(0, 2)}…`
                         : 'Chưa có gợi ý'}
                   </Text>
                 </View>
               ) : null}
-            </View>
 
-            {/* Answer feedback directly under the question inside the CatFrame card */}
-            <View style={styles.feedbackSlot}>
               {quizResult !== 'idle' ? (
                 <View style={[styles.feedbackBox, quizResult === 'correct' ? styles.feedbackOk : styles.feedbackWrong]}>
                   <Text
@@ -1873,142 +2018,94 @@ export default function FlashcardQuizPracticeScreen() {
             </View>
           </View>
 
-          {/* Input & Check button right below the CatFrame card */}
           <TextInput
             value={answer}
             onChangeText={setAnswer}
             onSubmitEditing={handleCheckQuiz}
-            placeholder={currentQuizDirection === 'jp_to_vi' ? 'Nhập nghĩa tiếng Việt...' : 'Nhập từ tiếng Nhật / Kana...'}
-            placeholderTextColor={nihongoTheme.colors.textMuted}
+            placeholder={
+              currentQuizDirection === 'jp_to_vi'
+                ? 'Nhập nghĩa tiếng Việt...'
+                : 'Nhập Hiragana hoặc Kanji...'
+            }
+            placeholderTextColor="#94A3B8"
             style={styles.quizInputOutside}
           />
 
-          <View style={styles.quizActions}>
-            <Pressable style={styles.primaryBtn} onPress={quizResult === 'idle' ? handleCheckQuiz : handleNextQuiz}>
-              <Text style={styles.primaryBtnText}>{quizResult === 'idle' ? 'Kiểm tra' : 'Câu tiếp theo →'}</Text>
-            </Pressable>
-          </View>
+          <Pressable
+            style={[styles.quizSubmitBtn, quizResult !== 'idle' && styles.quizSubmitBtnNext]}
+            onPress={quizResult === 'idle' ? handleCheckQuiz : handleNextQuiz}
+          >
+            <Text style={styles.quizSubmitBtnText}>
+              {quizResult === 'idle' ? 'Kiểm tra' : 'Câu tiếp theo →'}
+            </Text>
+          </Pressable>
         </View>
       ) : null}
 
-      {/* MODE 3: LIBRARY + QUICK ADD WORD (Paginated for instant render) */}
+      {/* MODE 3: LIBRARY + COMPACT ADD DROPDOWN */}
       {mode === 'library' ? (
         <View style={styles.list}>
-          <TextInput
-            value={libQuery}
-            onChangeText={(v) => {
-              setLibQuery(v);
-              setLibLimit(40);
-            }}
-            placeholder={`Tìm trong ${activeWords.length} từ...`}
-            placeholderTextColor={nihongoTheme.colors.textMuted}
-            style={styles.input}
-          />
+          <View style={styles.libSearchAddRow}>
+            <View style={styles.libSearchPill}>
+              <SearchNavIcon size={16} color="#94A3B8" />
+              <TextInput
+                value={libQuery}
+                onChangeText={(v) => {
+                  setLibQuery(v);
+                  setLibLimit(40);
+                  setRowMenuWord(null);
+                }}
+                placeholder={`Tìm trong ${activeWords.length} từ...`}
+                placeholderTextColor="#94A3B8"
+                style={styles.libSearchInput}
+              />
+            </View>
 
-          <View style={styles.quizActions}>
             <Pressable
-              style={[styles.addWordTrigger, { flex: 1 }]}
-              onPress={() => {
-                setEditingWordId(null);
-                setNewWord('');
-                setNewReading('');
-                setNewMeaning('');
-                setNewHanViet('');
-                setImportOpen(false);
-                setAddWordOpen((v) => !v);
-              }}
+              style={styles.libAddBtn}
+              onPress={() => setAddMenuOpen((v) => !v)}
             >
-              <Text style={styles.addWordTriggerText}>{addWordOpen ? '− Đóng' : '+ Thêm từ mới'}</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.addWordTrigger, { flex: 1 }]}
-              onPress={() => {
-                setAddWordOpen(false);
-                setImportOpen((v) => !v);
-              }}
-            >
-              <Text style={styles.addWordTriggerText}>{importOpen ? '− Đóng Import' : 'Import CSV'}</Text>
-            </Pressable>
-            <Pressable
-              style={[styles.addWordTrigger, { flex: 1, backgroundColor: nihongoTheme.colors.accentSoft }]}
-              onPress={() => {
-                setAddWordOpen(false);
-                setImportOpen(false);
-                setAiModalOpen(true);
-              }}
-            >
-              <Text style={[styles.addWordTriggerText, { color: nihongoTheme.colors.accentHover }]}>
-                Tạo bằng AI (Ảnh/Text)
-              </Text>
+              <Text style={styles.libAddBtnText}>+ Thêm ▾</Text>
             </Pressable>
           </View>
 
-          {importOpen ? (
-            <View style={styles.card}>
-              <Text style={styles.optionLabel}>Nhập danh sách CSV / TSV</Text>
-              <Text style={styles.optionDesc}>
-                Cột chuẩn: word, reading, meaning, sinoVietnamese, jlptLevel, example, exampleMeaning
-              </Text>
-              <View style={styles.quizModeRow}>
-                <Pressable style={styles.smallPill} onPress={() => void handlePickImportFile()}>
-                  <UploadIcon size={13} color={nihongoTheme.colors.accentHover} />
-                  <Text style={styles.smallPillText}>Chọn file .csv / .txt</Text>
-                </Pressable>
-                <Pressable style={styles.smallPill} onPress={() => setImportText(SAMPLE_CSV)}>
-                  <FileTextIcon size={13} color={nihongoTheme.colors.accentHover} />
-                  <Text style={styles.smallPillText}>Điền mẫu CSV</Text>
-                </Pressable>
-                <Pressable style={styles.smallPill} onPress={handleDownloadSampleCsv}>
-                  <Text style={styles.smallPillText}>Tải file mẫu (.csv)</Text>
-                </Pressable>
-              </View>
-              <TextInput
-                value={importText}
-                onChangeText={setImportText}
-                multiline
-                placeholder={SAMPLE_CSV}
-                placeholderTextColor={nihongoTheme.colors.textMuted}
-                style={[styles.input, { minHeight: 120, textAlignVertical: 'top' }]}
-              />
-              <Pressable style={styles.primaryBtn} onPress={handleBulkImport}>
-                <Text style={styles.primaryBtnText}>Nhập danh sách vào thư mục</Text>
+          {addMenuOpen ? (
+            <View style={styles.libAddMenu}>
+              <Pressable
+                style={styles.libAddMenuItem}
+                onPress={() => {
+                  setAddMenuOpen(false);
+                  setEditingWordId(null);
+                  setNewWord('');
+                  setNewReading('');
+                  setNewMeaning('');
+                  setNewHanViet('');
+                  setImportOpen(false);
+                  setAddWordOpen((v) => !v);
+                }}
+              >
+                <Text style={styles.libAddMenuText}>Thêm từ thủ công</Text>
               </Pressable>
-            </View>
-          ) : null}
-
-          {addWordOpen ? (
-            <View style={styles.card}>
-              <Text style={styles.optionLabel}>{editingWordId ? 'Sửa từ vựng' : 'Thêm từ mới'}</Text>
-              <TextInput
-                value={newWord}
-                onChangeText={setNewWord}
-                placeholder="Từ tiếng Nhật (Kanji/Kana)"
-                placeholderTextColor={nihongoTheme.colors.textMuted}
-                style={styles.input}
-              />
-              <TextInput
-                value={newReading}
-                onChangeText={setNewReading}
-                placeholder="Cách đọc (Hiragana)"
-                placeholderTextColor={nihongoTheme.colors.textMuted}
-                style={styles.input}
-              />
-              <TextInput
-                value={newMeaning}
-                onChangeText={setNewMeaning}
-                placeholder="Nghĩa tiếng Việt"
-                placeholderTextColor={nihongoTheme.colors.textMuted}
-                style={styles.input}
-              />
-              <TextInput
-                value={newHanViet}
-                onChangeText={setNewHanViet}
-                placeholder="Âm Hán Việt (không bắt buộc)"
-                placeholderTextColor={nihongoTheme.colors.textMuted}
-                style={styles.input}
-              />
-              <Pressable style={styles.primaryBtn} onPress={() => void handleAddWord()}>
-                <Text style={styles.primaryBtnText}>{editingWordId ? 'Cập nhật từ' : 'Lưu từ mới'}</Text>
+              <Pressable
+                style={styles.libAddMenuItem}
+                onPress={() => {
+                  setAddMenuOpen(false);
+                  setAddWordOpen(false);
+                  setImportOpen(false);
+                  setAiModalOpen(true);
+                }}
+              >
+                <Text style={styles.libAddMenuText}>Tạo bằng AI (Ảnh/Text)</Text>
+              </Pressable>
+              <Pressable
+                style={styles.libAddMenuItem}
+                onPress={() => {
+                  setAddMenuOpen(false);
+                  setAddWordOpen(false);
+                  setImportOpen((v) => !v);
+                }}
+              >
+                <Text style={styles.libAddMenuText}>Import file CSV</Text>
               </Pressable>
             </View>
           ) : null}
@@ -2038,24 +2135,19 @@ export default function FlashcardQuizPracticeScreen() {
                       {item.sinoVietnamese ? <Text style={styles.wordHanViet}>{item.sinoVietnamese}</Text> : null}
                     </View>
                     <View style={styles.rowActions}>
-                      <Pressable style={styles.ttsBtn} onPress={() => speak(item.reading || item.word)}>
-                        <VolumeIcon size={15} color={nihongoTheme.colors.accentHover} />
+                      <Pressable
+                        style={styles.libSpeakerBtn}
+                        onPress={() => speak(item.reading || item.word)}
+                        accessibilityLabel="Nghe phát âm"
+                      >
+                        <VolumeIcon size={15} color="#1E7E58" />
                       </Pressable>
                       <Pressable
-                        onPress={() => {
-                          setEditingWordId(item.id);
-                          setNewWord(item.word);
-                          setNewReading(item.reading ?? '');
-                          setNewMeaning(item.meaning);
-                          setNewHanViet(item.sinoVietnamese ?? '');
-                          setImportOpen(false);
-                          setAddWordOpen(true);
-                        }}
+                        style={styles.libMoreBtn}
+                        onPress={() => setRowMenuWord(item)}
+                        accessibilityLabel="Tùy chọn"
                       >
-                        <Text style={styles.actionText}>Sửa</Text>
-                      </Pressable>
-                      <Pressable onPress={() => handleDeleteWord(item)}>
-                        <Text style={[styles.actionText, styles.deleteText]}>Xóa</Text>
+                        <MoreVerticalIcon size={16} color="#64748B" />
                       </Pressable>
                     </View>
                   </View>
@@ -2072,6 +2164,205 @@ export default function FlashcardQuizPracticeScreen() {
       ) : null}
         </>
       )}
+      <Modal
+        visible={quizSettingsOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQuizSettingsOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Cài đặt Quiz</Text>
+              <Pressable onPress={() => setQuizSettingsOpen(false)}>
+                <Text style={styles.modalClose}>Đóng</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.optionRow}>
+              <View style={styles.optionInfo}>
+                <Text style={styles.optionLabel}>Xáo trộn câu hỏi</Text>
+                <Text style={styles.optionDesc}>Đảo thứ tự câu hỏi ngẫu nhiên</Text>
+              </View>
+              <Switch
+                value={quizShuffled}
+                onValueChange={(v) => {
+                  setQuizShuffled(v);
+                  setQuizShuffleSeed((s) => s + 1);
+                  setQuizIndex(0);
+                  setQuizResult('idle');
+                  setAnswer('');
+                }}
+                trackColor={{ false: nihongoTheme.colors.trackNeutral, true: nihongoTheme.colors.accent }}
+              />
+            </View>
+
+            <View style={styles.optionRow}>
+              <View style={styles.optionInfo}>
+                <Text style={styles.optionLabel}>Tự chuyển câu sau khi đúng</Text>
+                <Text style={styles.optionDesc}>Nhập 0 để tắt tự động chuyển</Text>
+              </View>
+              <View style={styles.timerBox}>
+                <TextInput
+                  value={quizAutoSecInput}
+                  onChangeText={(val) => setQuizAutoSecInput(val.replace(/[^0-9]/g, '').slice(0, 2))}
+                  keyboardType="numeric"
+                  style={styles.timerInput}
+                  accessibilityLabel="Số giây tự chuyển câu"
+                />
+                <Text style={styles.timerUnit}>s</Text>
+              </View>
+            </View>
+
+            <View style={styles.optionFooter}>
+              <Pressable
+                onPress={() => {
+                  handleResetQuiz();
+                  setQuizSettingsOpen(false);
+                }}
+              >
+                <Text style={styles.resetDangerText}>Làm lại từ đầu</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={addWordOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAddWordOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{editingWordId ? 'Sửa từ vựng' : 'Thêm từ mới'}</Text>
+              <Pressable onPress={() => setAddWordOpen(false)}>
+                <Text style={styles.modalClose}>Đóng</Text>
+              </Pressable>
+            </View>
+            <TextInput
+              value={newWord}
+              onChangeText={setNewWord}
+              placeholder="Từ tiếng Nhật (Kanji/Kana)"
+              placeholderTextColor={nihongoTheme.colors.textMuted}
+              style={styles.input}
+            />
+            <TextInput
+              value={newReading}
+              onChangeText={setNewReading}
+              placeholder="Cách đọc (Hiragana)"
+              placeholderTextColor={nihongoTheme.colors.textMuted}
+              style={styles.input}
+            />
+            <TextInput
+              value={newMeaning}
+              onChangeText={setNewMeaning}
+              placeholder="Nghĩa tiếng Việt"
+              placeholderTextColor={nihongoTheme.colors.textMuted}
+              style={styles.input}
+            />
+            <TextInput
+              value={newHanViet}
+              onChangeText={setNewHanViet}
+              placeholder="Âm Hán Việt (không bắt buộc)"
+              placeholderTextColor={nihongoTheme.colors.textMuted}
+              style={styles.input}
+            />
+            <Pressable style={styles.modalPrimaryBtn} onPress={() => void handleAddWord()}>
+              <Text style={styles.primaryBtnText}>{editingWordId ? 'Cập nhật từ' : 'Lưu từ mới'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={importOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setImportOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Import file CSV</Text>
+              <Pressable onPress={() => setImportOpen(false)}>
+                <Text style={styles.modalClose}>Đóng</Text>
+              </Pressable>
+            </View>
+            <TextInput
+              value={importText}
+              onChangeText={setImportText}
+              multiline
+              placeholder="Dán nội dung CSV tại đây..."
+              placeholderTextColor={nihongoTheme.colors.textMuted}
+              style={[styles.input, { minHeight: 130, textAlignVertical: 'top' }]}
+            />
+            <View style={styles.csvActionsRow}>
+              <Pressable style={styles.smallPill} onPress={() => setImportText(SAMPLE_CSV)}>
+                <Text style={styles.smallPillText}>Điền mẫu</Text>
+              </Pressable>
+              <Pressable style={styles.smallPill} onPress={() => void handlePickImportFile()}>
+                <Text style={styles.smallPillText}>Chọn file</Text>
+              </Pressable>
+              <Pressable style={styles.smallPill} onPress={handleDownloadSampleCsv}>
+                <Text style={styles.smallPillText}>Tải file mẫu</Text>
+              </Pressable>
+            </View>
+            <Pressable style={styles.modalPrimaryBtn} onPress={handleBulkImport}>
+              <Text style={styles.primaryBtnText}>Nhập danh sách vào thư mục</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={rowMenuWord !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRowMenuWord(null)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setRowMenuWord(null)}>
+          <View style={styles.rowActionModalCard}>
+            <Text style={styles.rowActionModalTitle} numberOfLines={1}>
+              {rowMenuWord ? `${rowMenuWord.word}${rowMenuWord.reading ? ` (${rowMenuWord.reading})` : ''}` : ''}
+            </Text>
+            <Pressable
+              style={styles.rowActionModalBtn}
+              onPress={() => {
+                if (!rowMenuWord) return;
+                const target = rowMenuWord;
+                setRowMenuWord(null);
+                setEditingWordId(target.id);
+                setNewWord(target.word);
+                setNewReading(target.reading ?? '');
+                setNewMeaning(target.meaning);
+                setNewHanViet(target.sinoVietnamese ?? '');
+                setImportOpen(false);
+                setAddWordOpen(true);
+              }}
+            >
+              <Text style={styles.rowActionModalText}>Sửa từ</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.rowActionModalBtn, styles.rowActionModalDangerBtn]}
+              onPress={() => {
+                if (!rowMenuWord) return;
+                const target = rowMenuWord;
+                setRowMenuWord(null);
+                handleDeleteWord(target);
+              }}
+            >
+              <Text style={styles.rowActionModalDangerText}>Xóa từ</Text>
+            </Pressable>
+            <Pressable style={styles.rowActionModalCancel} onPress={() => setRowMenuWord(null)}>
+              <Text style={styles.rowActionModalCancelText}>Đóng</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
       <Modal
         visible={folderModalOpen}
         transparent
@@ -2203,7 +2494,24 @@ export default function FlashcardQuizPracticeScreen() {
 const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
-    gap: 8,
+    alignItems: 'center',
+    gap: 6,
+  },
+  headerCircleBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.8)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...nihongoTheme.shadow.card,
+  },
+  headerCircleGear: {
+    fontSize: 16,
+    color: nihongoTheme.colors.textPrimary,
+    lineHeight: 18,
   },
   optionRow: {
     flexDirection: 'row',
@@ -2251,28 +2559,34 @@ const styles = StyleSheet.create({
   },
   tabsRow: {
     flexDirection: 'row',
-    gap: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.85)',
+    borderRadius: 999,
+    padding: 4,
+    gap: 4,
     marginBottom: 12,
   },
   tabPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: nihongoTheme.radius.pill,
-    backgroundColor: nihongoTheme.colors.surface,
-    borderWidth: 1,
-    borderColor: nihongoTheme.colors.borderWarm,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: 'transparent',
   },
   tabPillActive: {
-    backgroundColor: nihongoTheme.colors.accent,
-    borderColor: nihongoTheme.colors.accent,
+    backgroundColor: '#1E7E58',
   },
   tabText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12.5,
+    fontWeight: '600',
     color: nihongoTheme.colors.textSecondary,
   },
   tabTextActive: {
     color: '#FFFFFF',
+    fontWeight: '700',
   },
   folderBar: {
     flexDirection: 'row',
@@ -2546,17 +2860,42 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.infoText,
   },
   srsProgressWrap: {
-    gap: 8,
+    gap: 6,
   },
   progressFraction: {
-    fontSize: 14,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: nihongoTheme.colors.textPrimary,
+  },
+  srsDotsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexWrap: 'wrap',
+  },
+  srsDotItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  srsDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  srsDotLabel: {
+    fontSize: 11.5,
+    fontWeight: '500',
+    color: nihongoTheme.colors.textSecondary,
+  },
+  srsDotValue: {
     fontWeight: '800',
     color: nihongoTheme.colors.textPrimary,
   },
   segmentedTrack: {
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: nihongoTheme.colors.trackNeutral,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
     overflow: 'hidden',
     position: 'relative',
   },
@@ -2565,16 +2904,16 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: nihongoTheme.colors.warning,
-    borderRadius: 5,
+    backgroundColor: '#F59E0B',
+    borderRadius: 999,
   },
   segmentedCompleted: {
     position: 'absolute',
     left: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: nihongoTheme.colors.accent,
-    borderRadius: 5,
+    backgroundColor: '#1E7E58',
+    borderRadius: 999,
   },
   feedbackCaption: {
     fontSize: 12,
@@ -2582,15 +2921,42 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.accentHover,
   },
   newPill: {
-    backgroundColor: nihongoTheme.colors.chipNeutralBg,
-    borderRadius: nihongoTheme.radius.pill,
-    paddingHorizontal: 10,
+    backgroundColor: '#E0F2FE',
+    borderRadius: 999,
+    paddingHorizontal: 11,
     paddingVertical: 4,
   },
   newPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0369A1',
+  },
+  backAnswerPill: {
+    backgroundColor: '#D1FAE5',
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+  },
+  backAnswerPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#1E7E58',
+  },
+  audioPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  audioPillText: {
     fontSize: 12,
     fontWeight: '700',
-    color: nihongoTheme.colors.textSecondary,
+    color: '#1E7E58',
   },
   srsHeaderRow: {
     flexDirection: 'row',
@@ -2604,15 +2970,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   learningBadge: {
-    backgroundColor: nihongoTheme.colors.warningBg,
-    borderRadius: nihongoTheme.radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
   },
   learningBadgeText: {
-    color: nihongoTheme.colors.warningText,
+    color: '#B45309',
     fontWeight: '700',
-    fontSize: 12,
+    fontSize: 11.5,
   },
   knownBadge: {
     backgroundColor: nihongoTheme.colors.successBg,
@@ -2638,18 +3004,39 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: nihongoTheme.colors.textSecondary,
   },
-  flashcard: {
+  flashcardFlipWrap: {
+    minHeight: 390,
+    position: 'relative',
+  },
+  flashcardCompact: {
     minHeight: 360,
-    backgroundColor: nihongoTheme.colors.surfaceAccent,
-    borderRadius: 20,
-    borderWidth: 1.2,
-    borderColor: nihongoTheme.colors.accentBorder,
-    padding: 22,
+  },
+  flashcardFace: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.94)',
+    overflow: 'hidden',
+    backfaceVisibility: 'hidden',
+    ...nihongoTheme.shadow.card,
+  },
+  flashcardFaceBack: {
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+  },
+  flashcardFacePressable: {
+    flex: 1,
+    padding: 18,
     alignItems: 'center',
     justifyContent: 'space-between',
-    overflow: 'hidden',
-    position: 'relative',
-    ...nihongoTheme.shadow.card,
+  },
+  backScroll: {
+    width: '100%',
+    flex: 1,
   },
   catFrameOverlay: {
     position: 'absolute',
@@ -2657,7 +3044,46 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    opacity: 0.55,
+    opacity: 0.16,
+  },
+  cardBottomHint: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#94A3B8',
+    textAlign: 'center',
+  },
+  backWordText: {
+    fontSize: 38,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  hanVietPill: {
+    marginTop: 4,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  backDivider: {
+    width: 64,
+    height: 1,
+    backgroundColor: '#E2E8F0',
+    marginVertical: 10,
+  },
+  revealBtn: {
+    backgroundColor: '#1E7E58',
+    borderRadius: 16,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...nihongoTheme.shadow.card,
+  },
+  revealBtnText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   cardTopLeft: {
     flexDirection: 'row',
@@ -2843,37 +3269,78 @@ const styles = StyleSheet.create({
     backgroundColor: nihongoTheme.colors.surface,
     borderWidth: 1,
     borderColor: nihongoTheme.colors.borderWarm,
-    borderRadius: nihongoTheme.radius.button,
-    paddingVertical: 12,
+    borderRadius: 16,
+    paddingVertical: 11,
+    paddingHorizontal: 4,
     alignItems: 'center',
     gap: 2,
     ...nihongoTheme.shadow.card,
+  },
+  ratingBtnRepeat: {
+    backgroundColor: '#FFF1F2',
+    borderColor: '#FECDD3',
+  },
+  ratingBtnHard: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  ratingBtnGood: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+  },
+  ratingBtnEasy: {
+    backgroundColor: '#F0F9FF',
+    borderColor: '#BAE6FD',
   },
   ratingLabel: {
     fontSize: 13,
     fontWeight: '800',
     color: nihongoTheme.colors.textPrimary,
   },
+  ratingLabelRepeat: {
+    color: '#BE123C',
+  },
+  ratingLabelHard: {
+    color: '#B45309',
+  },
+  ratingLabelGood: {
+    color: '#1E7E58',
+  },
+  ratingLabelEasy: {
+    color: '#0369A1',
+  },
   ratingHint: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
     color: nihongoTheme.colors.accentHover,
   },
+  ratingHintRepeat: {
+    color: '#E11D48',
+  },
+  ratingHintHard: {
+    color: '#D97706',
+  },
+  ratingHintGood: {
+    color: '#1E7E58',
+  },
+  ratingHintEasy: {
+    color: '#0284C7',
+  },
   quizCatCard: {
-    minHeight: 350,
-    backgroundColor: nihongoTheme.colors.surfaceAccent,
-    borderRadius: 20,
-    borderWidth: 1.2,
-    borderColor: nihongoTheme.colors.accentBorder,
-    padding: 22,
-    gap: 12,
+    minHeight: 310,
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.94)',
+    padding: 16,
+    gap: 10,
     justifyContent: 'space-between',
     overflow: 'hidden',
     position: 'relative',
     ...nihongoTheme.shadow.card,
   },
   quizCatCardCompact: {
-    minHeight: 235,
+    minHeight: 260,
     padding: 14,
     gap: 8,
   },
@@ -2882,87 +3349,217 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-  },
-  quizToolsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: 8,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(226, 232, 240, 0.7)',
   },
-  toolIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+  quizSettingsBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: nihongoTheme.colors.borderStrong,
-    backgroundColor: 'rgba(255,255,255,0.75)',
+    borderColor: '#E2E8F0',
+  },
+  quizSettingsBtnText: {
+    fontSize: 15,
+    color: '#334155',
+    lineHeight: 17,
+  },
+  modalPrimaryBtn: {
+    width: '100%',
+    backgroundColor: nihongoTheme.colors.accent,
+    borderRadius: nihongoTheme.radius.button,
+    paddingVertical: 13,
+    paddingHorizontal: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toolIconBtnActive: {
-    backgroundColor: nihongoTheme.colors.accentPill,
-    borderColor: nihongoTheme.colors.accent,
-  },
-  toolIconText: {
-    fontSize: 16,
-    color: nihongoTheme.colors.textPrimary,
-  },
-  toolIconTextActive: {
-    color: nihongoTheme.colors.accentHover,
-  },
-  timerBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    height: 36,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: nihongoTheme.colors.borderStrong,
-    backgroundColor: 'rgba(255,255,255,0.75)',
-  },
-  timerIcon: {
-    fontSize: 13,
-  },
-  timerInput: {
-    width: 30,
-    height: 26,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: nihongoTheme.colors.borderStrong,
-    backgroundColor: '#FFFFFF',
-    textAlign: 'center',
-    fontSize: 13,
-    fontWeight: '700',
-    color: nihongoTheme.colors.textPrimary,
-    paddingVertical: 0,
-  },
-  timerUnit: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: nihongoTheme.colors.textSecondary,
-  },
-  quizModeRow: {
+  csvActionsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
+  rowActionModalCard: {
+    width: '100%',
+    maxWidth: 300,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 16,
+    gap: 8,
+    ...nihongoTheme.shadow.dock,
+  },
+  rowActionModalTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  rowActionModalBtn: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  rowActionModalText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  rowActionModalDangerBtn: {
+    backgroundColor: '#FFF1F2',
+  },
+  rowActionModalDangerText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#BE123C',
+  },
+  rowActionModalCancel: {
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  rowActionModalCancelText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  quizToolsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  toolIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toolIconBtnActive: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+  },
+  toolIconText: {
+    fontSize: 14,
+    color: nihongoTheme.colors.textPrimary,
+  },
+  toolIconTextActive: {
+    color: '#1E7E58',
+  },
+  timerBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 28,
+    paddingHorizontal: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: 'rgba(255,255,255,0.9)',
+  },
+  timerIcon: {
+    fontSize: 12,
+  },
+  timerInput: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    backgroundColor: 'transparent',
+    textAlign: 'center',
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#334155',
+    paddingVertical: 0,
+  },
+  timerUnit: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  quizModeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 999,
+    padding: 2,
+    gap: 2,
+  },
   quizModeChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: nihongoTheme.radius.pill,
-    backgroundColor: nihongoTheme.colors.chipNeutralBg,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'transparent',
   },
   quizModeChipActive: {
-    backgroundColor: nihongoTheme.colors.accent,
+    backgroundColor: '#1E7E58',
   },
   quizModeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: nihongoTheme.colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
   },
   quizModeTextActive: {
     color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  quizHintPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  quizHintPillText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  quizAudioCircleBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quizPromptCenter: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    gap: 8,
+  },
+  quizDirectionHint: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#94A3B8',
+    textAlign: 'center',
+  },
+  quizPromptJp: {
+    fontSize: 48,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+  },
+  quizPromptVi: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+    paddingHorizontal: 8,
   },
   hintSlot: {
     height: 42,
@@ -2972,16 +3569,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: nihongoTheme.colors.accentSoft,
-    borderRadius: nihongoTheme.radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
   },
   hintText: {
     flexShrink: 1,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
-    color: nihongoTheme.colors.accentHover,
+    color: '#92400E',
   },
   quizPromptLabel: {
     fontSize: 13,
@@ -2989,15 +3588,33 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   quizInputOutside: {
-    backgroundColor: nihongoTheme.colors.surface,
-    borderWidth: 1.5,
-    borderColor: nihongoTheme.colors.accentBorder,
-    borderRadius: nihongoTheme.radius.button,
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.98)',
+    borderRadius: 16,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
+    paddingVertical: 13,
+    fontSize: 15,
+    fontWeight: '600',
     textAlign: 'center',
-    color: nihongoTheme.colors.textPrimary,
+    color: '#1E293B',
+    ...nihongoTheme.shadow.card,
+  },
+  quizSubmitBtn: {
+    backgroundColor: '#1E7E58',
+    borderRadius: 16,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...nihongoTheme.shadow.card,
+  },
+  quizSubmitBtnNext: {
+    backgroundColor: '#1E293B',
+  },
+  quizSubmitBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
   },
   input: {
     backgroundColor: nihongoTheme.colors.surfaceSubtle,
@@ -3076,20 +3693,116 @@ const styles = StyleSheet.create({
   list: {
     gap: 10,
   },
-  wordCard: {
-    backgroundColor: nihongoTheme.colors.surface,
-    borderRadius: nihongoTheme.radius.md,
+  libSearchAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  libSearchPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.84)',
     borderWidth: 1,
-    borderColor: nihongoTheme.colors.borderWarm,
-    padding: 14,
+    borderColor: 'rgba(255, 255, 255, 0.92)',
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  libSearchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '500',
+    color: '#1E293B',
+    paddingVertical: 0,
+  },
+  libAddBtn: {
+    backgroundColor: '#1E7E58',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  libAddBtnText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  libAddMenu: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 6,
+    gap: 2,
+    ...nihongoTheme.shadow.card,
+  },
+  libAddMenuItem: {
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  libAddMenuText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  libSpeakerBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#ECFDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  libMoreBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  libRowMenu: {
+    position: 'absolute',
+    right: 12,
+    top: 46,
+    zIndex: 20,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 4,
+    minWidth: 112,
+    ...nihongoTheme.shadow.card,
+  },
+  libRowMenuItem: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  libRowMenuText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  wordCard: {
+    backgroundColor: 'rgba(255, 255, 255, 0.88)',
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.94)',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
+    position: 'relative',
     ...nihongoTheme.shadow.card,
   },
   wordLeft: {
-    minWidth: 96,
+    width: 82,
   },
   wordKanji: {
     fontSize: 18,
@@ -3263,6 +3976,13 @@ const styles = StyleSheet.create({
     borderRadius: nihongoTheme.radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 9,
+  },
+  manageFolderBtnCompact: {
+    width: 38,
+    height: 38,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    justifyContent: 'center',
   },
   manageFolderText: {
     fontSize: 12,

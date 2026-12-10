@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { AdminConfirmBanner } from './AdminConfirmModal';
+import { AdminPagination, paginateItems } from './AdminPagination';
 import { adminTheme, formatDateVn, formatVnd } from './admin-theme';
 import {
   adminAdjustUserPointsApi,
@@ -63,6 +64,11 @@ export function AdminUsersTab({ refreshSignal = 0, onInspectSubscription }: Admi
   const [roleFilter, setRoleFilter] = useState<'all' | 'user' | 'admin'>('all');
   const [tierFilter, setTierFilter] = useState<'all' | 'free' | 'plus' | 'pro'>('all');
   const [users, setUsers] = useState<AdminUserRow[]>([]);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, roleFilter, tierFilter]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -223,8 +229,9 @@ export function AdminUsersTab({ refreshSignal = 0, onInspectSubscription }: Admi
         ) : users.length === 0 ? (
           <Text style={styles.emptyText}>Không tìm thấy tài khoản phù hợp.</Text>
         ) : (
-          <View style={styles.listGap}>
-            {users.map((u) => {
+          <>
+            <View style={styles.listGap}>
+              {paginateItems(users, page).pageItems.map((u) => {
               const showLearnerMeta = hasLearnerActivity(u);
               return (
                 <View key={u.id} style={styles.userRow}>
@@ -298,7 +305,13 @@ export function AdminUsersTab({ refreshSignal = 0, onInspectSubscription }: Admi
                 </View>
               );
             })}
-          </View>
+            </View>
+            <AdminPagination
+              page={paginateItems(users, page).safePage}
+              totalItems={users.length}
+              onPageChange={setPage}
+            />
+          </>
         )}
       </View>
 

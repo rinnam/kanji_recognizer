@@ -88,9 +88,12 @@ export default function LookupScreen() {
   // Save to Flashcard modal state
   const [savingWord, setSavingWord] = useState<DictionaryWordEntry | null>(null);
   const [folders, setFolders] = useState<SimpleFolder[]>([]);
+  const [existingVocabId, setExistingVocabId] = useState<string | null>(null);
+  const [existingFolderIds, setExistingFolderIds] = useState<string[]>([]);
   const [loadingFolders, setLoadingFolders] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [modalSuccess, setModalSuccess] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [savingBusy, setSavingBusy] = useState(false);
 
@@ -221,6 +224,9 @@ export default function LookupScreen() {
     setSavingWord(entry);
     setSavedNotice(null);
     setSaveError(null);
+    setModalSuccess(null);
+    setExistingVocabId(null);
+    setExistingFolderIds([]);
     setNewFolderName('');
     setLoadingFolders(true);
     try {
@@ -235,6 +241,16 @@ export default function LookupScreen() {
           .filter((f) => !f.deletedAt)
           .map((f) => ({ id: f.id, name: f.name })),
       );
+      const normalizedWord = entry.word.trim();
+      const normalizedReading = (entry.reading ?? '').trim();
+      const matchedVocab = lib.vocabularies.find(
+        (v) =>
+          !v.deletedAt &&
+          (v.id === entry.id ||
+            (v.word.trim() === normalizedWord && (v.reading ?? '').trim() === normalizedReading)),
+      );
+      setExistingVocabId(matchedVocab?.id ?? null);
+      setExistingFolderIds(matchedVocab?.folderIds ?? []);
     } catch {
       setFolders([]);
       setSaveError('Không tải được danh sách thư mục. Bạn vẫn có thể tạo thư mục mới.');
@@ -256,32 +272,62 @@ export default function LookupScreen() {
     entry: DictionaryWordEntry,
     folder: SimpleFolder,
   ): Promise<boolean> => {
+    if (existingFolderIds.includes(folder.id)) {
+      setSaveError(`Từ "${entry.word}" đã có trong bộ "${folder.name}".`);
+      return false;
+    }
+
     const session = await readAuthSession();
     const base = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
-    const res = await fetch(`${base}/vocabularies`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        word: entry.word,
-        reading: entry.reading || null,
-        meaning: entry.meaningVi,
-        sinoVietnamese: entry.sinoVietnamese ?? null,
-        jlptLevel: resolveJlptLevel(entry.jlpt),
-        folderIds: [folder.id],
-      }),
-    });
-    if (res.status === 409) {
-      setSaveError(`Từ "${entry.word}" đã có trong thư mục "${folder.name}".`);
-      return false;
-    }
-    if (!res.ok) {
-      const msg = await extractApiError(res, `Không thể lưu từ này (HTTP ${res.status}).`);
-      setSaveError(msg);
-      return false;
+
+    let savedId = existingVocabId;
+    let nextFolderIds = Array.from(new Set([...existingFolderIds, folder.id]));
+
+    if (existingVocabId) {
+      const res = await fetch(`${base}/vocabularies/${encodeURIComponent(existingVocabId)}`, {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ folderIds: nextFolderIds }),
+      });
+      if (!res.ok) {
+        const msg = await extractApiError(res, `Không thể thêm vào bộ này (HTTP ${res.status}).`);
+        setSaveError(msg);
+        return false;
+      }
+      const updated = (await res.json()) as { id?: string; folderIds?: string[] };
+      if (updated.id) savedId = updated.id;
+      if (Array.isArray(updated.folderIds)) nextFolderIds = updated.folderIds;
+    } else {
+      const res = await fetch(`${base}/vocabularies`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          word: entry.word,
+          reading: entry.reading || null,
+          meaning: entry.meaningVi,
+          sinoVietnamese: entry.sinoVietnamese ?? null,
+          jlptLevel: resolveJlptLevel(entry.jlpt),
+          folderIds: [folder.id],
+        }),
+      });
+      if (res.status === 409) {
+        setSaveError(`Từ "${entry.word}" đã có trong thư viện. Hãy đóng và mở lại để đồng bộ bộ thẻ.`);
+        return false;
+      }
+      if (!res.ok) {
+        const msg = await extractApiError(res, `Không thể lưu từ này (HTTP ${res.status}).`);
+        setSaveError(msg);
+        return false;
+      }
+      const created = (await res.json()) as { id?: string; folderIds?: string[] };
+      if (created.id) savedId = created.id;
+      nextFolderIds = Array.isArray(created.folderIds) ? created.folderIds : [folder.id];
     }
 
+    setExistingVocabId(savedId);
+    setExistingFolderIds(nextFolderIds);
     setWords((prev) =>
       prev.map((w) => (w.id === entry.id ? { ...w, source: 'library' as const } : w)),
     );
@@ -292,8 +338,8 @@ export default function LookupScreen() {
         .then((fresh) => saveServerCache(endpoint, fresh))
         .catch(() => undefined);
     }
-    setSavedNotice(`Đã lưu "${entry.word}" vào thư mục "${folder.name}".`);
-    setSavingWord(null);
+    setModalSuccess(`Đã thêm "${entry.word}" vào bộ "${folder.name}".`);
+    setSavedNotice(`Đã lưu "${entry.word}" vào bộ "${folder.name}".`);
     return true;
   };
 
@@ -301,6 +347,7 @@ export default function LookupScreen() {
     if (!savingWord || savingBusy) return;
     setSavingBusy(true);
     setSaveError(null);
+    setModalSuccess(null);
     try {
       await persistWordToFolder(savingWord, folder);
     } catch {
@@ -319,6 +366,7 @@ export default function LookupScreen() {
     }
     setSavingBusy(true);
     setSaveError(null);
+    setModalSuccess(null);
     try {
       const existing = folders.find((f) => f.name.trim().toLowerCase() === name.toLowerCase());
       let targetFolder = existing;
@@ -503,11 +551,11 @@ export default function LookupScreen() {
                     >
                       <Text style={styles.iconActionText}>Nghe phát âm</Text>
                     </Pressable>
-                    {item.source !== 'library' ? (
-                      <Pressable style={styles.saveActionBtn} onPress={() => void openSaveModal(item)}>
-                        <Text style={styles.saveActionText}>+ Lưu Flashcard</Text>
-                      </Pressable>
-                    ) : null}
+                    <Pressable style={styles.saveActionBtn} onPress={() => void openSaveModal(item)}>
+                      <Text style={styles.saveActionText}>
+                        {item.source === 'library' ? '+ Lưu thêm bộ' : '+ Lưu Flashcard'}
+                      </Text>
+                    </Pressable>
                   </View>
                 </View>
               </View>
@@ -596,6 +644,11 @@ export default function LookupScreen() {
                 <Text style={styles.modalErrorText}>{saveError}</Text>
               </View>
             ) : null}
+            {modalSuccess ? (
+              <View style={styles.modalSuccessBox}>
+                <Text style={styles.modalSuccessText}>{modalSuccess}</Text>
+              </View>
+            ) : null}
 
             {loadingFolders ? (
               <View style={styles.modalLoadingRow}>
@@ -641,16 +694,44 @@ export default function LookupScreen() {
               <View style={styles.emptyFolderFlow}>
                 <Text style={styles.modalHint}>Chọn thư mục để lưu:</Text>
                 <ScrollView style={styles.folderList}>
-                  {folders.map((f) => (
-                    <Pressable
-                      key={f.id}
-                      style={[styles.folderOption, savingBusy && styles.btnDisabled]}
-                      disabled={savingBusy}
-                      onPress={() => void handleSaveToFolder(f)}
-                    >
-                      <Text style={styles.folderOptionText}>{f.name}</Text>
-                    </Pressable>
-                  ))}
+                  {folders.map((f) => {
+                    const alreadySaved = existingFolderIds.includes(f.id);
+                    return (
+                      <Pressable
+                        key={f.id}
+                        style={[
+                          styles.folderOption,
+                          alreadySaved && styles.folderOptionExisting,
+                          savingBusy && !alreadySaved && styles.btnDisabled,
+                        ]}
+                        disabled={savingBusy || alreadySaved}
+                        onPress={() => void handleSaveToFolder(f)}
+                      >
+                        <Text
+                          style={[
+                            styles.folderOptionText,
+                            alreadySaved && styles.folderOptionTextExisting,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {f.name}
+                        </Text>
+                        <View
+                          style={
+                            alreadySaved ? styles.folderStatusSavedBadge : styles.folderStatusAddBadge
+                          }
+                        >
+                          <Text
+                            style={
+                              alreadySaved ? styles.folderStatusSavedText : styles.folderStatusAddText
+                            }
+                          >
+                            {alreadySaved ? '✓ Đã có' : '+ Thêm'}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
                 </ScrollView>
                 <View style={styles.createFolderRow}>
                   <TextInput
@@ -1102,6 +1183,18 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: nihongoTheme.colors.dangerText,
   },
+  modalSuccessBox: {
+    backgroundColor: nihongoTheme.colors.successBg,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.successBorder,
+    borderRadius: nihongoTheme.radius.md,
+    padding: 10,
+  },
+  modalSuccessText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: nihongoTheme.colors.successText,
+  },
   modalLoadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1158,6 +1251,10 @@ const styles = StyleSheet.create({
     maxHeight: 240,
   },
   folderOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
     paddingVertical: 11,
     paddingHorizontal: 12,
     borderRadius: nihongoTheme.radius.md,
@@ -1166,9 +1263,43 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     backgroundColor: nihongoTheme.colors.surfaceSubtle,
   },
+  folderOptionExisting: {
+    backgroundColor: nihongoTheme.colors.successBg,
+    borderColor: nihongoTheme.colors.successBorder,
+  },
   folderOptionText: {
+    flex: 1,
     fontSize: 14,
     fontWeight: '700',
     color: nihongoTheme.colors.textPrimary,
+  },
+  folderOptionTextExisting: {
+    color: nihongoTheme.colors.successText,
+  },
+  folderStatusSavedBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.successBorder,
+  },
+  folderStatusSavedText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: nihongoTheme.colors.successText,
+  },
+  folderStatusAddBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: nihongoTheme.colors.accentSoft,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.accentBorder,
+  },
+  folderStatusAddText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: nihongoTheme.colors.accent,
   },
 });

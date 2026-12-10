@@ -1077,8 +1077,6 @@ export async function initiateCheckoutOrder(
   const amountVnd =
     input.billingCycle === 'yearly' ? plan.yearlyPriceVnd : plan.monthlyPriceVnd;
   const durationDays = input.billingCycle === 'yearly' ? 365 : 30;
-  const orderId = `order_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-  const orderCode = `KS-ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
   const now = new Date();
 
   const existingSub = await pool.query<{
@@ -1099,7 +1097,114 @@ export async function initiateCheckoutOrder(
     prev.expires_at.getUTCFullYear() < 2090;
   const baseDate = isSameActiveFinite && prev?.expires_at ? prev.expires_at : now;
   const expiresAtPreview = new Date(baseDate.getTime() + durationDays * 86_400_000);
-  const paymentHoldUntil = new Date(now.getTime() + 15 * 60_000);
+
+  const sepayAcc = (process.env.SEPAY_ACCOUNT_NUMBER ?? '').trim();
+  const sepayBankCode = (process.env.SEPAY_BANK_CODE ?? '').trim();
+  const sepayBankName = (process.env.SEPAY_BANK_NAME ?? '').trim() || sepayBankCode || 'Vietcombank (VCB)';
+  const sepayHolder = (process.env.SEPAY_ACCOUNT_HOLDER ?? '').trim() || 'KANJI SMART EDUCATION';
+  const sepayEnabled = Boolean(sepayAcc && sepayBankCode);
+
+  const buildOrderResponse = (
+    id: string,
+    code: string,
+    createdAt: Date,
+  ) => {
+    const transferContent = `KANJISMART ${code}`;
+    const qrUrl = sepayEnabled
+      ? `https://qr.sepay.vn/img?acc=${encodeURIComponent(sepayAcc)}&bank=${encodeURIComponent(sepayBankCode)}&amount=${amountVnd}&des=${encodeURIComponent(transferContent)}`
+      : null;
+    const paymentHoldUntil = new Date(createdAt.getTime() + 15 * 60_000);
+    return {
+      id,
+      orderCode: code,
+      tier: input.tier,
+      planName: plan.name,
+      billingCycle: input.billingCycle,
+      durationDays,
+      amountVnd,
+      provider: input.provider,
+      status: 'pending' as const,
+      transferContent,
+      bankName: sepayEnabled ? sepayBankName : 'Vietcombank (VCB)',
+      accountNumber: sepayEnabled ? sepayAcc : '1028 6688 9999',
+      accountHolder: sepayHolder,
+      qrUrl,
+      sepayEnabled,
+      expiresAtPreview: expiresAtPreview.toISOString(),
+      paymentHoldUntil: paymentHoldUntil.toISOString(),
+      createdAt: createdAt.toISOString(),
+    };
+  };
+
+  // 1) Expire stale pending orders older than 15 minutes
+  await pool.query(
+    `UPDATE payment_orders
+     SET deleted_at = now(), updated_at = now()
+     WHERE user_id = $1 AND status = 'pending' AND deleted_at IS NULL
+       AND created_at <= now() - interval '15 minutes'`,
+    [userId],
+  );
+
+  // 2) Reuse existing active pending order if same tier, cycle, provider & amount
+  const activePendingRes = await pool.query<{
+    id: string;
+    order_code: string;
+    tier: string;
+    billing_cycle: string;
+    provider: string;
+    amount_vnd: number;
+    created_at: Date;
+  }>(
+    `SELECT id, order_code, tier, billing_cycle, provider, amount_vnd, created_at
+     FROM payment_orders
+     WHERE user_id = $1 AND status = 'pending' AND deleted_at IS NULL
+     ORDER BY created_at DESC`,
+    [userId],
+  );
+
+  const latestPending = activePendingRes.rows[0];
+  if (
+    latestPending &&
+    latestPending.tier === input.tier &&
+    latestPending.billing_cycle === input.billingCycle &&
+    latestPending.provider === input.provider &&
+    Number(latestPending.amount_vnd) === amountVnd
+  ) {
+    return buildOrderResponse(
+      latestPending.id,
+      latestPending.order_code,
+      new Date(latestPending.created_at),
+    );
+  }
+
+  // 3) Anti-spam rate limit: max 8 unpaid order creations per hour per user
+  const rateRes = await pool.query<{ cnt: number }>(
+    `SELECT count(*)::int AS cnt
+     FROM payment_orders
+     WHERE user_id = $1 AND status != 'paid'
+       AND created_at > now() - interval '1 hour'`,
+    [userId],
+  );
+  if ((rateRes.rows[0]?.cnt ?? 0) >= 8) {
+    throw new MembershipHttpError(
+      429,
+      'CHECKOUT_RATE_LIMITED',
+      'Bạn đã tạo quá nhiều đơn chưa thanh toán. Vui lòng thử lại sau ít phút.',
+    );
+  }
+
+  // 4) Replace any older active pending orders before creating the new one
+  if (activePendingRes.rows.length > 0) {
+    await pool.query(
+      `UPDATE payment_orders
+       SET deleted_at = now(), updated_at = now()
+       WHERE user_id = $1 AND status = 'pending' AND deleted_at IS NULL`,
+      [userId],
+    );
+  }
+
+  const orderId = `order_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const orderCode = `KS-ORD-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
   await pool.query(
     `INSERT INTO payment_orders
@@ -1117,36 +1222,7 @@ export async function initiateCheckoutOrder(
     ],
   );
 
-  const sepayAcc = (process.env.SEPAY_ACCOUNT_NUMBER ?? '').trim();
-  const sepayBankCode = (process.env.SEPAY_BANK_CODE ?? '').trim();
-  const sepayBankName = (process.env.SEPAY_BANK_NAME ?? '').trim() || sepayBankCode || 'Vietcombank (VCB)';
-  const sepayHolder = (process.env.SEPAY_ACCOUNT_HOLDER ?? '').trim() || 'KANJI SMART EDUCATION';
-  const sepayEnabled = Boolean(sepayAcc && sepayBankCode);
-  const transferContent = `KANJISMART ${orderCode}`;
-  const qrUrl = sepayEnabled
-    ? `https://qr.sepay.vn/img?acc=${encodeURIComponent(sepayAcc)}&bank=${encodeURIComponent(sepayBankCode)}&amount=${amountVnd}&des=${encodeURIComponent(transferContent)}`
-    : null;
-
-  return {
-    id: orderId,
-    orderCode,
-    tier: input.tier,
-    planName: plan.name,
-    billingCycle: input.billingCycle,
-    durationDays,
-    amountVnd,
-    provider: input.provider,
-    status: 'pending' as const,
-    transferContent,
-    bankName: sepayEnabled ? sepayBankName : 'Vietcombank (VCB)',
-    accountNumber: sepayEnabled ? sepayAcc : '1028 6688 9999',
-    accountHolder: sepayHolder,
-    qrUrl,
-    sepayEnabled,
-    expiresAtPreview: expiresAtPreview.toISOString(),
-    paymentHoldUntil: paymentHoldUntil.toISOString(),
-    createdAt: now.toISOString(),
-  };
+  return buildOrderResponse(orderId, orderCode, now);
 }
 
 async function activatePaidOrderInTx(

@@ -12,6 +12,7 @@ import {
 import { useIsMobilePhone } from '../../utils/device';
 import type { SubscriptionTier } from '../lessons/lessons-api';
 import { AdminConfirmBanner } from './AdminConfirmModal';
+import { AdminPagination, paginateItems } from './AdminPagination';
 import { AdminPlanConfigPanel } from './AdminPlanConfigPanel';
 import { AdminSwitch } from './AdminSwitch';
 import {
@@ -146,6 +147,11 @@ export function AdminSubscriptionsTab({
   const [statusFilter, setStatusFilter] = useState<'all' | SubscriptionStatusKind>('all');
   const [tierFilter, setTierFilter] = useState<'all' | SubscriptionTier>('all');
   const [sortBy, setSortBy] = useState<'expires_asc' | 'started_desc' | 'spent_desc'>('expires_asc');
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [q, statusFilter, tierFilter, sortBy, subView]);
 
   const [data, setData] = useState<AdminSubscriptionsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -564,8 +570,9 @@ export function AdminSubscriptionsTab({
         ) : rows.length === 0 ? (
           <Text style={styles.emptyText}>Không có khách hàng nào khớp bộ lọc.</Text>
         ) : (
-          <View style={styles.listGap}>
-            {rows.map((row) => {
+          <>
+            <View style={styles.listGap}>
+              {paginateItems(rows, page).pageItems.map((row) => {
               const st = formatSubStatusBadge(row);
               const priceStr =
                 row.tier === 'free'
@@ -667,7 +674,13 @@ export function AdminSubscriptionsTab({
                 </View>
               );
             })}
-          </View>
+            </View>
+            <AdminPagination
+              page={paginateItems(rows, page).safePage}
+              totalItems={rows.length}
+              onPageChange={setPage}
+            />
+          </>
         )}
       </View>
 
