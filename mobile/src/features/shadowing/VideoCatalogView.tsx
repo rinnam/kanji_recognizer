@@ -17,10 +17,11 @@ interface VideoCatalogViewProps {
   videos: SampleVideoItem[];
   activeScope: 'all' | 'mine';
   onSelectVideo: (video: SampleVideoItem) => void;
-  onSubmitUrl?: (url: string) => void;
+  onSubmitUrl?: (url: string) => void | Promise<boolean | void>;
   onDeleteVideo?: (video: SampleVideoItem) => void;
   isLoading: boolean;
   loadingVideoId: string | null;
+  preparingVideoIds?: Record<string, boolean>;
   deletingVideoId?: string | null;
   errorMessage: string | null;
 }
@@ -33,6 +34,7 @@ export function VideoCatalogView({
   onDeleteVideo,
   isLoading,
   loadingVideoId,
+  preparingVideoIds = {},
   deletingVideoId = null,
   errorMessage,
 }: VideoCatalogViewProps) {
@@ -41,9 +43,13 @@ export function VideoCatalogView({
   const [urlInput, setUrlInput] = useState('');
   const [urlOpen, setUrlOpen] = useState(false);
 
-  const handleSubmit = () => {
-    if (urlInput.trim() && onSubmitUrl) {
-      onSubmitUrl(urlInput.trim());
+  const handleSubmit = async () => {
+    const trimmed = urlInput.trim();
+    if (!trimmed || !onSubmitUrl) return;
+    const result = await onSubmitUrl(trimmed);
+    if (result !== false) {
+      setUrlInput('');
+      setUrlOpen(false);
     }
   };
 
@@ -78,8 +84,8 @@ export function VideoCatalogView({
             <TextInput
               value={urlInput}
               onChangeText={setUrlInput}
-              onSubmitEditing={handleSubmit}
-              placeholder="Dán URL YouTube để lưu vào Video của tôi & học..."
+              onSubmitEditing={() => void handleSubmit()}
+              placeholder="Dán URL YouTube để thêm vào danh sách..."
               placeholderTextColor={nihongoTheme.colors.textMuted}
               style={styles.textInput}
               autoCapitalize="none"
@@ -89,15 +95,15 @@ export function VideoCatalogView({
             <Pressable
               style={[
                 styles.submitButton,
-                (!urlInput.trim() || isLoading) && styles.submitButtonDisabled,
+                (!urlInput.trim() || loadingVideoId === 'custom') && styles.submitButtonDisabled,
               ]}
-              onPress={handleSubmit}
-              disabled={!urlInput.trim() || isLoading}
+              onPress={() => void handleSubmit()}
+              disabled={!urlInput.trim() || loadingVideoId === 'custom'}
             >
-              {isLoading && loadingVideoId === 'custom' ? (
+              {loadingVideoId === 'custom' ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.submitButtonText}>Lưu &amp; Học ▶</Text>
+                <Text style={styles.submitButtonText}>Thêm video</Text>
               )}
             </Pressable>
           </View>
@@ -120,6 +126,7 @@ export function VideoCatalogView({
           <View style={[styles.grid, isDesktop && styles.gridDesktop]}>
             {videos.map((video) => {
               const isThisLoading = isLoading && loadingVideoId === video.videoId;
+              const isPreparing = Boolean(preparingVideoIds[video.videoId]);
               const isDeleting = deletingVideoId === video.videoId;
               const isUserOwned = video.source === 'user';
 
@@ -130,7 +137,7 @@ export function VideoCatalogView({
                 >
                   <Pressable
                     onPress={() => onSelectVideo(video)}
-                    disabled={isLoading || isDeleting}
+                    disabled={isLoading || isDeleting || isPreparing}
                   >
                     <View style={styles.thumbWrapper}>
                       <Image
@@ -145,7 +152,7 @@ export function VideoCatalogView({
                       ) : null}
 
                       <View style={styles.playOverlay}>
-                        {isThisLoading ? (
+                        {isThisLoading || isPreparing ? (
                           <ActivityIndicator color="#FFFFFF" size="large" />
                         ) : (
                           <View style={styles.playButtonCircle}>
@@ -210,11 +217,20 @@ export function VideoCatalogView({
 
                     <Pressable
                       onPress={() => onSelectVideo(video)}
-                      disabled={isLoading || isDeleting}
+                      disabled={isLoading || isDeleting || isPreparing}
                     >
-                      <Text style={styles.ctaText}>
-                        {isThisLoading ? 'Đang trích xuất phụ đề…' : 'Bắt đầu luyện tập ▶'}
-                      </Text>
+                      {isPreparing ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <ActivityIndicator size="small" color={nihongoTheme.colors.textMuted} />
+                          <Text style={[styles.ctaText, { color: nihongoTheme.colors.textMuted }]}>
+                            Đang chuẩn bị video...
+                          </Text>
+                        </View>
+                      ) : (
+                        <Text style={styles.ctaText}>
+                          {isThisLoading ? 'Đang trích xuất phụ đề…' : 'Bắt đầu luyện tập ▶'}
+                        </Text>
+                      )}
                     </Pressable>
                   </View>
                 </View>

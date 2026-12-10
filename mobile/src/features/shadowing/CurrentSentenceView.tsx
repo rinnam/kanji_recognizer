@@ -14,6 +14,8 @@ interface CurrentSentenceViewProps {
   isLooping: boolean;
   onToggleLoop: () => void;
   showTranslation?: boolean;
+  showFurigana?: boolean;
+  translatingAll?: boolean;
   pretranslatedText?: string;
 }
 
@@ -93,6 +95,8 @@ export function CurrentSentenceView({
   isLooping,
   onToggleLoop,
   showTranslation = true,
+  showFurigana = false,
+  translatingAll = false,
   pretranslatedText,
 }: CurrentSentenceViewProps) {
   const [translation, setTranslation] = useState<string>('');
@@ -109,6 +113,11 @@ export function CurrentSentenceView({
       setTranslating(false);
       return;
     }
+    if (translatingAll) {
+      setTranslation('');
+      setTranslating(true);
+      return;
+    }
     const controller = new AbortController();
     setTranslating(true);
     void translateJapaneseApi(cleanText, controller.signal)
@@ -116,7 +125,7 @@ export function CurrentSentenceView({
       .catch(() => setTranslation(''))
       .finally(() => setTranslating(false));
     return () => controller.abort();
-  }, [line?.text, showTranslation, pretranslatedText]);
+  }, [line?.text, showTranslation, translatingAll, pretranslatedText]);
 
   if (!line) {
     return (
@@ -188,9 +197,11 @@ export function CurrentSentenceView({
                   ]}
                   onPress={() => onSelectToken(token)}
                 >
-                  <Text style={styles.readingText}>
-                    {hasReading ? token.reading : ' '}
-                  </Text>
+                  {showFurigana ? (
+                    <Text style={styles.readingText}>
+                      {hasReading ? token.reading : ' '}
+                    </Text>
+                  ) : null}
                   <Text style={styles.surfaceText}>{token.surface}</Text>
                 </Pressable>
               );
@@ -199,7 +210,9 @@ export function CurrentSentenceView({
             <Text style={styles.rawText}>{line.text}</Text>
           )}
         </View>
-        {showTranslation && translation ? (
+        {showTranslation && (translatingAll || translating) && !translation ? (
+          <Text style={styles.translationPendingText}>Đang chuẩn bị bản dịch...</Text>
+        ) : showTranslation && translation ? (
           <Text style={styles.translationText}>{translation}</Text>
         ) : null}
       </View>
@@ -295,41 +308,51 @@ const styles = StyleSheet.create({
   },
   tokenItem: {
     alignItems: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
     paddingVertical: 2,
-    borderBottomWidth: 3,
+    borderBottomWidth: 2.5,
     borderRadius: 6,
     maxWidth: '100%',
     flexShrink: 1,
   },
   readingText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
     color: nihongoTheme.colors.accent,
-    lineHeight: 14,
-    minHeight: 14,
+    lineHeight: 13,
+    minHeight: 13,
   },
   surfaceText: {
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: '700',
     color: nihongoTheme.colors.textPrimary,
-    lineHeight: 28,
+    lineHeight: 24,
   },
   translationText: {
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
     borderTopColor: nihongoTheme.colors.borderWarm,
-    fontSize: 14,
+    fontSize: 13,
     fontStyle: 'italic',
     color: nihongoTheme.colors.textSecondary,
-    lineHeight: 20,
+    lineHeight: 19,
+  },
+  translationPendingText: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: nihongoTheme.colors.borderWarm,
+    fontSize: 13,
+    fontStyle: 'italic',
+    color: nihongoTheme.colors.textMuted,
+    lineHeight: 19,
   },
   rawText: {
-    fontSize: 20,
+    fontSize: 17,
     fontWeight: '700',
     color: nihongoTheme.colors.textPrimary,
-    lineHeight: 28,
+    lineHeight: 24,
   },
   emptyTitle: {
     fontSize: 16,

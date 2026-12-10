@@ -33,7 +33,7 @@ export default function RegisterScreen() {
     setBusy(true);
     try {
       await registerApi(trimmedEmail, password, trimmedName);
-      router.replace('/app');
+      router.replace('/onboarding');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đăng ký thất bại.');
     } finally {

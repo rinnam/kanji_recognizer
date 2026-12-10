@@ -31,6 +31,7 @@ import {
   type SubscriptionTier,
 } from '../lessons/lessons-api';
 import { AdminConfirmModal } from './AdminConfirmModal';
+import { AdminPagination, paginateItems } from './AdminPagination';
 import { adminTheme, downloadCsvFile } from './admin-theme';
 import {
   addAdminLessonItem,
@@ -169,6 +170,11 @@ export function AdminLessonsTab({ refreshSignal = 0 }: AdminLessonsTabProps) {
   const [debouncedQ, setDebouncedQ] = useState('');
 
   const [lessons, setLessons] = useState<AdminLessonDto[]>([]);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setPage(1);
+  }, [levelFilter, statusFilter, debouncedQ]);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -1124,49 +1130,56 @@ export function AdminLessonsTab({ refreshSignal = 0 }: AdminLessonsTabProps) {
                 : 'Chưa có bài học nào. Hãy bấm "+ Tạo bài học mới".'}
             </Text>
           ) : (
-            <View style={styles.listGap}>
-              {lessons.map((l) => (
-                <View key={l.id} style={styles.lessonRow}>
-                  <View style={styles.itemLeft}>
-                    <View style={styles.badgeRow}>
-                      <View style={styles.levelBadge}>
-                        <Text style={styles.levelBadgeText}>{l.jlptLevel}</Text>
-                      </View>
-                      <View style={styles.neutralBadge}>
-                        <Text style={styles.neutralBadgeText}>{l.category}</Text>
-                      </View>
-                      <View style={styles.tierBadge}>
-                        <Text style={styles.tierBadgeText}>
-                          {l.accessTier === 'free' ? 'Miễn phí' : l.accessTier.toUpperCase()}
-                        </Text>
-                      </View>
-                      {l.status === 'draft' ? (
-                        <View style={styles.draftBadge}>
-                          <Text style={styles.draftBadgeText}>Nháp</Text>
+            <>
+              <View style={styles.listGap}>
+                {paginateItems(lessons, page).pageItems.map((l) => (
+                  <View key={l.id} style={styles.lessonRow}>
+                    <View style={styles.itemLeft}>
+                      <View style={styles.badgeRow}>
+                        <View style={styles.levelBadge}>
+                          <Text style={styles.levelBadgeText}>{l.jlptLevel}</Text>
                         </View>
-                      ) : null}
+                        <View style={styles.neutralBadge}>
+                          <Text style={styles.neutralBadgeText}>{l.category}</Text>
+                        </View>
+                        <View style={styles.tierBadge}>
+                          <Text style={styles.tierBadgeText}>
+                            {l.accessTier === 'free' ? 'Miễn phí' : l.accessTier.toUpperCase()}
+                          </Text>
+                        </View>
+                        {l.status === 'draft' ? (
+                          <View style={styles.draftBadge}>
+                            <Text style={styles.draftBadgeText}>Nháp</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={styles.itemTitle}>{l.title}</Text>
+                      <Text style={styles.itemSub}>
+                        {l.itemCount} từ vựng · {l.materialCount} tài liệu
+                      </Text>
                     </View>
-                    <Text style={styles.itemTitle}>{l.title}</Text>
-                    <Text style={styles.itemSub}>
-                      {l.itemCount} từ vựng · {l.materialCount} tài liệu
-                    </Text>
+                    <View style={styles.rowActions}>
+                      <Pressable style={styles.outlineBtn} onPress={() => void loadDetail(l.id, true)}>
+                        <Text style={styles.outlineBtnText}>Nội dung</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Xóa bài học ${l.title}`}
+                        style={styles.dangerIconBtn}
+                        onPress={() => setConfirmTarget({ kind: 'lesson', lesson: l })}
+                      >
+                        <TrashIcon size={15} color={adminTheme.colors.dangerText} />
+                      </Pressable>
+                    </View>
                   </View>
-                  <View style={styles.rowActions}>
-                    <Pressable style={styles.outlineBtn} onPress={() => void loadDetail(l.id, true)}>
-                      <Text style={styles.outlineBtnText}>Nội dung</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Xóa bài học ${l.title}`}
-                      style={styles.dangerIconBtn}
-                      onPress={() => setConfirmTarget({ kind: 'lesson', lesson: l })}
-                    >
-                      <TrashIcon size={15} color={adminTheme.colors.dangerText} />
-                    </Pressable>
-                  </View>
-                </View>
-              ))}
-            </View>
+                ))}
+              </View>
+              <AdminPagination
+                page={paginateItems(lessons, page).safePage}
+                totalItems={lessons.length}
+                onPageChange={setPage}
+              />
+            </>
           )}
         </View>
       )}

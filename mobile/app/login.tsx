@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import * as Google from 'expo-auth-session/providers/google';
@@ -14,6 +14,18 @@ if (Platform.OS !== 'web') {
 
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '';
 const GOOGLE_ANDROID_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID?.trim() || '';
+const ANDROID_CLIENT_PREFIX = GOOGLE_ANDROID_CLIENT_ID.replace(/\.apps\.googleusercontent\.com$/i, '');
+const GOOGLE_ANDROID_REDIRECT_URI = ANDROID_CLIENT_PREFIX
+  ? `com.googleusercontent.apps.${ANDROID_CLIENT_PREFIX}:/oauth2redirect/google`
+  : undefined;
+
+function hasWebOAuthTokenInUrl(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  const rawHash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+  const rawSearch = window.location.search.startsWith('?') ? window.location.search.slice(1) : '';
+  const params = new URLSearchParams(rawHash || rawSearch);
+  return Boolean(params.get('id_token') || params.get('access_token'));
+}
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -21,10 +33,14 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleRedirecting, setGoogleRedirecting] = useState<boolean>(() => hasWebOAuthTokenInUrl());
 
   const [googleRequest, googleResponse, promptGoogleLogin] = Google.useAuthRequest({
     webClientId: GOOGLE_WEB_CLIENT_ID || 'unconfigured',
     ...(GOOGLE_ANDROID_CLIENT_ID ? { androidClientId: GOOGLE_ANDROID_CLIENT_ID } : {}),
+    ...(Platform.OS === 'android' && GOOGLE_ANDROID_REDIRECT_URI
+      ? { redirectUri: GOOGLE_ANDROID_REDIRECT_URI }
+      : {}),
   });
 
   // Web: bắt token từ URL hash khi Google redirect quay lại /login
@@ -43,21 +59,22 @@ export default function LoginScreen() {
     window.history.replaceState(null, '', window.location.pathname);
 
     if (oauthError) {
+      setGoogleRedirecting(false);
       setError(`Đăng nhập Google thất bại: ${oauthError}`);
       return;
     }
 
     setError(null);
     setBusy(true);
+    setGoogleRedirecting(true);
     void googleLoginApi({ idToken, accessToken })
-      .then(() => {
-        router.replace('/app');
+      .then((session) => {
+        router.replace(session.isNewUser ? '/onboarding' : '/app');
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
-      })
-      .finally(() => {
+        setGoogleRedirecting(false);
         setBusy(false);
+        setError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
       });
   }, [router]);
 
@@ -83,8 +100,8 @@ export default function LoginScreen() {
     setError(null);
     setBusy(true);
     void googleLoginApi({ idToken, accessToken })
-      .then(() => {
-        router.replace('/app');
+      .then((session) => {
+        router.replace(session.isNewUser ? '/onboarding' : '/app');
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Đăng nhập Google thất bại.');
@@ -147,6 +164,19 @@ export default function LoginScreen() {
       setBusy(false);
     }
   };
+
+  if (googleRedirecting) {
+    return (
+      <AppShell scroll contentStyle={styles.centerShell}>
+        <View style={[styles.card, styles.redirectCard]}>
+          <ShibaAvatar size={54} />
+          <ActivityIndicator color={nihongoTheme.colors.accent} size="large" />
+          <Text style={styles.redirectTitle}>Đang đăng nhập Google…</Text>
+          <Text style={styles.subtitle}>Vui lòng đợi trong giây lát</Text>
+        </View>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell scroll contentStyle={styles.centerShell}>
@@ -310,5 +340,15 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.accentHover,
     fontWeight: '700',
     fontSize: 13,
+  },
+  redirectCard: {
+    alignItems: 'center',
+    paddingVertical: 32,
+    gap: 14,
+  },
+  redirectTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: nihongoTheme.colors.textPrimary,
   },
 });

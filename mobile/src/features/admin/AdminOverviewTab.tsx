@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useIsMobilePhone } from '../../utils/device';
 import { AdminConfirmModal } from './AdminConfirmModal';
+import { AdminPagination, paginateItems } from './AdminPagination';
 import { adminTheme, downloadCsvFile, formatDateTimeVn, formatVnd } from './admin-theme';
 import {
   createAdminManualOrder,
@@ -68,6 +69,11 @@ export function AdminOverviewTab({ refreshSignal = 0 }: AdminOverviewTabProps) {
 
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [orders, setOrders] = useState<AdminOrderDto[]>([]);
+  const [ordersPage, setOrdersPage] = useState(1);
+
+  useEffect(() => {
+    setOrdersPage(1);
+  }, [kind, orderStatus, orderQuery]);
   const [totalOrders, setTotalOrders] = useState(0);
   const [planPrices, setPlanPrices] = useState(DEFAULT_PLAN_PRICES);
   const [loading, setLoading] = useState(true);
@@ -436,8 +442,9 @@ export function AdminOverviewTab({ refreshSignal = 0 }: AdminOverviewTabProps) {
             {orders.length === 0 ? (
               <Text style={styles.emptyText}>Chưa có đơn hàng nào khớp bộ lọc.</Text>
             ) : (
-              <View style={styles.listGap}>
-                {orders.map((ord) => {
+              <>
+                <View style={styles.listGap}>
+                  {paginateItems(orders, ordersPage).pageItems.map((ord) => {
                   const st = ORDER_STATUS_META[ord.status];
                   return (
                     <View key={ord.id} style={styles.orderRow}>
@@ -489,7 +496,13 @@ export function AdminOverviewTab({ refreshSignal = 0 }: AdminOverviewTabProps) {
                     </View>
                   );
                 })}
-              </View>
+                </View>
+                <AdminPagination
+                  page={paginateItems(orders, ordersPage).safePage}
+                  totalItems={orders.length}
+                  onPageChange={setOrdersPage}
+                />
+              </>
             )}
           </View>
 

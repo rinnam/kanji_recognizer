@@ -3,6 +3,7 @@ import { pool } from '../config/database.js';
 import { fetchVideoTranscript } from '../services/transcript.service.js';
 import { tokenizeText } from '../services/tokenizer.service.js';
 import { recognizeKanjiStrokes } from '../services/kanji-recognizer.service.js';
+import { callGeminiJson } from '../services/gemini-client.js';
 import { analyzeBodySchema, transcriptQuerySchema } from '../validators/transcript.js';
 
 export async function getTranscript(req: FastifyRequest, reply: FastifyReply): Promise<void> {
@@ -127,13 +128,43 @@ async function saveTranslationsToDb(entries: Array<[string, string]>): Promise<v
   }
 }
 
-async function callGoogleTranslateJaToVi(text: string): Promise<string | null> {
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=ja&tl=vi&dt=t&q=${encodeURIComponent(text)}`;
-  const resp = await fetch(url, { signal: AbortSignal.timeout(8000) });
-  if (!resp.ok) return null;
-  const data = (await resp.json()) as unknown[];
-  const segments = Array.isArray(data[0]) ? (data[0] as unknown[][]) : [];
-  return segments.map((s) => (typeof s[0] === 'string' ? s[0] : '')).join('').trim();
+const SHADOWING_TRANSLATE_MODELS = [
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
+  'gemini-3.6-flash',
+] as const;
+const TRANSLATE_BATCH_SIZE = 40;
+
+async function translateLinesWithGemini(lines: string[]): Promise<string[]> {
+  if (lines.length === 0) return [];
+  const numberedLines = lines
+    .map((line, idx) => `${idx}: ${line.replace(/\r?\n/g, ' ').trim()}`)
+    .join('\n');
+
+  const prompt = [
+    'Bạn là chuyên gia dịch phụ đề tiếng Nhật sang tiếng Việt tự nhiên cho người học shadowing.',
+    'Dưới đây là các dòng phụ đề nối tiếp nhau trong một video (có đánh số thứ tự).',
+    'Hãy đọc toàn bộ ngữ cảnh các dòng liền kề để hiểu đúng chủ ngữ, đại từ, thì và mạch ý tổng thể (kể cả khi một câu dài bị ngắt qua nhiều dòng).',
+    `Trả về JSON object có dạng {"translations": [...]} với mảng "translations" chứa ĐÚNG ${lines.length} chuỗi tiếng Việt tương ứng 1-1 theo thứ tự từ 0 đến ${lines.length - 1}. Không gộp dòng, không bỏ dòng, không thêm giải thích.`,
+    '',
+    'Danh sách dòng tiếng Nhật:',
+    numberedLines,
+  ].join('\n');
+
+  const res = await callGeminiJson<{ translations?: unknown }>(
+    [{ text: prompt }],
+    {
+      models: SHADOWING_TRANSLATE_MODELS,
+      temperature: 0.2,
+      maxOutputTokens: 4096,
+      timeoutMs: 25000,
+    },
+  );
+
+  if (!Array.isArray(res.translations)) {
+    throw new Error('Gemini translation response missing translations array');
+  }
+  return res.translations.map((item) => (typeof item === 'string' ? item.trim() : ''));
 }
 
 export async function translateSentence(
@@ -154,15 +185,16 @@ export async function translateSentence(
     return reply.send({ translation: dbCached[text] });
   }
   try {
-    const translation = await callGoogleTranslateJaToVi(text);
-    if (translation === null) {
-      return reply.status(502).send({ message: 'Không gọi được dịch vụ dịch.' });
+    const [translation] = await translateLinesWithGemini([text]);
+    if (!translation) {
+      return reply.status(502).send({ message: 'Không nhận được kết quả dịch từ Gemini.' });
     }
     translationCache.set(text, translation);
     await saveTranslationsToDb([[text, translation]]);
     return reply.send({ translation });
-  } catch {
-    return reply.status(502).send({ message: 'Lỗi kết nối dịch tiếng Việt.' });
+  } catch (err) {
+    console.warn('[TranslateSentence] Gemini failed:', err);
+    return reply.status(502).send({ message: 'Lỗi kết nối dịch tiếng Việt (Gemini).' });
   }
 }
 
@@ -203,54 +235,39 @@ export async function translateSentencesBatch(
     }
   }
 
-  // Group missing lines into URL-safe chunks to minimize requests and avoid rate limits
   const chunks: string[][] = [];
-  let currentChunk: string[] = [];
-  let currentEncodedLen = 0;
-
-  for (const text of missing) {
-    const sanitized = text.replace(/\r?\n/g, ' ');
-    const encodedLen = encodeURIComponent(sanitized).length + 3;
-    if (currentChunk.length >= 15 || (currentChunk.length > 0 && currentEncodedLen + encodedLen > 1500)) {
-      chunks.push(currentChunk);
-      currentChunk = [];
-      currentEncodedLen = 0;
-    }
-    currentChunk.push(text);
-    currentEncodedLen += encodedLen;
+  for (let i = 0; i < missing.length; i += TRANSLATE_BATCH_SIZE) {
+    chunks.push(missing.slice(i, i + TRANSLATE_BATCH_SIZE));
   }
-  if (currentChunk.length > 0) chunks.push(currentChunk);
 
   const newlyTranslated: Array<[string, string]> = [];
 
   for (const chunk of chunks) {
     try {
-      const joined = chunk.map((t) => t.replace(/\r?\n/g, ' ')).join('\n');
-      const translatedBlock = await callGoogleTranslateJaToVi(joined);
-      if (translatedBlock !== null) {
-        const splitLines = translatedBlock.split('\n').map((s) => s.trim());
-        if (splitLines.length === chunk.length) {
-          chunk.forEach((orig, idx) => {
-            const vi = splitLines[idx] ?? '';
-            if (vi) {
-              translationCache.set(orig, vi);
-              newlyTranslated.push([orig, vi]);
-            }
-            translations[orig] = vi;
-          });
-          continue;
-        }
+      const translatedLines = await translateLinesWithGemini(chunk);
+      if (translatedLines.length === chunk.length) {
+        chunk.forEach((orig, idx) => {
+          const vi = translatedLines[idx] ?? '';
+          if (vi) {
+            translationCache.set(orig, vi);
+            newlyTranslated.push([orig, vi]);
+          }
+          translations[orig] = vi;
+        });
+        continue;
       }
+
       // Fallback: translate individually if line count mismatched
       for (const orig of chunk) {
-        const vi = (await callGoogleTranslateJaToVi(orig)) ?? '';
+        const [vi = ''] = await translateLinesWithGemini([orig]).catch(() => ['']);
         if (vi) {
           translationCache.set(orig, vi);
           newlyTranslated.push([orig, vi]);
         }
         translations[orig] = vi;
       }
-    } catch {
+    } catch (err) {
+      console.warn('[TranslateBatch] Gemini chunk failed:', err);
       // Skip failed chunk so partial results still return cleanly
     }
   }

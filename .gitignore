@@ -54,3 +54,7 @@ test_module/
 # Uploaded study materials
 backend/uploads/
 .neon
+
+.expo/
+mobile/@rinnam__kanji-smart_OLD_1.jks
+mobile/@rinnam__kanji-smart.jks

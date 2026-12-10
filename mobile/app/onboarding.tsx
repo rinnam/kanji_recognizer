@@ -57,8 +57,11 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <AppShell>
-      <TopHeader mode="subpage" title="Thiết lập lộ trình" subtitle={`Bước ${step}/3`} />
+    <AppShell scroll contentStyle={styles.centerShell}>
+      <View style={styles.headerBlock}>
+        <Text style={styles.pageTitle}>Thiết lập lộ trình học</Text>
+        <Text style={styles.pageSubtitle}>Bước {step}/3 · Chọn mục tiêu phù hợp với bạn</Text>
+      </View>
 
       {/* Stepper */}
       <View style={styles.stepper}>
@@ -181,14 +184,40 @@ export default function OnboardingScreen() {
 }
 
 const styles = StyleSheet.create({
+  centerShell: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    paddingTop: 28,
+    paddingBottom: 40,
+  },
+  headerBlock: {
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 20,
+  },
+  pageTitle: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: nihongoTheme.colors.textPrimary,
+  },
+  pageSubtitle: {
+    fontSize: 13,
+    color: nihongoTheme.colors.textSecondary,
+    fontWeight: '600',
+  },
   stepper: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: 16,
+    justifyContent: 'center',
+    gap: 28,
+    width: '100%',
+    alignSelf: 'center',
+    marginBottom: 20,
   },
   stepItem: {
     alignItems: 'center',
     gap: 6,
+    minWidth: 72,
   },
   stepCircle: {
     width: 30,
@@ -222,8 +251,8 @@ const styles = StyleSheet.create({
     borderRadius: nihongoTheme.radius.card,
     borderWidth: 1,
     borderColor: nihongoTheme.colors.borderWarm,
-    padding: 18,
-    gap: 10,
+    padding: 24,
+    gap: 12,
     ...nihongoTheme.shadow.card,
   },
   cardTitle: {

@@ -24,7 +24,15 @@ export function TranscriptListView({
   translatingAll = false,
 }: TranscriptListViewProps) {
   const [search, setSearch] = useState('');
-  const itemRefs = useRef<Record<number, any>>({});
+  const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const containerHeightRef = useRef<number>(0);
+  const itemLayoutsRef = useRef<Record<number, { y: number; height: number }>>({});
+
+  const isTranslationReady =
+    showTranslation &&
+    !translatingAll &&
+    lines.length > 0 &&
+    lines.every((l) => !l.text.trim() || translations?.[l.text.trim()] !== undefined);
 
   const filteredLines = search.trim()
     ? lines
@@ -33,12 +41,14 @@ export function TranscriptListView({
     : lines.map((line, idx) => ({ ...line, originalIndex: idx }));
 
   useEffect(() => {
-    if (activeIndex >= 0 && itemRefs.current[activeIndex]) {
-      const el = itemRefs.current[activeIndex];
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
-    }
+    if (activeIndex < 0) return;
+    const layout = itemLayoutsRef.current[activeIndex];
+    const containerHeight = containerHeightRef.current;
+    if (!layout || containerHeight <= 0) return;
+
+    // Keep the active line around 1/3 from the top (2/3 from the bottom)
+    const targetY = Math.max(0, layout.y - containerHeight / 3);
+    scrollViewRef.current?.scrollTo({ y: targetY, animated: true });
   }, [activeIndex]);
 
   return (
@@ -59,6 +69,10 @@ export function TranscriptListView({
       </View>
 
       <ScrollView
+        ref={scrollViewRef}
+        onLayout={(e) => {
+          containerHeightRef.current = e.nativeEvent.layout.height;
+        }}
         style={[styles.list, inModal && styles.listInModal]}
         showsVerticalScrollIndicator={true}
         nestedScrollEnabled
@@ -70,8 +84,11 @@ export function TranscriptListView({
             return (
               <View
                 key={line.originalIndex}
-                ref={(node) => {
-                  itemRefs.current[line.originalIndex] = node;
+                onLayout={(e) => {
+                  itemLayoutsRef.current[line.originalIndex] = {
+                    y: e.nativeEvent.layout.y,
+                    height: e.nativeEvent.layout.height,
+                  };
                 }}
                 style={{ width: '100%' }}
               >
@@ -88,7 +105,7 @@ export function TranscriptListView({
                     <Text style={[styles.lineText, isActive && styles.lineTextActive]}>
                       {line.text}
                     </Text>
-                    {showTranslation && translations?.[line.text.trim()] ? (
+                    {isTranslationReady && translations?.[line.text.trim()] ? (
                       <Text style={styles.lineTranslation}>
                         {translations[line.text.trim()]}
                       </Text>

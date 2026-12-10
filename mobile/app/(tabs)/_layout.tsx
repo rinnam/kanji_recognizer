@@ -1,12 +1,14 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 
 export default function TabsLayout() {
   return (
     <Tabs
+      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
-        animation: 'fade',
+        animation: Platform.OS === 'web' ? 'fade' : 'none',
         sceneStyle: { backgroundColor: 'transparent' },
       }}
       tabBar={() => null}

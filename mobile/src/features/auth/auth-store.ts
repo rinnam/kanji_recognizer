@@ -238,7 +238,7 @@ export async function registerApi(email: string, password: string, displayName: 
 export async function googleLoginApi(input: {
   idToken?: string;
   accessToken?: string;
-}): Promise<AuthSession> {
+}): Promise<AuthSession & { isNewUser?: boolean }> {
   const resp = await fetch(`${apiBase()}/auth/google`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -248,6 +248,7 @@ export async function googleLoginApi(input: {
     accessToken?: string;
     user?: AuthUser;
     portal?: AuthPortal;
+    isNewUser?: boolean;
     message?: string;
   };
   if (!resp.ok || !data.accessToken || !data.user) {
@@ -259,7 +260,7 @@ export async function googleLoginApi(input: {
     portal: data.portal ?? 'user',
   };
   await saveAuthSession(session);
-  return session;
+  return { ...session, isNewUser: Boolean(data.isNewUser) };
 }
 
 /** Đồng bộ lại phiên học viên từ máy chủ. */

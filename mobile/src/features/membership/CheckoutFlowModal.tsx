@@ -491,17 +491,31 @@ export function CheckoutFlowModal({
                 >
                   <Text style={styles.cancelText}>← Đổi phương thức</Text>
                 </Pressable>
-                <Pressable
-                  style={styles.confirmBtn}
-                  disabled={busy}
-                  onPress={() => void handleConfirmPaid()}
-                >
-                  {busy ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.confirmText}>Thanh toán ngay</Text>
-                  )}
-                </Pressable>
+                {secondsLeft > 0 ? (
+                  <Pressable
+                    style={styles.confirmBtn}
+                    disabled={busy}
+                    onPress={() => void handleConfirmPaid()}
+                  >
+                    {busy ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.confirmText}>Thanh toán ngay</Text>
+                    )}
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    style={styles.confirmBtn}
+                    disabled={busy}
+                    onPress={() => void handleProceedToQr()}
+                  >
+                    {busy ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.confirmText}>Hết hạn · Tạo mã mới</Text>
+                    )}
+                  </Pressable>
+                )}
               </>
             ) : (
               <Pressable style={styles.confirmBtn} onPress={onClose}>

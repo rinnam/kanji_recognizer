@@ -17,7 +17,9 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_KANJI_API_BASE_URL": "https://kanji-nest-backend.onrender.com/api"
+        "EXPO_PUBLIC_KANJI_API_BASE_URL": "https://kanji-nest-backend.onrender.com/api",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "41334425233-hporrvc9v774m9dh8m7grq7bp7g7utld.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "41334425233-2r93v9idfcfpk2j3k1jg3rquppkovd8f.apps.googleusercontent.com"
       }
     },
     "production": {}
