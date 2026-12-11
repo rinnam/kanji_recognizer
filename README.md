@@ -293,6 +293,27 @@ Each feature directory (`001`–`005`) contains its full Spec Kit suite: `spec.m
 | **Team Contribution & Coordination Log** | CLO4: Git history breakdown (232 commits, PR #1–#10) & feature ownership | [docs/cs2028/TEAM_CONTRIBUTION_LOG.md](docs/cs2028/TEAM_CONTRIBUTION_LOG.md) |
 | **Presentation Slides & Defense Playbook** | CLO4: 16-slide outline, 5-min Demo script, 12 Q&A + interactive HTML deck | [docs/cs2028/PRESENTATION_SLIDES_AND_DEFENSE.md](docs/cs2028/PRESENTATION_SLIDES_AND_DEFENSE.md) · [slides.html](docs/cs2028/slides.html) |
 
+### CS2028 Rubric Evidence Checklist (CLO1–CLO4)
+
+Factual self-audit mapped to the CS2028 syllabus and final project rubric (verified on `main @ f6b1e27`, 2026-12-11):
+
+- **CLO1 — Generative AI Concepts, Limitations, Risks & Responsible AI**
+  - [x] Hybrid Deterministic Core (SM-2, LWW Sync, Kuromoji, KanjiCanvas, RBAC/SePay) separated from Generative AI (Gemini, Whisper) to control hallucination and cost.
+  - [x] Responsible AI, privacy, security scan (`0` hardcoded API keys/DB URLs), and hallucination mitigation documented in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
+- **CLO2 (30%) — Prompt Engineering & Generative AI Tools in SDLC**
+  - [x] 4-layer Context Engineering (`AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `constitution.md` v2.1.0, `PROGRESS.md`, 11 custom skills in `.agents/skills/`).
+  - [x] Multi-layer runtime prompts with role locking, anti-metagaming, STT homophone disambiguation, 5 rubrics (`PREP`/`STAR`/`HORENSO`/`SERVICE`/`MEDICAL`), JSON output mode, thought-token filter, and model waterfall cooldown (`interview.service.ts`, `gemini-client.ts`, `ai-study.service.ts`).
+  - [x] Direct AI usage & 10 commit-backed prompt/bug iterations logged in [docs/cs2028/AI_USAGE_AND_PROMPT_LOG.md](docs/cs2028/AI_USAGE_AND_PROMPT_LOG.md).
+- **CLO3 (35%) — Requirements, Architecture, Verification & Systematic Improvement**
+  - [x] Full requirements & architecture suite: `docs/prd.md`, `MASTER_PLAN.md`, `specs/001`–`005`, 6 ADRs (`docs/adr/0001`–`0006`), `docs/database/schema.sql`, and PlantUML diagrams.
+  - [x] Automated verification passing on `f6b1e27`: `backend` typecheck (`0` errors), `mobile` typecheck (`0` errors), and `backend` Vitest unit suite (`8/8` files, `53/53` tests PASS in `1.06s`), plus 12 System/UAT scenarios.
+  - [x] Systematic critique of AI outputs & transparent Technical Debt / Security Risk Register (`RISK-01`–`RISK-06`) documented in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
+  - [ ] Post-freeze code hardening backlog (`RISK-01`–`RISK-06`: enforce `JWT_SECRET` in `env.ts`/`render.yaml`, restore `test:guard` & expand integration/mobile tests, refactor remaining raw-SQL services and large UI files).
+- **CLO4 (35%) — Product Delivery, Report, Presentation & Teamwork**
+  - [x] Functional cross-platform product (`Web` / `Android` / `iOS`) with production deployment configs (`mobile/vercel.json`, `mobile/eas.json`, `render.yaml`, `neon.ts`).
+  - [x] CS2028 Final Report ([docs/cs2028/FINAL_REPORT_CS2028.md](docs/cs2028/FINAL_REPORT_CS2028.md)), 16-slide interactive deck ([docs/cs2028/slides.html](docs/cs2028/slides.html)), 5-minute demo script, 12 defense Q&As, and transparent Git teamwork breakdown across 232 commits / PR #1–#10 ([docs/cs2028/TEAM_CONTRIBUTION_LOG.md](docs/cs2028/TEAM_CONTRIBUTION_LOG.md)).
+  - [ ] Live oral presentation & panel defense (assessed in class).
+
 ---
 
 ## License
