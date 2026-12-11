@@ -1,0 +1,46 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên\n(Learner)" as User
+actor "Quản trị viên\n(Admin)" as Admin
+actor "Google OAuth" as Google <<External>>
+actor "Gemini AI" as Gemini <<External>>
+actor "Supadata / YouTube" as Supadata <<External>>
+actor "SePay VietQR" as SePay <<External>>
+
+rectangle "Hệ thống Kanji Smart (Web & Android APK)" {
+  usecase "UC01: Đăng ký / Đăng nhập\n& Onboarding lộ trình" as UC1
+  usecase "UC02: Quản lý Thư mục & Từ vựng\n(Đồng bộ Local-First)" as UC2
+  usecase "UC03: Ôn tập Flashcard SRS\n& Typing Quiz" as UC3
+  usecase "UC04: Tra cứu Từ điển, Kanji\n& Học Bài học JLPT" as UC4
+  usecase "UC05: Luyện nghe & Shadowing\nYouTube đồng bộ phụ đề" as UC5
+  usecase "UC06: Luyện Đọc, Viết &\nPhỏng vấn 3D cùng AI" as UC6
+  usecase "UC07: Ngữ pháp JLPT &\nTrung tâm Game (WebSocket)" as UC7
+  usecase "UC08: Ví Xu KS & Nâng cấp\nGói Plus / Pro (VietQR)" as UC8
+  usecase "UC09: Quản trị người dùng,\nNội dung học & Audit Log" as UC9
+}
+
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+User --> UC5
+User --> UC6
+User --> UC7
+User --> UC8
+
+Admin --> UC9
+UC1 ..> Google : <<include>>
+UC5 ..> Supadata : <<include>>
+UC6 ..> Gemini : <<include>>
+UC3 ..> Gemini : <<extend>>\n(Trích xuất thẻ AI)
+UC8 ..> SePay : <<include>>
+@enduml

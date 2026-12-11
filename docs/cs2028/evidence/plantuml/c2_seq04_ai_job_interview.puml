@@ -1,0 +1,26 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+actor "Học viên" as U
+participant "Reading / Writing /\nSpeaking3D Client" as C
+participant "AI & Interview Service\n(Fastify)" as B
+database "Neon PostgreSQL\n(user_ai_jobs)" as DB
+participant "Google Gemini AI" as Gem
+
+U -> C : Gửi yêu cầu tạo bài đọc / chấm viết / hỏi đáp 3D
+C -> B : POST /api/ai/... (JWT + nội dung)
+B -> DB : Kiểm tra hạn mức gói (user_feature_usage)
+B -> DB : Tạo job (status = running) để tránh mất lượt khi F5
+B -> Gem : Gửi prompt chuẩn hóa + từ vựng SRS / CV
+Gem --> B : Kết quả JSON có cấu trúc
+B -> DB : Lưu kết quả (status = ready) & tăng usage
+B --> C : 200 OK (kết quả bài đọc / chấm điểm / lời thoại 3D)
+C --> U : Hiển thị kết quả & phát âm thanh TTS
+@enduml

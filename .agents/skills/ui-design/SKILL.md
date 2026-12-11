@@ -1,80 +1,74 @@
 ---
 name: ui-design
 description: >-
-  Thiết kế và review giao diện cho Kanji Nest (React 19 + TypeScript + Vite,
-  Feature-Sliced Design). Dùng skill này khi tạo hoặc sửa màn hình/component
-  (folder-tree, vocabulary Overview, flashcard, typing quiz, kanji recognition),
-  khi chia slice UI theo FSD (app/pages/features/entities/shared), hoặc khi
-  review UI. Áp dụng tinh thần codebase-design (module sâu, interface nhỏ, seam
-  sạch) và bắt buộc kiểm checklist 4 trạng thái (loading/empty/error/success),
-  accessibility (bàn phím, aria, tương phản) và responsive (mobile→desktop).
-  Từ khóa kích hoạt - React, component, màn hình, FSD, slice, trạng thái rỗng,
-  lỗi, loading, a11y, accessibility, responsive, theme sáng tối, flashcard, quiz.
+  Thiết kế và review giao diện đa nền tảng cho Kanji Nest / KanjiSmart (Expo ~58
+  + React Native 0.88 + React 19.3 + TypeScript 6.0.3 trong mobile/, dùng chung
+  Web, Android và iOS). Dùng skill này khi tạo hoặc sửa màn hình/component
+  (AppShell, Flashcard SM-2, Quiz, Dictionary, Shadowing YouTube, AI Speaking 3D,
+  Kanji Handwriting, Games, Billing, Admin Portal), khi tách Thin Platform
+  Adapters (*.web.tsx vs native), hoặc khi review UI. Áp dụng tinh thần
+  codebase-design (module sâu, file nhỏ, seam sạch, No AI Slop) và bắt buộc kiểm
+  checklist 4 trạng thái (loading/empty/error/success), Yoga native layout,
+  accessibility và responsive (mobile → desktop). Từ khóa kích hoạt - Expo,
+  React Native, React, component, màn hình, AppShell, trạng thái rỗng, lỗi,
+  loading, a11y, accessibility, responsive, Matcha-Torii, flashcard, quiz,
+  shadowing, AI-slop.
 license: UNLICENSED
-compatibility: Kanji Nest frontend (React 19.3.0, Vite 8.3.1, TypeScript 6.0.3). Web responsive.
+compatibility: Kanji Nest / KanjiSmart universal client (Expo ~58, React Native 0.88, React 19.3.0, TypeScript 6.0.3 — Web, Android, iOS).
 metadata:
   project: kanji-nest
-  layer: frontend
+  layer: mobile-universal
 allowed-tools: Read Grep Glob Edit
 ---
 
-# UI Design Skill — Kanji Nest (Feature-Sliced Design)
+# UI Design Skill — Kanji Nest / KanjiSmart (Expo Universal Cross-Platform)
 
-Hướng dẫn thiết kế/review UI nhất quán. Chi tiết kiến trúc: `docs/architecture/frontend.md`.
+Hướng dẫn thiết kế/review UI nhất quán cho ứng dụng hợp nhất trong `mobile/` (Web, Android, iOS). Chi tiết kiến trúc: `docs/architecture/cross-platform.md`, `docs/adr/0006-expo-universal-workspace.md`, `specs/002-learning-hub-core-study/ui-design-system.md`.
 
 ## Khi nào dùng
 
-- Tạo/sửa một màn hình hoặc component.
-- Quyết định đặt code UI vào tầng FSD nào.
-- Review một PR về UI.
+- Tạo/sửa màn hình trong `mobile/app/` hoặc module tính năng trong `mobile/src/features/`.
+- Tách Thin Platform Adapter (`.web.tsx` vs native cho audio, mic, canvas, drag-drop, haptics).
+- Review PR UI, kiểm tra responsive Web/Mobile và loại bỏ "AI-slop".
 
-## Nguyên tắc codebase-design (áp cho UI)
+## Nguyên tắc codebase-design (áp cho Expo Universal)
 
-- **Module sâu, interface nhỏ:** mỗi component/slice lộ ra API tối thiểu qua `index.ts`; giấu state nội bộ, chi tiết DOM, lớp CSS.
-- **Seam sạch:** tách "logic" (hook/model) khỏi "trình bày" (component thuần). Component nhận props rõ ràng, không gọi API trực tiếp bên trong presentational layer.
-- **Một hướng phụ thuộc:** `app → pages → features → entities → shared`. Feature không import feature khác.
+- **Module gọn, chống God File:** Giữ màn hình/component tập trung (< 400 dòng mục tiêu); tách logic/API sang `mobile/src/features/<domain>/*` và sub-components riêng thay vì dồn hàng nghìn dòng vào một file route `mobile/app/*.tsx`.
+- **Thin Platform Adapters (Constitution Principle II):** Không viết trùng logic nghiệp vụ (SM-2, chấm quiz, sync, quota) giữa Web và Native; chỉ tách lớp adapter thiết bị (`*.web.tsx` / `*.ts`).
+- **Tái sử dụng design tokens & icons:** Dùng màu, spacing, bán kính từ `mobile/src/theme/nihongo-theme.ts` (bảng màu Matcha–Torii) và biểu tượng SVG sắc nét từ `mobile/src/components/AppIcons.tsx` — **tránh lạm dụng emoji thô**.
+- **No AI Slop:** Không lộ công thức nội bộ/dev leaks lên giao diện, không lặp chữ rườm rà, ưu tiên progressive disclosure.
 
 ## Quy trình từng bước
 
-1. **Xác định tầng:** dùng chung thuần kỹ thuật → `shared/ui`; gắn 1 model nghiệp vụ → `entities/<x>/ui`; ghép nhiều entity thành tính năng → `features/<x>`; ghép nhiều feature → `pages/`.
-2. **Định nghĩa public API** của slice (`index.ts`) trước khi viết nội bộ.
-3. **Thiết kế đủ 4 trạng thái** (xem checklist) — bắt đầu từ empty & error, không chỉ happy path.
-4. **A11y & responsive** ngay từ đầu, không để sau.
-5. **Hiệu năng:** debounce input tìm kiếm; `React.lazy` cho route/feature nặng.
-6. **Tự kiểm theo checklist** rồi mới kết thúc.
+1. **Xác định vị trí đặt code:**
+   - Route/màn hình mỏng: `mobile/app/` (Expo Router).
+   - Khung vỏ & component dùng chung: `mobile/src/components/` (`AppShell`, `DesktopSidebar`, `FloatingBottomDock`, `AdminShell`, `AdminPagination`, `AppIcons`).
+   - Logic & UI theo miền nghiệp vụ: `mobile/src/features/<domain>/`.
+   - Hợp đồng & thuật toán dùng chung: `packages/contracts/` và `packages/core/`.
+2. **Thiết kế đủ 4 trạng thái UI** trước khi hoàn thiện happy path.
+3. **Kiểm tra an toàn Yoga Native & 60fps:** Tránh mẫu CSS Web `flexWrap: 'wrap'` kết hợp `flex: 1` dễ gây đè layout trên Expo Go/Android; hoạt ảnh liên tục dùng `Animated.timing` với `useNativeDriver: true`.
+4. **Dọn tài nguyên media khi rời màn hình:** Mọi màn có TTS/audio/mic/timer bắt buộc teardown trên `blur`, đổi route và `unmount`.
+5. **Tự kiểm checklist** và chạy `npm run typecheck --prefix mobile` (0 lỗi) trước khi kết thúc.
 
 ## Checklist trạng thái UI (bắt buộc)
 
-- [ ] **Loading:** có skeleton/spinner; không nhảy layout (CLS).
-- [ ] **Empty:** thông điệp rõ + hành động gợi ý (vd "Thêm từ đầu tiên").
-- [ ] **Error:** thông báo thân thiện + nút thử lại; log lỗi.
-- [ ] **Success:** dữ liệu hiển thị đúng; phản hồi thao tác tức thì (optimistic khi hợp lý vì local-first).
+- [ ] **Loading:** Có skeleton/spinner; giữ kích thước ổn định tránh nhảy layout (CLS).
+- [ ] **Empty:** Thông điệp rõ + CTA hành động kế tiếp (vd "Thêm từ đầu tiên", "Tạo bộ thẻ").
+- [ ] **Error:** Thông báo thân thiện bằng tiếng Việt + nút thử lại; xử lý rõ mã 401/403 (quota)/offline.
+- [ ] **Success:** Phản hồi tức thì (local-first / optimistic), gửi kèm `Authorization: Bearer` cho mọi API cần đăng nhập.
 
-## Checklist Accessibility
+## Checklist Accessibility & Đa nền tảng
 
-- [ ] Dùng được **chỉ bằng bàn phím**; thứ tự focus hợp lý; focus ring thấy rõ.
-- [ ] `aria-label`/`role` cho control không có text; `alt` cho ảnh.
-- [ ] Tương phản màu đạt chuẩn; không chỉ dùng màu để truyền thông tin.
-- [ ] Vùng chạm ≥ 44px trên mobile.
+- [ ] Hỗ trợ bàn phím trên Web (`Space`/`Enter`/`Tab`/`←`/`→` không xung đột ô nhập) và vùng chạm ≥ 44px trên Mobile.
+- [ ] `accessibilityLabel` / `accessibilityRole` cho nút chỉ có icon; tương phản màu dễ đọc.
+- [ ] Responsive mượt từ điện thoại (`360px` — `FloatingBottomDock`) tới desktop (`1280px+` — `DesktopSidebar`).
+- [ ] Không tự bật âm thanh TTS ngoài ý muốn khi bấm đáp án; dừng âm thanh/mic khi đổi tab.
 
-## Checklist Responsive & Theme
+## Edge cases cần kiểm tra
 
-- [ ] Bố cục mobile → desktop (test ít nhất 360px, 768px, 1280px).
-- [ ] Theme sáng/tối qua token; không hardcode màu.
+- Mất mạng giữa chừng (offline): dữ liệu lưu cục bộ an toàn, `offline-sync.ts` tự xả hàng đợi khi online lại.
+- Tài khoản Free chạm hạn mức (2 link shadowing tùy chỉnh/ngày, giới hạn AI Speaking/Reading/Writing): hiển thị quota banner rõ ràng, không trừ lượt nếu AI lỗi.
+- Danh sách dài ở Admin Portal: dùng `AdminPagination` thay vì render toàn bộ.
+- Màn hình nhỏ trên Android/iOS (SafeArea + bàn phím `softwareKeyboardLayoutMode: "resize"`).
 
-## Ví dụ (input → output)
-
-**Input:** "Thêm màn hình Overview danh sách từ, lọc theo folder/JLPT, phân trang."
-**Output mong đợi:**
-- `features/vocabulary/ui/VocabularyOverview.tsx` (ghép), dùng `entities/vocabulary` + `entities/folder`.
-- Có đủ loading (skeleton hàng), empty ("Chưa có từ"), error (nút thử lại), success (bảng + phân trang).
-- Tìm kiếm debounce; filter JLPT là `select` có `aria-label`; responsive bảng → card trên mobile.
-
-## Edge cases cần nghĩ tới
-
-- Folder lồng rất sâu / kéo-thả vào chính con của nó (phải chặn).
-- Danh sách rất lớn (ảo hóa/paginate; không render hết).
-- Mất mạng (local-first vẫn phải chạy; hiển thị trạng thái "chưa đồng bộ").
-- Từ trùng khi Quick Add (hiện cảnh báo chống trùng).
-
-> Nếu phần hướng dẫn vượt quá ~500 dòng, tách chi tiết sang `references/*.md` và chỉ để tóm tắt ở đây (progressive disclosure).
+> Nếu phần hướng dẫn vượt quá ~500 dòng, tách chi tiết sang `references/*.md` (progressive disclosure).

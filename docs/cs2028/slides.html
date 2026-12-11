@@ -226,10 +226,10 @@
         Phát triển End-to-End Nền tảng Học tiếng Nhật Đa nền tảng tích hợp AI theo quy trình AI-Assisted SDLC &amp; Spec-Driven Engineering
       </p>
       <div class="cover-kpis">
-        <div class="cover-kpi"><div class="num">77.5k LOC</div><div class="lbl">260 file TypeScript/TSX</div></div>
-        <div class="cover-kpi"><div class="num">232 Commits</div><div class="lbl">10 PR · Web + Android + iOS</div></div>
-        <div class="cover-kpi"><div class="num">53 / 53 PASS</div><div class="lbl">Unit Test + 0 lỗi Typecheck</div></div>
-        <div class="cover-kpi"><div class="num">47 UML + 30 UI</div><div class="lbl">6 ADRs · 11 AI Skills</div></div>
+        <div class="cover-kpi"><div class="num">76.8k LOC</div><div class="lbl">241 file TS/TSX · 0 @ts-ignore</div></div>
+        <div class="cover-kpi"><div class="num">232+ Commits</div><div class="lbl">10 PR · Web + Android + iOS</div></div>
+        <div class="cover-kpi"><div class="num">53 / 53 PASS</div><div class="lbl">Unit Test + CI GitHub Actions</div></div>
+        <div class="cover-kpi"><div class="num">46 UML + 30 UI</div><div class="lbl">6 ADRs · 11 AI Skills</div></div>
       </div>
       <div style="margin-top:26px; display:flex; justify-content:space-between; align-items:flex-end; font-size:14.5px; color:#e2f1e8;">
         <div>
@@ -285,9 +285,9 @@
           <tr><td><strong>Ch. 2 — Context &amp; Prompt</strong></td><td>Context 4 tầng, Custom Skills, Structured JSON</td><td><code>AGENTS.md</code>, <code>constitution.md</code>, 11 <code>.agents/skills/*</code>, <code>interview.service.ts</code></td></tr>
           <tr><td><strong>Ch. 3 — Requirements &amp; PRD</strong></td><td>Product Discovery, User Stories, Acceptance Criteria</td><td><code>docs/prd.md</code>, <code>MASTER_PLAN.md</code>, <code>specs/001</code>–<code>005</code></td></tr>
           <tr><td><strong>Ch. 4 — Product Design</strong></td><td>Design tokens Matcha–Torii, AI Design Review</td><td><code>ui-design-system.md</code>, commits <code>5e44a04</code> &amp; <code>3ea41f6</code> (No AI Slop)</td></tr>
-          <tr><td><strong>Ch. 5 — Architecture &amp; UML</strong></td><td>ADR, Universal Monorepo, PlantUML &amp; DB Schema</td><td>6 ADRs, 47 sơ đồ PlantUML, <code>docs/database/schema.sql</code></td></tr>
-          <tr><td><strong>Ch. 6–7 — Coding &amp; Refactor</strong></td><td>Pair programming theo lát cắt + tối ưu 60fps</td><td>260 file TS/TSX, <code>5ecd575</code> (native driver), <code>AdminPagination.tsx</code></td></tr>
-          <tr><td><strong>Ch. 8–9 — Testing &amp; Docs</strong></td><td>Unit test tất định + sổ bàn giao &amp; hồ sơ CS2028</td><td>53/53 unit test PASS, <code>PROGRESS.md</code>, <code>README.md</code>, <code>docs/cs2028/*</code></td></tr>
+          <tr><td><strong>Ch. 5 — Architecture &amp; UML</strong></td><td>ADR, Universal Monorepo, PlantUML &amp; DB Schema</td><td>6 ADRs, 46 sơ đồ PlantUML/PNG (<code>docs/cs2028/evidence/</code>), <code>schema.sql</code></td></tr>
+          <tr><td><strong>Ch. 6–7 — Coding &amp; Refactor</strong></td><td>Pair programming theo lát cắt + tối ưu 60fps</td><td>241 file TS/TSX, <code>5ecd575</code> (native driver), <code>AdminPagination.tsx</code></td></tr>
+          <tr><td><strong>Ch. 8–9 — Testing &amp; Docs</strong></td><td>Unit test tất định + GitHub Actions CI + hồ sơ CS2028</td><td>53/53 unit test PASS, <code>ci.yml</code>, <code>PROGRESS.md</code>, <code>docs/cs2028/*</code></td></tr>
         </tbody>
       </table>
       <div class="slide-num">03 / 16</div>
@@ -316,7 +316,7 @@
       <div class="grid-3">
         <div class="card"><h3>Version Lock (ADR 0002)</h3><p>Khóa Node 24.14.1, TS 6.0.3, Fastify 5.12.5, Vitest 5.0.2 tránh AI tự nâng bản gây vỡ build.</p></div>
         <div class="card"><h3>Thin Platform Adapters</h3><p>Tách <code>.web.tsx</code>/native cho Canvas viết tay, Audio/Mic, Drag-Drop và <code>network-status.ts</code>.</p></div>
-        <div class="card"><h3>Shared Core</h3><p><code>packages/contracts</code> &amp; <code>packages/core</code> dùng chung DTO, SM-2 và grader.</p></div>
+        <div class="card"><h3>Shared Core</h3><p><code>packages/contracts</code> &amp; <code>packages/core</code> dùng chung DTO, bộ lọc từ và quiz grader.</p></div>
       </div>
       <div class="slide-num">04 / 16</div>
     </section>
@@ -522,8 +522,8 @@
           <h3>Kiểm thử E2E &amp; Thực địa</h3>
           <ul>
             <li>API E2E xác nhận trọn chu trình Push → Pull → Quiz 201 / FK 400 → Tombstone → Chống hồi sinh.</li>
-            <li>Quét tĩnh mã nguồn: <strong>0 API key / DB URL hardcode</strong>.</li>
-            <li>30 ảnh chụp màn hình thực tế lưu tại <code>BaoCao/images/screens/</code>.</li>
+            <li>Quét tĩnh mã nguồn: <strong>0 API key / DB URL hardcode</strong>, đã gỡ PII, chỉ 7 <code>any</code> / 0 <code>@ts-ignore</code>.</li>
+            <li>30 ảnh chụp màn hình &amp; 46 sơ đồ UML lưu trực tiếp tại <code>docs/cs2028/evidence/</code> + CI <code>.github/workflows/ci.yml</code>.</li>
           </ul>
         </div>
       </div>
@@ -547,12 +547,12 @@
           </ul>
         </div>
         <div class="card warn">
-          <h3>6 Nợ kỹ thuật nhóm tự phát hiện (Sprint kế tiếp)</h3>
+          <h3>8 Nợ kỹ thuật nhóm tự kiểm toán (Sprint kế tiếp)</h3>
           <ul>
-            <li><span class="tag p0">P0</span> <strong>JWT_SECRET fallback:</strong> Cần bắt buộc qua Zod <code>env.ts</code> &amp; <code>render.yaml</code> ở production.</li>
-            <li><span class="tag p1">P1</span> <strong>Test Coverage &amp; Guard:</strong> Khôi phục <code>database-safety.test.ts</code>; thêm test Auth/SePay/Quota/Mobile.</li>
-            <li><span class="tag p1">P1</span> <strong>Layered &amp; Schema Drift:</strong> Tách repo Kysely cho 12 service dùng raw SQL; gộp 9 bảng runtime vào <code>schema.sql</code>; xóa <code>kanji.routes.ts</code> thừa.</li>
-            <li><span class="tag p2">P2</span> <strong>God Files &amp; ESLint:</strong> Tách file UI &gt;2.000 dòng &amp; cài ESLint/CI thật.</li>
+            <li><span class="tag p0">P0</span> <strong>JWT &amp; Payment/Quota:</strong> Khóa <code>JWT_SECRET</code>, chặn <code>demo-checkout</code>/<code>checkout/confirm</code> ở prod, SePay fail-closed + <code>timingSafeEqual</code>, ép auth ở <code>ai-study.routes.ts</code>.</li>
+            <li><span class="tag p1">P1</span> <strong>Test &amp; Clean Clone:</strong> Tách <code>env.ts</code> khỏi unit test thuần, khôi phục <code>test:guard</code>, thêm mock test LLM/Auth/SePay.</li>
+            <li><span class="tag p1">P1</span> <strong>Layered &amp; Schema Drift:</strong> Tách repo Kysely cho 11 service raw SQL; gộp 11 bảng runtime vào <code>schema.sql</code>; xóa <code>kanji.routes.ts</code> thừa.</li>
+            <li><span class="tag p2">P2</span> <strong>God Files &amp; ESLint:</strong> Tách <code>flashcard-quiz.tsx</code> (4.067 dòng) &amp; cài ESLint 9 thật.</li>
           </ul>
         </div>
       </div>
@@ -635,13 +635,13 @@
             <td><strong>Võ Gia Lượng</strong><br/><code>23IT153</code></td>
             <td>200 atomic commits<br/><code>+132.989 / -28.032</code></td>
             <td>Kiến trúc lõi, Context/Spec Kit, SM-2/Sync, 3D AI Speaking, AI Suite, Games WS, Admin CMS, Unit Tests, Tài liệu CS2028</td>
-            <td><strong>55%</strong></td>
+            <td><strong>~78% LOC</strong><br/>~65% tổng thể</td>
           </tr>
           <tr>
             <td><strong>Huỳnh Kim Nam</strong><br/><code>23IT172</code></td>
             <td>32 batched commits &amp; PR #1–#10<br/><code>+23.711 / -25.783</code></td>
             <td>Quản trị repo/PR, Deploy Render/Vercel/Neon/EAS APK, Google OAuth, SePay VietQR, Shadowing Supadata/Cache/Quota, Offline Sync, Grammar Study, Admin Pagination</td>
-            <td><strong>45%</strong></td>
+            <td><strong>~22% LOC</strong><br/>~35% tổng thể</td>
           </tr>
         </tbody>
       </table>

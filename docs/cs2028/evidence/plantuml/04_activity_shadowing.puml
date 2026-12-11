@@ -1,0 +1,35 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+start
+:Học viên mở Luyện nghe & Shadowing;
+if (Chọn video có sẵn hay dán link mới?) then (Video danh mục)
+  :Mở trình phát với videoId;
+else (Dán link YouTube mới)
+  :Kiểm tra gói cước & hạn mức hôm nay;
+  if (Gói Free và đã dùng >= 2 link/ngày?) then (Vượt hạn mức)
+    :Hiển thị banner hết lượt Free\nvà gợi ý nâng cấp Plus/Pro;
+    stop
+  else (Còn lượt)
+    :Lưu vào "Video của tôi" & trừ 1 lượt;
+  endif
+endif
+:Yêu cầu phụ đề GET /api/transcript/:videoId;
+if (Đã có cache trong Neon DB?) then (Có)
+  :Trả về phụ đề & bản dịch ngay lập tức;
+else (Chưa)
+  :Gọi Supadata API / YouTube Transcript;
+  :Phân tách từ tiếng Nhật bằng Kuromoji;
+  :Lưu cache vào Neon PostgreSQL;
+endif
+:Phát video đồng bộ phụ đề từng câu;
+:Người học lặp câu, chỉnh tốc độ hoặc chạm từ tra nghĩa;
+stop
+@enduml

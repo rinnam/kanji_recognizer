@@ -1,0 +1,33 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as User
+actor "Google OAuth" as G <<External>>
+actor "SePay VietQR" as S <<External>>
+
+rectangle "Phân hệ Tài khoản, Hồ sơ & Gói cước" {
+  usecase "Đăng ký / Đăng nhập Email" as U1
+  usecase "Đăng nhập nhanh Google" as U2
+  usecase "Thiết lập lộ trình Onboarding\n(Trình độ JLPT, Phút/ngày)" as U3
+  usecase "Đếm giờ học & nhận thưởng\nChuỗi ngày (Streak / Xu KS)" as U4
+  usecase "Đổi Xu KS lấy vé mở khóa\nKịch bản Nói 3D" as U5
+  usecase "Nâng cấp gói Plus / Pro\n(Chuyển khoản VietQR)" as U6
+}
+
+User --> U1
+User --> U2
+User --> U3
+User --> U4
+User --> U5
+User --> U6
+U2 ..> G : <<include>>
+U6 ..> S : <<include>>
+@enduml

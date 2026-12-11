@@ -1,0 +1,50 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as U
+actor "Quản trị viên" as A
+actor "Google OAuth" as G <<External>>
+actor "Gemini AI" as Gem <<External>>
+actor "Supadata API" as Sup <<External>>
+actor "SePay VietQR" as SePay <<External>>
+
+rectangle "Hệ thống KanjiSmart" {
+  usecase "UC01: Tài khoản & Onboarding" as M1
+  usecase "UC02: Từ vựng, Flashcard & Quiz" as M2
+  usecase "UC03: Tra cứu & Vẽ tay Kanji" as M3
+  usecase "UC04: Bài học JLPT" as M4
+  usecase "UC05: Luyện nghe Shadowing" as M5
+  usecase "UC06: Luyện Đọc & Viết AI" as M6
+  usecase "UC07: Luyện Nói & Phỏng vấn 3D" as M7
+  usecase "UC08: Ngữ pháp JLPT" as M8
+  usecase "UC09: Trung tâm Game WebSocket" as M9
+  usecase "UC10: Đếm giờ, Xu KS & Thanh toán" as M10
+  usecase "UC11: Quản trị hệ thống (Admin)" as M11
+}
+
+U --> M1
+U --> M2
+U --> M3
+U --> M4
+U --> M5
+U --> M6
+U --> M7
+U --> M8
+U --> M9
+U --> M10
+A --> M11
+
+M1 ..> G : <<include>>
+M5 ..> Sup : <<include>>
+M6 ..> Gem : <<include>>
+M7 ..> Gem : <<include>>
+M10 ..> SePay : <<include>>
+@enduml

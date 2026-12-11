@@ -1,0 +1,35 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as U
+actor "Google Gemini AI" as Gem <<External>>
+
+rectangle "Phân hệ Luyện Đọc AI & Luyện Viết AI" {
+  usecase "Chọn cấp độ JLPT & Thể loại bài đọc" as R1
+  usecase "Sinh bài đọc AI lồng từ vựng SRS" as R2
+  usecase "Làm câu hỏi đọc hiểu & đẩy lịch SRS" as R3
+  usecase "Chọn đề Luyện viết & Văn phong" as W1
+  usecase "Lưu bản nháp cục bộ trên thiết bị" as W2
+  usecase "Gửi Sensei AI chấm 4 tiêu chí\n& sửa lỗi kính ngữ" as W3
+  usecase "Khôi phục kết quả Job nền khi F5" as J1
+}
+
+U --> R1
+U --> R3
+U --> W1
+U --> W2
+U --> W3
+R1 ..> R2 : <<include>>
+R2 ..> Gem : <<include>>
+W3 ..> Gem : <<include>>
+R2 ..> J1 : <<include>>
+W3 ..> J1 : <<include>>
+@enduml

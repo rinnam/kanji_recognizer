@@ -1,0 +1,30 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as U
+
+rectangle "Phân hệ Tra cứu Từ điển & Vẽ tay Kanji" {
+  usecase "Tìm kiếm từ vựng Nhật – Việt" as K1
+  usecase "Tra cứu chi tiết Kanji\n(Hán Việt, On/Kun, Bộ thủ, Số nét)" as K2
+  usecase "Mở bảng vẽ tay Canvas Kanji" as K3
+  usecase "Nhận diện chữ Hán từ nét vẽ tay" as K4
+  usecase "Nghe phát âm TTS từ vừa tra" as K5
+  usecase "Lưu trực tiếp vào thư mục SRS" as K6
+}
+
+U --> K1
+U --> K2
+U --> K3
+K3 ..> K4 : <<include>>
+K1 <.. K5 : <<extend>>
+K1 <.. K6 : <<extend>>
+K2 <.. K6 : <<extend>>
+@enduml

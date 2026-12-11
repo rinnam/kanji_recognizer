@@ -1,0 +1,28 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+package "Mã nguồn chung TypeScript (mobile/ & packages/)" {
+  [Expo Router\n(File-based Routing)] as Router
+  [React 19 + React Native 0.88\n(UI Components & Hooks)] as RN
+  [Domain & Sync Core\n(SRS, Local Cache, Contracts)] as Core
+  Router --> RN
+  RN --> Core
+}
+
+package "Đầu ra Đa nền tảng" {
+  [React Native Web + Metro\n(Vercel / Trình duyệt PC & Mobile)] as Web
+  [EAS Build (eas.json)\n(Tệp cài đặt Android APK)] as APK
+  [Expo Go\n(Kiểm thử nhanh iOS & Android)] as Go
+}
+
+RN --> Web : Biên dịch Web SPA
+RN --> APK : Đóng gói Native APK
+RN --> Go : Tải qua QR / Tunnel
+@enduml

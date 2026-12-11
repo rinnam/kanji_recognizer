@@ -58,9 +58,9 @@ Người Việt học tiếng Nhật (từ JLPT N5 đến N1, du học, ứng tu
   - **Lõi tất định (Deterministic Core):** Lưu trữ Local-first, đồng bộ hai chiều Last-Write-Wins + Tombstone, thuật toán lặp lại ngắt quãng **Anki Modified SM-2**, chấm điểm Typing Quiz, tách từ tiếng Nhật bằng **Kuromoji**, nhận diện nét vẽ **KanjiCanvas**, phân quyền RBAC và xử lý webhook thanh toán **SePay VietQR** — đảm bảo chính xác 100%, tốc độ tức thì và chi phí 0đ.
   - **Tầng AI Thông minh (Generative AI Layer):** Phỏng vấn & Roleplay 3D (Google Gemini Flash + Local Faster-Whisper STT + TTS), Sinh bài đọc hiểu từ chính các từ vựng SRS đến hạn, Chấm bài viết theo rubric Sensei, Trích xuất Flashcard tự động & gợi ý Mnemonic.
 
-### 1.3. Quy mô sản phẩm hoàn thiện (tại commit `f6b1e27`)
-- **Mã nguồn:** 260 tệp TypeScript/TSX với **77.519 dòng mã** (`backend/src`: 20.505 dòng; `backend/tests`: 473 dòng; `mobile/app`: 27.652 dòng; `mobile/src`: 28.076 dòng; `packages/`: 813 dòng).
-- **Lịch sử phát triển:** **232 commits** trên nhánh `main`, **10 Pull Requests** (`PR #1`–`#10`), 6 bản ghi Quyết định Kiến trúc (ADR 0001–0006), 5 bộ đặc tả Spec Kit (`specs/001`–`005`), 47 sơ đồ PlantUML/PNG và 30 ảnh chụp màn hình hoạt động thực tế.
+### 1.3. Quy mô sản phẩm hoàn thiện (tại nhánh `main`, mốc code `f6b1e27`)
+- **Mã nguồn theo dõi trên Git:** **241 tệp TypeScript/TSX** với **76.835 dòng mã** (`backend/src`: 20.505 dòng; `backend/tests`: 473 dòng; `mobile/app`: 27.652 dòng; `mobile/src`: 28.076 dòng; `packages/`: 3 file / 129 dòng), chỉ 7 lần dùng `any` và 0 `@ts-ignore`.
+- **Lịch sử & Tài liệu hóa:** 232+ commits trên nhánh `main`, **10 Pull Requests** (`PR #1`–`#10`), 6 bản ghi Quyết định Kiến trúc (ADR 0001–0006), 5 bộ đặc tả Spec Kit (`specs/001`–`005`), **46 sơ đồ PlantUML/PNG** và **30 ảnh chụp màn hình** lưu trực tiếp tại [`docs/cs2028/evidence/`](./evidence/README.md), kèm pipeline CI tại [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
 ---
 
@@ -119,9 +119,9 @@ Từ bước Product Discovery ban đầu (`docs/prd.md`, `docs/reference/kotoba
 ### 3.3. Kiến trúc hệ thống, Mô hình hóa UML & Cơ sở dữ liệu (Chương 5)
 Hệ thống áp dụng kiến trúc **Universal Monorepo** với 3 khối rõ ràng:
 - **Client đa nền tảng (`mobile/`):** Expo ~58 + React Native 0.88 + React 19.3 + Expo Router (xuất Web tĩnh cho Vercel và build APK/iOS qua EAS Build), tách Thin Platform Adapters (`.web.tsx` vs native cho audio, mic, handwriting, drag-drop, network status).
-- **Shared Core (`packages/contracts/`, `packages/core/`):** Dùng chung DTO hợp đồng và hàm thuần (SM-2, quiz grader, filter) để đảm bảo kết quả học tập nhất quán giữa mọi thiết bị.
+- **Shared Core (`packages/contracts/`, `packages/core/`):** Dùng chung DTO hợp đồng (`study.ts`) và hàm lọc/chấm thuần (`filter-vocabulary.ts`, `grade.ts` — 129 dòng), kết hợp lõi SM-2 và LWW sync tại `backend/src/services/` & `mobile/src/`.
 - **API & Real-Time Server (`backend/`):** Node.js 24.14.1 LTS + TypeScript 6.0.3 + Fastify 5.12.5 + `@fastify/websocket` + Zod 4.6.5 + Kysely 0.29.6 + PostgreSQL 18.4 (Neon Serverless). Toàn bộ 18 nhóm route HTTP/WS được gắn dưới `/api/*` kèm `/health`.
-- **Mô hình hóa UML & CSDL:** Hoàn thiện bộ **47 sơ đồ PlantUML** (Use Case tổng quát & chi tiết, Activity, Sequence cho Google OAuth / LWW Sync / Shadowing Supadata / AI Interview / WebSocket Game / SePay VietQR, Class Diagram) lưu trong `BaoCao/plantuml/` và xuất PNG tại `BaoCao/images/uml/`; thiết kế cơ sở dữ liệu quan hệ PostgreSQL gồm **24 bảng lõi** trong `docs/database/schema.sql` cùng **9 bảng nội dung/cache mở rộng** (đã rà soát schema drift tại Chương 5).
+- **Mô hình hóa UML & CSDL:** Hoàn thiện bộ **46 sơ đồ PlantUML** (Use Case tổng quát & chi tiết, Activity, Sequence cho Google OAuth / LWW Sync / Shadowing Supadata / AI Interview / WebSocket Game / SePay VietQR, Class Diagram) lưu trực tiếp trên Git tại [`docs/cs2028/evidence/plantuml/`](./evidence/plantuml/) và xuất PNG tại [`docs/cs2028/evidence/uml/`](./evidence/uml/); thiết kế cơ sở dữ liệu quan hệ PostgreSQL gồm **24 bảng lõi** trong `docs/database/schema.sql` cùng **11 bảng nội dung/cache mở rộng** (đã rà soát schema drift tại Chương 5).
 
 ---
 
@@ -145,25 +145,26 @@ Các đợt tái cấu trúc tiêu biểu được ghi nhận rõ trong Git hist
 
 *(Chi tiết đầy đủ bảng test cases, lệnh chạy và phân tích rủi ro nằm tại [`docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md`](./VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).)*
 
-### 5.1. Kết quả Kiểm chứng thực chạy tại phiên bản `f6b1e27` (Chương 8)
-- `npm run typecheck --prefix backend`: **PASS (Exit 0 — 0 lỗi kiểu)** trên 90 file backend.
+### 5.1. Kết quả Kiểm chứng thực chạy & CI Tự động (Chương 8)
+- `npm run typecheck --prefix backend` & `npm run build --prefix backend`: **PASS (Exit 0 — 0 lỗi kiểu)** trên 90 file backend.
 - `npm run typecheck --prefix mobile`: **PASS (Exit 0 — 0 lỗi kiểu)** trên 140 file Expo client.
-- `npm test --prefix backend`: **PASS (Exit 0 — 8/8 suites, 53/53 unit test PASS trong 1.06s)** phủ các thuật toán cốt lõi: `srs.service` (22 tests), `quiz.service` (8 tests), `tts.service` (7 tests), `sync.service` (5 tests), `errors` (3 tests), `kanji-recognizer` (3 tests), `tokenizer` (3 tests), `content-validators` (2 tests).
-- **Kiểm thử hệ thống & chấp nhận (System / UAT):** Xác nhận 12 kịch bản luồng chính (TC-01 → TC-12) trên Web & Mobile, minh chứng qua 30 ảnh chụp màn hình thực tế trong `BaoCao/images/screens/`.
+- `npm test --prefix backend` *(có biến môi trường test hoặc qua CI)*: **PASS (Exit 0 — 8/8 suites, 53/53 unit test PASS trong ~1s)** phủ các thuật toán cốt lõi: `srs.service` (22 tests), `quiz.service` (8 tests), `tts.service` (7 tests), `sync.service` (5 tests), `errors` (3 tests), `kanji-recognizer` (3 tests), `tokenizer` (3 tests), `content-validators` (2 tests). *(Đã tự động hóa qua GitHub Actions tại [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml); trên bản clone sạch chưa có `.env`, cần truyền biến test env như hướng dẫn trong `README.md`.)*
+- **Kiểm thử hệ thống & chấp nhận (System / UAT):** Xác nhận 12 kịch bản luồng chính (TC-01 → TC-12) trên Web & Mobile, minh chứng trực tiếp trên Git bằng **30 ảnh chụp màn hình thực tế** tại [`docs/cs2028/evidence/screens/`](./evidence/screens/).
 
 ### 5.2. Đánh giá Bảo mật, Quyền riêng tư & Responsible AI (CLO1 & Mục 2.2.1)
-1. **Không hardcode API key / DB URL:** Quét tĩnh toàn bộ mã nguồn ghi nhận 0 secret rò rỉ; mật khẩu băm `scrypt` + salt riêng từng user và so khớp `timingSafeEqual`; tách biệt cổng JWT `user` vs `admin` kèm `admin_audit_logs`.
+1. **Không hardcode API key / DB URL & Bảo vệ PII:** Quét tĩnh toàn bộ mã nguồn ghi nhận 0 secret rò rỉ và đã gỡ bỏ các tệp tài liệu cũ có chứa SĐT cá nhân khỏi kho công khai; mật khẩu băm `scrypt` + salt riêng từng user và so khớp `timingSafeEqual`; tách biệt cổng JWT `user` vs `admin` kèm `admin_audit_logs`.
 2. **Kiểm soát Hallucination có cấu trúc:** Giữ toàn bộ logic tài chính, phân quyền, SRS, đồng bộ LWW và phân tách từ Kuromoji ở tầng tất định; bọc mọi lệnh gọi Gemini bằng JSON mode, thought-token filter, anti-metagaming và sanitize dữ liệu.
 3. **Bảo vệ chi phí & Quyền riêng tư:** Ưu tiên Local Faster-Whisper cho giọng nói, hủy mic/audio ngay khi rời phòng nói, cache transcript/dịch trên Neon DB và áp quota server-side theo gói Free/Plus/Pro.
 
 ### 5.3. Tự phản biện Nợ kỹ thuật & Rủi ro còn tồn đọng (Systematic Critique — CLO3)
-Nhóm chủ động kiểm toán nghiêm khắc chính mã nguồn của mình tại commit `f6b1e27` và ghi nhận **6 điểm cần hoàn thiện ở chu kỳ bảo trì tiếp theo** (không che giấu hạn chế):
-1. **RISK-01 (P0 — Bảo mật `JWT_SECRET`):** `auth.service.ts:25` đang có fallback dev hardcode và chưa khai báo bắt buộc `JWT_SECRET` trong `env.ts` và `render.yaml` → *Khắc phục:* Bắt buộc `JWT_SECRET` ≥32 ký tự ở môi trường production trong Zod schema và `render.yaml`.
-2. **RISK-02 (P1 — Độ phủ Test):** Tỷ lệ automated test mới đạt 53 unit test (473 dòng test / 77.046 dòng code), chưa có integration test và client test; lệnh `npm run test:guard` lỗi do thiếu file `database-safety.test.ts` → *Khắc phục:* Khôi phục guard test, bổ sung test cho Auth/RBAC, SePay idempotency, Quota và `offline-sync.ts`.
-3. **RISK-03 (P1 — Layered Architecture Drift):** 6/18 file route gọi thẳng service và 12/26 file service dùng thẳng `pool.query` thay vì Kysely `repositories/`; còn file dead code `kanji.routes.ts` → *Khắc phục:* Tách dần controller/repository và dọn dead route.
-4. **RISK-04 (P1 — Schema Drift):** 9 bảng tạo runtime trong `admin-schema.service.ts` và `transcript.service.ts` chưa hợp nhất về `docs/database/schema.sql` → *Khắc phục:* Đồng bộ 1 nguồn migration duy nhất.
-5. **RISK-05 (P2 — God Files):** Một số màn hình/service phình 1.300–3.200 dòng (`flashcard-quiz.tsx`, `membership.service.ts`, `grammar/index.tsx`, `speaking/room.tsx`) do phát triển nhanh bằng AI → *Khắc phục:* Tách sub-module và đặt giới hạn độ dài file trong `AGENTS.md`.
-6. **RISK-06 (P2 — Linting & CI):** Bổ sung ESLint thật (thay cho alias `tsc --noEmit`) và GitHub Actions CI tự chạy trên mọi PR.
+Nhóm chủ động kiểm toán nghiêm khắc chính mã nguồn của mình và ghi nhận **8 hạng mục cần hoàn thiện ở chu kỳ bảo trì tiếp theo** (chi tiết đầy đủ tại [`VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md`](./VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md)):
+1. **RISK-01 (P0 — Bảo mật `JWT_SECRET`):** `auth.service.ts:25` có fallback dev hardcode và chưa khai báo bắt buộc `JWT_SECRET` trong `env.ts` và `render.yaml`.
+2. **RISK-02 (P0 — Thanh toán, Webhook & AI Quota):** `checkout/confirm` và `demo-checkout` chưa chặn theo `NODE_ENV === 'production'`; webhook SePay đang fail-open nếu thiếu `SEPAY_WEBHOOK_API_KEY` và so sánh bằng `!==`; `ai-study.routes.ts` cho phép request không có `Authorization` bỏ qua quota; một số route `membership.routes.ts` dùng `extractBearerUser` (chưa kiểm `isBanned`); CORS mở rộng `*.vercel.app`.
+3. **RISK-03 (P1 — Độ phủ Test & Clean Clone):** Tỷ lệ automated test mới đạt 53 unit test (`473` dòng / `76.362` dòng source); trên clone sạch thiếu `.env`, 2/8 suites kéo `env.ts` gây lỗi nếu không truyền test env; `npm run test:guard` lỗi do thiếu `database-safety.test.ts`.
+4. **RISK-04 (P1 — Layered Architecture Drift):** 6/18 route bỏ qua controller, 11/26 service dùng `pool.query`, `transcript.controller.ts` viết SQL/Gemini trực tiếp, `ai-study.service.ts` tự viết lại công thức SM-2, và còn dead route `kanji.routes.ts`.
+5. **RISK-05 (P1 — Schema Drift):** **11 bảng tạo runtime** (gồm cả `ja_vi_translation_cache` và `user_grammar_progress`) chưa hợp nhất về `docs/database/schema.sql`.
+6. **RISK-06 (P2 — God Files):** 15 file vượt 1.200 dòng (đứng đầu `flashcard-quiz.tsx` **4.067 dòng**, `membership.service.ts` **2.778 dòng**, `grammar/index.tsx` **2.582 dòng**, `speaking/room.tsx` **2.215 dòng**).
+7. **RISK-07 & RISK-08 (P2 — ESLint thật & Mock Test LLM):** Cần cài ESLint 9 thật thay alias `tsc --noEmit` và bổ sung mock test cho `gemini-client.ts` / `interview.service.ts`.
 
 ---
 
@@ -179,10 +180,10 @@ Sản phẩm đã được cấu hình triển khai đầy đủ trên hạ tầ
 ### 6.2. Phân công công việc & Phối hợp nhóm (CLO4)
 *(Chi tiết minh chứng từng commit xem tại [`docs/cs2028/TEAM_CONTRIBUTION_LOG.md`](./TEAM_CONTRIBUTION_LOG.md).)*
 
-| Thành viên | MSSV | Thống kê Git (`main`) | Phạm vi phụ trách chính | Tỷ lệ đóng góp tổng thể |
-|---|---|---|---|---:|
-| **Võ Gia Lượng** | `23IT153` | 200 atomic commits (`+132.989 / -28.032`) | Kiến trúc lõi, Context Engineering & Spec Kit, Backend Core (SM-2/Sync/Games WS/AI Suite/3D Speaking/Admin CMS), Unit Tests, QA & Tài liệu CS2028 | **55%** |
-| **Huỳnh Kim Nam** | `23IT172` | 32 batched commits & PR #1–#10 (`+23.711 / -25.783`) | Quản trị repo/PR & DevOps (Render, Vercel, Neon, EAS APK), Google OAuth (Web/Android), SePay VietQR Webhook, YouTube Shadowing + Supadata/Neon Cache + Quota 2/ngày, Kanji Handwriting, Offline Auto-Sync, Grammar Study & Admin Pagination | **45%** |
+| Thành viên | MSSV | Thống kê Git (`main` @ `f6b1e27`) | Phạm vi phụ trách chính | Tỷ lệ đóng góp (Code / Tổng thể) |
+|---|---|---|---|---|
+| **Võ Gia Lượng** | `23IT153` | 200 atomic commits (`+132.989 / -28.032`) | Kiến trúc lõi, Context Engineering & Spec Kit, Backend Core (SM-2/Sync/Games WS/AI Suite/3D Speaking/Admin CMS), Unit Tests, QA & Tài liệu CS2028 | **~78% LOC / ~65% tổng thể** |
+| **Huỳnh Kim Nam** | `23IT172` | 32 batched commits & PR #1–#10 (`+23.711 / -25.783`, gồm `-23.273` từ `50b47bf`) | Quản trị repo/PR & DevOps (Render, Vercel, Neon, EAS APK), Google OAuth (Web/Android), SePay VietQR Webhook, YouTube Shadowing + Supadata/Neon Cache + Quota 2/ngày, Kanji Handwriting, Offline Auto-Sync, Grammar Study & Admin Pagination | **~22% LOC / ~35% tổng thể** |
 
 ### 6.3. Kết luận & Hướng phát triển
 Qua học phần **CS2028**, nhóm đã chứng minh được khả năng đưa một ý tưởng phức tạp từ giai đoạn phân tích bài toán đến một **sản phẩm phần mềm đa nền tảng tích hợp AI hoàn chỉnh, có thể sử dụng thực tế** thông qua quy trình AI-Assisted Engineering bài bản. Bài học lớn nhất nhóm đúc kết là: **AI chỉ phát huy sức mạnh bền vững khi đi kèm Context Engineering rõ ràng, kiểm chứng tự động chặt chẽ và tư duy phản biện kỹ thuật không khoan nhượng của kỹ sư phần mềm.**
@@ -212,3 +213,5 @@ Qua học phần **CS2028**, nhóm đã chứng minh được khả năng đưa 
 3. [`TEAM_CONTRIBUTION_LOG.md`](./TEAM_CONTRIBUTION_LOG.md) — Nhật ký phối hợp nhóm, thống kê Git & phân bổ module chi tiết.
 4. [`PRESENTATION_SLIDES_AND_DEFENSE.md`](./PRESENTATION_SLIDES_AND_DEFENSE.md) — Đề cương 16 slide, Kịch bản Live Demo 5 phút & Ngân hàng 12 câu hỏi phản biện.
 5. [`slides.html`](./slides.html) — Bộ slide tương tác 16 trang trình chiếu trực tiếp (hỗ trợ xuất PDF).
+6. [`evidence/README.md`](./evidence/README.md) — Kho minh chứng trực tiếp trên Git gồm **46 sơ đồ PlantUML/PNG** và **30 ảnh chụp màn hình sản phẩm**.
+7. [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) — Pipeline GitHub Actions CI tự động kiểm tra Backend/Mobile typecheck, build và 53 unit tests.

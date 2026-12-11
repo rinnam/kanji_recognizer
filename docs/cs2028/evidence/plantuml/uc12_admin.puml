@@ -1,0 +1,31 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Quản trị viên (Admin)" as A
+
+rectangle "Cổng Quản trị KanjiSmart (/admin)" {
+  usecase "Đăng nhập quản trị tách biệt (/admin/login)" as AD1
+  usecase "Xem Dashboard thống kê hệ thống" as AD2
+  usecase "Quản lý tài khoản học viên & cấp gói" as AD3
+  usecase "Quản lý bộ Flashcard mẫu" as AD4
+  usecase "Quản lý danh mục Video Shadowing" as AD5
+  usecase "Quản lý Ngữ pháp JLPT & Bài học" as AD6
+  usecase "Xem Nhật ký thao tác (Audit Logs)" as AD7
+}
+
+A --> AD1
+A --> AD2
+A --> AD3
+A --> AD4
+A --> AD5
+A --> AD6
+A --> AD7
+@enduml

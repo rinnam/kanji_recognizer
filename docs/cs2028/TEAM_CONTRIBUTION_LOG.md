@@ -24,11 +24,11 @@
 | **Huỳnh Kim Nam** | 32 | 13.8% | +23.711 | -25.783 | Quản trị repo & gộp **PR #1–#10** | **Batched feature commits** (gom nhiều màn hình/tích hợp trên nhánh `move-fe-app` rồi tạo PR gộp) |
 | **Tổng cộng** | **232** | **100%** | **+156.700** | **-53.815** | **10 Pull Requests** | Kết hợp branch feature + PR review trước khi đưa lên `main` |
 
-> **Giải thích khách quan về độ lệch số lượng commit (86.2% vs 13.8%):**  
-> Nếu chỉ nhìn số lần commit thô sẽ đánh giá thấp đóng góp thực tế của Huỳnh Kim Nam, vì hai thành viên có phong cách commit khác nhau:
-> - Võ Gia Lượng dùng phương pháp **small atomic commits** (trung bình ~665 dòng/commit) theo quy trình checkpoint sau mỗi phiên AI.
-> - Huỳnh Kim Nam phát triển tập trung theo từng cụm tính năng lớn trên nhánh `move-fe-app` rồi gộp qua Pull Request (ví dụ riêng **PR #9 `a03afb7`** và **PR #10 `6b26305`** ngày `2026-12-11` đã đóng góp `+5.626 / -979` dòng trên **53 file**; tính tổng thể Nam đã đóng góp gần **~50.000 dòng thay đổi** và trực tiếp làm chủ các tích hợp production sống còn như Google OAuth, SePay VietQR, Supadata + Neon DB cache, Offline Auto-Sync, Render/Vercel/EAS APK).
-> - Tuy nhiên, nhóm cũng **thẳng thắn nhìn nhận hạn chế** để cải thiện: (1) khối lượng mã nguồn lõi vẫn nghiêng về Võ Gia Lượng; (2) một số commit giai đoạn deploy gấp của Nam có message còn sơ sài (`fixx`, `deloy set`, `fix many things`) và cần tách commit nhỏ rõ nghĩa hơn theo chuẩn Conventional Commits ở các dự án sau.
+> **Giải thích khách quan về độ lệch số lượng commit (86.2% vs 13.8% trên nhánh code `f6b1e27`):**  
+> Nếu chỉ nhìn số lần commit thô sẽ chưa phản ánh đủ bức tranh phối hợp vì hai thành viên có phong cách commit khác nhau:
+> - Võ Gia Lượng dùng phương pháp **small atomic commits** theo quy trình checkpoint sau mỗi phiên AI và gánh phần lớn khối lượng mã nguồn lõi.
+> - Huỳnh Kim Nam phát triển tập trung theo từng cụm tính năng lớn trên nhánh `move-fe-app` rồi gộp qua Pull Request (ví dụ riêng **PR #9 `a03afb7`** và **PR #10 `6b26305`** ngày `2026-12-11` đã đóng góp `+5.626 / -979` dòng trên **53 file**; lưu ý trong `-25.783` dòng xóa của Nam có `-23.273` dòng đến từ commit chuyển cấu trúc `50b47bf: move fe to app`). Về giá trị chức năng, Nam trực tiếp làm chủ các tích hợp production sống còn như Google OAuth, SePay VietQR, Supadata + Neon DB cache, Offline Auto-Sync, Grammar Study, AdminPagination và hạ tầng Render/Vercel/EAS APK.
+> - Tuy nhiên, nhóm **thẳng thắn nhìn nhận độ chênh lệch thực tế để rút kinh nghiệm**: (1) tính thuần theo **khối lượng dòng code thêm mới**, tỷ lệ nghiêng khoảng **~78%–80% (Lượng) vs ~20%–22% (Nam)**; (2) một số commit giai đoạn deploy gấp của Nam có message còn sơ sài (`fixx`, `deloy set`, `fix many things`) và cần tách commit nhỏ rõ nghĩa hơn theo chuẩn Conventional Commits ở các dự án sau.
 
 ---
 
@@ -53,7 +53,9 @@
 
 - **Quy trình nhánh Git:** Tách nhánh theo tính năng (`develop`, `feature/mobile-workspace`, `feat/interview-3d-and-kotoba-game`, `chore/adopt-spec-kit`, `move-fe-app`) và tích hợp về `main` qua Pull Request (`PR #1`–`#10`).
 - **Tài liệu chuyển giao giữa hai thành viên & các phiên AI:** Duy trì `docs/setup-guide-for-teammate.md` (hướng dẫn dựng môi trường DB/API), `PROGRESS.md` (bàn giao trạng thái sau từng phiên), `AGENTS.md` (quy chuẩn chung) để cả hai thành viên dù dùng công cụ AI khác nhau vẫn giữ chung quy ước.
-- **Tỷ lệ ước lượng đóng góp tổng thể (tính cả Code + Tích hợp hạ tầng/Deploy + Kiểm thử + Báo cáo & Bảo vệ):**
-  - **Võ Gia Lượng (23IT153):** **55%** *(Chủ trì kiến trúc, lõi backend/AI/games/admin, Spec Kit & tài liệu CS2028)*
-  - **Huỳnh Kim Nam (23IT172):** **45%** *(Chủ trì quản trị repo/PR, DevOps Render/Vercel/Neon/EAS APK, Google OAuth, SePay VietQR, Shadowing Supadata/Cache/Quota, Offline Sync, Grammar Study & Kiểm thử thực địa)*
-  *(Cả hai thành viên cùng chịu trách nhiệm 100% trước hội đồng cho toàn bộ sản phẩm và chia đều thời lượng thuyết trình + live demo.)*
+- **Tách bạch minh bạch 2 góc nhìn đóng góp để hội đồng đánh giá khách quan:**
+  - **Theo khối lượng mã nguồn thuần (Git LOC code):** Võ Gia Lượng **~78%** · Huỳnh Kim Nam **~22%** *(tính theo dòng code chức năng, đã trừ tác động xóa file khi di chuyển `50b47bf`)*.
+  - **Theo trách nhiệm tổng thể dự án (Code + Quản trị repo/PR #1–#10 + DevOps Render/Vercel/Neon/EAS APK + Tích hợp OAuth/SePay/Supadata + Kiểm thử thực địa + Báo cáo & Demo):**
+    - **Võ Gia Lượng (23IT153):** **~65%** *(Chủ trì kiến trúc, lõi backend/AI/games/admin, Spec Kit & tài liệu CS2028)*
+    - **Huỳnh Kim Nam (23IT172):** **~35%** *(Chủ trì quản trị repo/PR, DevOps Render/Vercel/Neon/EAS APK, Google OAuth, SePay VietQR, Shadowing Supadata/Cache/Quota, Offline Sync, Grammar Study & Kiểm thử thực địa)*
+  *(Cả hai thành viên cùng chịu trách nhiệm 100% trước hội đồng cho toàn bộ sản phẩm và chia đều 50/50 phần thuyết trình + live demo trên các phân hệ mình trực tiếp phụ trách.)*

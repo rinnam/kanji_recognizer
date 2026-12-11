@@ -1,0 +1,27 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as U
+
+rectangle "Phân hệ Bài học JLPT" {
+  usecase "Xem danh sách bài học theo cấp độ" as L1
+  usecase "Mở chi tiết nội dung bài học" as L2
+  usecase "Xem từ vựng & mẫu câu trọng tâm" as L3
+  usecase "Tải xuống tài liệu học tập đính kèm" as L4
+  usecase "Lưu từ trong bài vào kho SRS" as L5
+}
+
+U --> L1
+U --> L2
+L2 ..> L3 : <<include>>
+L2 <.. L4 : <<extend>>
+L3 <.. L5 : <<extend>>
+@enduml

@@ -1,0 +1,27 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+start
+:Hiển thị mặt trước thẻ từ vựng\n(Kanji / Kana / Nghĩa Việt);
+:Người học tự nhớ lại & lật xem mặt sau;
+:Đánh giá mức độ ghi nhớ (q);
+if (q = Lại (Again)) then (Quên)
+  :Đặt lại repetition = 0\ninterval = 1 ngày\nĐưa lại vào hàng đợi phiên;
+elseif (q = Khó (Hard)) then (Khó)
+  :Giảm nhẹ easeFactor\nTăng ngắn interval;
+elseif (q = Được (Good)) then (Tốt)
+  :Tăng repetition += 1\ninterval = interval × easeFactor;
+else (Dễ (Easy))
+  :Tăng easeFactor\ninterval = interval × easeFactor × 1.3;
+endif
+:Cập nhật srsNextReview = now + interval;
+:Lưu cục bộ & đồng bộ nền lên PostgreSQL;
+stop
+@enduml

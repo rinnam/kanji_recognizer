@@ -1,0 +1,33 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+actor "Học viên" as U
+participant "ListeningScreen\n(Expo)" as C
+participant "Transcript Service\n(Fastify)" as B
+database "Neon PostgreSQL\n(Transcript Cache)" as DB
+participant "Supadata API" as SUP
+participant "Kuromoji Tokenizer" as K
+
+U -> C : Chọn video hoặc dán link YouTube
+C -> B : GET /api/transcript/:videoId (JWT)
+B -> DB : Kiểm tra cache phụ đề theo videoId
+alt Đã có trong Neon DB
+  DB --> B : Trả về lines + tokens đã phân tích
+  B --> C : 200 OK (siêu nhanh từ cache)
+else Chưa có cache
+  B -> SUP : GET transcript tiếng Nhật (SUPADATA_API_KEY)
+  SUP --> B : Danh sách câu phụ đề + mốc thời gian
+  B -> K : Phân tách hình thái từng câu (từ gốc, cách đọc)
+  K --> B : Mảng AnalyzedToken[]
+  B -> DB : Lưu cache phụ đề vào Neon PostgreSQL
+  B --> C : 200 OK (lines + tokens)
+end
+C --> U : Phát video đồng bộ phụ đề & cho phép chạm từ tra nghĩa
+@enduml

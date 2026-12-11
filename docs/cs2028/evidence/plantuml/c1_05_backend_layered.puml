@@ -1,0 +1,31 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+actor "Web / Android APK" as Client
+actor "SePay Bank Webhook" as SePay
+
+package "Backend Fastify 5 + TypeScript 6 (Layered Architecture)" {
+  [1. Routes Layer\n(18 nhóm REST + WebSocket)] as R
+  [2. Validators (Zod 4) & JWT Auth Guard] as V
+  [3. Controllers Layer\n(Xử lý HTTP / WS Request)] as C
+  [4. Services Layer\n(SRS, Sync LWW, AI, Game, Membership)] as S
+  [5. Repositories Layer\n(Kysely Type-safe SQL)] as Repo
+}
+
+database "PostgreSQL 18 (Neon Cloud)\n24 bảng dữ liệu" as DB
+
+Client --> R : HTTPS / WSS
+SePay --> R : POST /membership/sepay-webhook
+R --> V
+V --> C
+C --> S
+S --> Repo
+Repo --> DB
+@enduml

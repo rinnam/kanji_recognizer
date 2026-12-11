@@ -1,0 +1,31 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as U
+actor "Google OAuth 2.0" as G <<External>>
+
+rectangle "Phân hệ Tài khoản & Lộ trình" {
+  usecase "Đăng ký tài khoản Email" as A1
+  usecase "Đăng nhập Email / Mật khẩu" as A2
+  usecase "Đăng nhập nhanh Google" as A3
+  usecase "Thiết lập lộ trình Onboarding\n(JLPT N5–N1, Phút/ngày)" as A4
+  usecase "Chỉnh sửa hồ sơ cá nhân" as A5
+  usecase "Đăng xuất & xóa phiên JWT" as A6
+}
+
+U --> A1
+U --> A2
+U --> A3
+U --> A4
+U --> A5
+U --> A6
+A3 ..> G : <<include>>
+@enduml

@@ -1,0 +1,35 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+actor "Học viên" as U
+participant "App Client\n(CheckoutFlowModal)" as C
+participant "Fastify Backend\n(Membership Service)" as B
+database "Neon PostgreSQL" as DB
+participant "Ngân hàng /\nSePay Webhook" as S
+
+U -> C : Chọn gói Plus/Pro (Tháng/Năm) & bấm Thanh toán
+C -> B : POST /api/membership/checkout/initiate (JWT)
+B -> DB : Tạo bản ghi payment_orders (status = pending, orderCode)
+DB --> B : Order DTO + nội dung chuyển khoản
+B --> C : Trả về thông tin đơn & mã VietQR
+C --> U : Hiển thị QR chuyển khoản ngân hàng
+
+U -> S : Quét VietQR và chuyển khoản đúng số tiền & nội dung
+S -> B : POST /api/membership/sepay-webhook\n(API Key + số tiền + orderCode)
+B -> B : Xác thực SEPAY_WEBHOOK_API_KEY
+B -> DB : Tìm đơn pending khớp orderCode & số tiền
+B -> DB : Cập nhật payment_orders = paid\n& kích hoạt user_subscriptions (Plus/Pro)
+B --> S : 200 OK (Webhook processed)
+
+C -> B : Polling / Refresh GET /api/membership/summary
+B -> DB : Đọc gói cước & số dư Xu KS mới
+B --> C : MembershipSummaryDto (tier = plus/pro)
+C --> U : Thông báo nâng cấp thành công!
+@enduml

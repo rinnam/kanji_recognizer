@@ -1,0 +1,93 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+hide empty methods
+skinparam classAttributeIconSize 0
+
+class User {
+  +id: UUID
+  +email: String
+  +displayName: String
+  +role: 'user' | 'admin'
+  +createdAt: Timestamp
+}
+
+class Folder {
+  +id: UUID
+  +userId: UUID
+  +parentId: UUID?
+  +name: String
+  +order: Int?
+  +updatedAt: Timestamp
+  +deletedAt: Timestamp?
+}
+
+class Vocabulary {
+  +id: UUID
+  +userId: UUID
+  +word: String
+  +reading: String
+  +meaning: String
+  +sinoVietnamese: String?
+  +jlptLevel: 'N5'..'N1'
+  +srsInterval: Int?
+  +srsRepetition: Int?
+  +srsEaseFactor: Float?
+  +srsNextReview: Timestamp?
+  +updatedAt: Timestamp
+  +deletedAt: Timestamp?
+}
+
+class QuizSession {
+  +id: UUID
+  +userId: UUID
+  +mode: String
+  +score: Int
+  +totalQuestions: Int
+  +createdAt: Timestamp
+}
+
+class ListeningVideo {
+  +id: UUID
+  +videoId: String
+  +title: String
+  +jlptLevel: String
+  +isAdminCurated: Boolean
+  +transcriptCache: JSONB
+}
+
+class UserSubscription {
+  +id: UUID
+  +userId: UUID
+  +tier: 'free' | 'plus' | 'pro'
+  +billingCycle: 'monthly' | 'yearly'
+  +ksBalance: Int
+  +expiresAt: Timestamp?
+}
+
+class PaymentOrder {
+  +id: UUID
+  +userId: UUID
+  +orderCode: String
+  +amountVnd: Int
+  +provider: 'bank_transfer'
+  +status: 'pending' | 'paid'
+  +paidAt: Timestamp?
+}
+
+User "1" -- "0..*" Folder : sở hữu >
+Folder "0..1" -- "0..*" Folder : thư mục con >
+User "1" -- "0..*" Vocabulary : học >
+Folder "0..*" -- "0..*" Vocabulary : phân loại >
+User "1" -- "0..*" QuizSession : thực hiện >
+User "1" -- "0..*" ListeningVideo : lưu >
+User "1" -- "1" UserSubscription : đăng ký >
+User "1" -- "0..*" PaymentOrder : thanh toán >
+@enduml

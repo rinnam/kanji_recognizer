@@ -1,0 +1,28 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as U
+
+rectangle "Phân hệ Ngữ pháp JLPT" {
+  usecase "Tra cứu & Lọc ngữ pháp N5–N1" as G1
+  usecase "Đánh dấu tiến độ (Mới/Đang học/Thuộc)" as G2
+  usecase "Luyện Xếp câu dấu sao (★)\n(Đếm ngược 25s/câu)" as G3
+  usecase "Luyện phản xạ Blitz 60 giây\n(Trợ từ & Chia thể)" as G4
+  usecase "Nhận thưởng Xu KS hoàn thành" as G5
+}
+
+U --> G1
+U --> G2
+U --> G3
+U --> G4
+G3 <.. G5 : <<extend>>
+G4 <.. G5 : <<extend>>
+@enduml

@@ -1,0 +1,35 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+actor "Người chơi A\n(Chủ phòng)" as A
+actor "Người chơi B\n(Khách)" as B
+participant "Game WS Server\n(@fastify/websocket)" as WS
+database "Neon PostgreSQL" as DB
+
+A -> WS : POST /api/games/rooms (tạo phòng & chọn bộ từ)
+WS -> DB : Nạp bộ từ vựng của phòng
+WS --> A : Trả về mã phòng (roomCode)
+A -> WS : Kết nối WebSocket /ws/games/:roomCode
+B -> WS : Kết nối WebSocket /ws/games/:roomCode
+WS --> A : Broadcast danh sách người chơi
+WS --> B : Broadcast danh sách người chơi
+
+A -> WS : Sự kiện START_GAME
+loop Từng câu hỏi từ vựng
+  WS --> A : Broadcast câu hỏi + bộ đếm thời gian
+  WS --> B : Broadcast câu hỏi + bộ đếm thời gian
+  A -> WS : Gửi đáp án (ANSWER)
+  B -> WS : Gửi đáp án (ANSWER)
+  WS -> WS : Chấm điểm tốc độ & cập nhật bảng xếp hạng
+  WS --> A : Broadcast điểm số tức thì
+  WS --> B : Broadcast điểm số tức thì
+end
+WS -> DB : Lưu phiên chơi & cộng thưởng Xu KS
+@enduml
