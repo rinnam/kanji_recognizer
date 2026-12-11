@@ -226,9 +226,9 @@
         Phát triển End-to-End Nền tảng Học tiếng Nhật Đa nền tảng tích hợp AI theo quy trình AI-Assisted SDLC &amp; Spec-Driven Engineering
       </p>
       <div class="cover-kpis">
-        <div class="cover-kpi"><div class="num">76.8k LOC</div><div class="lbl">241 file TS/TSX · 0 @ts-ignore</div></div>
-        <div class="cover-kpi"><div class="num">232+ Commits</div><div class="lbl">10 PR · Web + Android + iOS</div></div>
-        <div class="cover-kpi"><div class="num">53 / 53 PASS</div><div class="lbl">Unit Test + CI GitHub Actions</div></div>
+        <div class="cover-kpi"><div class="num">77.2k LOC</div><div class="lbl">245 file TS/TSX · 0 @ts-ignore</div></div>
+        <div class="cover-kpi"><div class="num">236+ Commits</div><div class="lbl">10 PR · Web + Android + iOS</div></div>
+        <div class="cover-kpi"><div class="num">70 / 70 PASS</div><div class="lbl">12 Suites + test:guard + CI</div></div>
         <div class="cover-kpi"><div class="num">46 UML + 30 UI</div><div class="lbl">6 ADRs · 11 AI Skills</div></div>
       </div>
       <div style="margin-top:26px; display:flex; justify-content:space-between; align-items:flex-end; font-size:14.5px; color:#e2f1e8;">
@@ -287,7 +287,7 @@
           <tr><td><strong>Ch. 4 — Product Design</strong></td><td>Design tokens Matcha–Torii, AI Design Review</td><td><code>ui-design-system.md</code>, commits <code>5e44a04</code> &amp; <code>3ea41f6</code> (No AI Slop)</td></tr>
           <tr><td><strong>Ch. 5 — Architecture &amp; UML</strong></td><td>ADR, Universal Monorepo, PlantUML &amp; DB Schema</td><td>6 ADRs, 46 sơ đồ PlantUML/PNG (<code>docs/cs2028/evidence/</code>), <code>schema.sql</code></td></tr>
           <tr><td><strong>Ch. 6–7 — Coding &amp; Refactor</strong></td><td>Pair programming theo lát cắt + tối ưu 60fps</td><td>241 file TS/TSX, <code>5ecd575</code> (native driver), <code>AdminPagination.tsx</code></td></tr>
-          <tr><td><strong>Ch. 8–9 — Testing &amp; Docs</strong></td><td>Unit test tất định + GitHub Actions CI + hồ sơ CS2028</td><td>53/53 unit test PASS, <code>ci.yml</code>, <code>PROGRESS.md</code>, <code>docs/cs2028/*</code></td></tr>
+          <tr><td><strong>Ch. 8–9 — Testing &amp; Docs</strong></td><td>70 unit/guard tests (clone sạch) + GitHub Actions CI + CS2028</td><td>70/70 PASS, <code>test:guard</code> PASS, <code>ci.yml</code>, <code>docs/cs2028/*</code></td></tr>
         </tbody>
       </table>
       <div class="slide-num">03 / 16</div>
@@ -505,17 +505,17 @@
       <div class="grid-4">
         <div class="kpi"><div class="num" style="color:#15803d;">0 Lỗi</div><div class="lbl">Backend Typecheck (90 files)</div></div>
         <div class="kpi"><div class="num" style="color:#15803d;">0 Lỗi</div><div class="lbl">Mobile Typecheck (140 files)</div></div>
-        <div class="kpi"><div class="num" style="color:#15803d;">53 / 53</div><div class="lbl">Unit Tests PASS (1.06s)</div></div>
+        <div class="kpi"><div class="num" style="color:#15803d;">70 / 70</div><div class="lbl">12 Suites + test:guard PASS</div></div>
         <div class="kpi"><div class="num">12 / 12</div><div class="lbl">Kịch bản System/UAT PASS</div></div>
       </div>
       <div class="grid-2">
         <div class="card white">
-          <h3>8 bộ Unit Test tất định (Vitest 5.0.2)</h3>
+          <h3>12 bộ Test tự động (Vitest 5.0.2 — clone sạch)</h3>
           <ul>
-            <li><code>srs.service.test.ts</code> (22) · <code>quiz.service.test.ts</code> (8)</li>
-            <li><code>tts.service.test.ts</code> (7) · <code>sync.service.test.ts</code> (5)</li>
-            <li><code>errors.test.ts</code> (3) · <code>kanji-recognizer</code> (3)</li>
-            <li><code>tokenizer.service</code> (3) · <code>content-validators</code> (2)</li>
+            <li><code>srs.service</code> (22) · <code>quiz.service</code> (8) · <code>tts.service</code> (7)</li>
+            <li><code>sync.service</code> (5) · <code>auth.service</code> (5) · <code>gemini-client</code> (4)</li>
+            <li><code>interview.service</code> (4) · <code>database-safety</code> (4 — guard)</li>
+            <li><code>errors</code> (3) · <code>kanji-recognizer</code> (3) · <code>tokenizer</code> (3) · <code>validators</code> (2)</li>
           </ul>
         </div>
         <div class="card">
@@ -550,7 +550,7 @@
           <h3>8 Nợ kỹ thuật nhóm tự kiểm toán (Sprint kế tiếp)</h3>
           <ul>
             <li><span class="tag p0">P0</span> <strong>JWT &amp; Payment/Quota:</strong> Khóa <code>JWT_SECRET</code>, chặn <code>demo-checkout</code>/<code>checkout/confirm</code> ở prod, SePay fail-closed + <code>timingSafeEqual</code>, ép auth ở <code>ai-study.routes.ts</code>.</li>
-            <li><span class="tag p1">P1</span> <strong>Test &amp; Clean Clone:</strong> Tách <code>env.ts</code> khỏi unit test thuần, khôi phục <code>test:guard</code>, thêm mock test LLM/Auth/SePay.</li>
+            <li><span class="tag p1">P1</span> <strong>Integration &amp; Client Tests:</strong> Mở rộng Postgres test container (SePay/quota) &amp; Vitest cho <code>mobile/</code>.</li>
             <li><span class="tag p1">P1</span> <strong>Layered &amp; Schema Drift:</strong> Tách repo Kysely cho 11 service raw SQL; gộp 11 bảng runtime vào <code>schema.sql</code>; xóa <code>kanji.routes.ts</code> thừa.</li>
             <li><span class="tag p2">P2</span> <strong>God Files &amp; ESLint:</strong> Tách <code>flashcard-quiz.tsx</code> (4.067 dòng) &amp; cài ESLint 9 thật.</li>
           </ul>
@@ -612,7 +612,7 @@
           <ol style="padding-left:18px; display:flex; flex-direction:column; gap:8px;">
             <li><strong>AI Speaking 3D Roleplay:</strong> Tương tác 1 lượt nói/gõ tiếng Nhật → chấm điểm 5 tiêu chí + khung rubric + phát hiện filler.</li>
             <li><strong>Kiểm chứng Teardown:</strong> Chuyển tab giữa lúc AI nói TTS → tắt 100% âm thanh &amp; mic.</li>
-            <li><strong>AI Reading SRS + Terminal Test:</strong> Sinh bài đọc lồng từ SRS &amp; chạy trực tiếp <code>npm test --prefix backend</code> (53/53 PASS).</li>
+            <li><strong>AI Reading SRS + Terminal Test:</strong> Sinh bài đọc lồng từ SRS &amp; chạy trực tiếp <code>npm test --prefix backend</code> (70/70 PASS) + <code>test:guard</code>.</li>
           </ol>
         </div>
       </div>

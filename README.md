@@ -244,20 +244,18 @@ For native Android/iOS development builds, use Expo Go or EAS development client
 ## Testing & Quality Verification
 
 ```powershell
-# Backend static checks, build & Vitest unit suite
+# Backend static checks, build, full Vitest suite (clean clone, no .env required) & guard
 npm run typecheck --prefix backend
 npm run build --prefix backend
-
-# On a clean clone without backend/.env, supply dummy test env vars (no live DB required):
-$env:NODE_ENV="test"; $env:DATABASE_URL="postgresql://ci:ci@127.0.0.1:5432/kanji_nest_test"; $env:LOCAL_OWNER_ID="00000000-0000-4000-8000-000000000000"
 npm test --prefix backend
+npm run test:guard --prefix backend
 
 # Universal Client (Expo) static typecheck & Android APK preview build
 npm run typecheck --prefix mobile
 npm run build:apk --prefix mobile
 ```
 
-> **Verification snapshot (`f6b1e27`, 2026-12-11) & CI (`.github/workflows/ci.yml`):** `backend` typecheck PASS (0 errors), `backend` build PASS, `backend` Vitest unit suite PASS (**8 files / 53 tests**), `mobile` typecheck PASS (0 errors). See full verification matrix and technical risk register in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
+> **Verification snapshot (`main`, 2026-12-11) & CI (`.github/workflows/ci.yml`):** `backend` typecheck PASS (0 errors), `backend` build PASS, `backend` Vitest suite PASS on clean clone without `.env` (**12 files / 70 tests**, including Auth, Gemini client thought-token/cooldown mock, AI Interview rubrics, and `test:guard`), `mobile` typecheck PASS (0 errors). See full verification matrix and technical risk register in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
 
 ---
 
@@ -298,7 +296,7 @@ Each feature directory (`001`–`005`) contains its full Spec Kit suite: `spec.m
 | **Team Contribution & Coordination Log** | CLO4: Git history breakdown (232 commits, PR #1–#10) & feature ownership | [docs/cs2028/TEAM_CONTRIBUTION_LOG.md](docs/cs2028/TEAM_CONTRIBUTION_LOG.md) |
 | **Presentation Slides & Defense Playbook** | CLO4: 16-slide outline, 5-min Demo script, 12 Q&A + interactive HTML deck | [docs/cs2028/PRESENTATION_SLIDES_AND_DEFENSE.md](docs/cs2028/PRESENTATION_SLIDES_AND_DEFENSE.md) · [slides.html](docs/cs2028/slides.html) |
 | **UML & UI Evidence Repository** | CLO3 & CLO4: 46 PlantUML/PNG diagrams + 30 actual UI screenshots in Git | [docs/cs2028/evidence/README.md](docs/cs2028/evidence/README.md) |
-| **Automated CI Workflow** | CLO3 & CLO4: GitHub Actions verifying BE/Mobile typecheck, build & 53 tests | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
+| **Automated CI Workflow** | CLO3 & CLO4: GitHub Actions verifying BE/Mobile typecheck, build, 70 tests & `test:guard` | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 
 ### CS2028 Rubric Evidence Checklist (CLO1–CLO4)
 
@@ -313,7 +311,7 @@ Factual self-audit mapped to the CS2028 syllabus and final project rubric (verif
   - [x] Direct AI usage & 10 commit-backed prompt/bug iterations logged in [docs/cs2028/AI_USAGE_AND_PROMPT_LOG.md](docs/cs2028/AI_USAGE_AND_PROMPT_LOG.md).
 - **CLO3 (35%) — Requirements, Architecture, Verification & Systematic Improvement**
   - [x] Full requirements & architecture suite: `docs/prd.md`, `MASTER_PLAN.md`, `specs/001`–`005`, 6 ADRs (`docs/adr/0001`–`0006`), `docs/database/schema.sql`, and **46 PlantUML/PNG diagrams** ([docs/cs2028/evidence/README.md](docs/cs2028/evidence/README.md)).
-  - [x] Automated verification & GitHub Actions CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)): `backend` typecheck (`0` errors), `backend` build PASS, `mobile` typecheck (`0` errors), and `backend` Vitest unit suite (`8/8` files, `53/53` tests PASS), plus 12 System/UAT scenarios backed by **30 UI screenshots**.
+  - [x] Automated verification & GitHub Actions CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)): `backend` typecheck (`0` errors), `backend` build PASS, `mobile` typecheck (`0` errors), `backend` Vitest suite PASS on clean clone without `.env` (**12/12 files, 70/70 tests**, including Auth, Gemini mock, Interview rubrics & `test:guard`), plus 12 System/UAT scenarios backed by **30 UI screenshots**.
   - [x] Systematic critique of AI outputs & comprehensive Security / Architecture Risk Register (`RISK-01`–`RISK-08`) documented in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md), with prioritized remediation roadmap for the next maintenance sprint.
 - **CLO4 (35%) — Product Delivery, Report, Presentation & Teamwork**
   - [x] Functional cross-platform product (`Web` / `Android` / `iOS`) with production deployment configs (`mobile/vercel.json`, `mobile/eas.json`, `render.yaml`, `neon.ts`).

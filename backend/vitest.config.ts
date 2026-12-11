@@ -7,6 +7,11 @@ import { defineConfig } from 'vitest/config';
 const envFile = resolve(process.cwd(), '.env');
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
+// Safe test-only defaults so pure unit & guard tests pass on a clean clone without backend/.env.
+process.env.NODE_ENV ||= 'test';
+process.env.DATABASE_URL ||= 'postgresql://test:test@127.0.0.1:5432/kanji_nest_test';
+process.env.LOCAL_OWNER_ID ||= '00000000-0000-4000-8000-000000000000';
+
 export default defineConfig({
   test: {
     environment: 'node',

@@ -47,7 +47,7 @@
    - Mở nhanh `/practice/reading` cho thấy AI sinh bài đọc JLPT lồng đúng từ vựng SRS đến hạn.
 4. **[4:15 – 5:00 · Võ Gia Lượng] Gamification & Kiểm chứng kỹ thuật tại terminal:**
    - Mở nhanh phòng chơi KotobaWeb Multiplayer hoặc Sushi Match 60fps.
-   - Chạy trực tiếp 1 lệnh trên terminal `npm test --prefix backend` cho hội đồng thấy **53/53 unit test PASS trong ~1 giây** (SM-2, LWW Sync, Kuromoji, Kanji Stroke, Quiz Grader).
+   - Chạy trực tiếp 1 lệnh trên terminal `npm test --prefix backend` cho hội đồng thấy **70/70 test PASS trong ~1.7 giây** (SM-2, LWW Sync, Auth scrypt/JWT, Gemini thought-token/cooldown mock, Interview rubrics, Kuromoji, Kanji Stroke, Quiz Grader, DB safety guard).
 
 ---
 
@@ -79,8 +79,8 @@
 ### Câu 7: *Hội đồng thấy `auth.service.ts` có fallback `JWT_SECRET` và một số route thanh toán/AI chưa khóa chặt ở production — rủi ro gì và xử lý thế nào?*
 - **Trả lời:** Nhóm đã chủ động đưa đầy đủ vào **RISK-01 & RISK-02 (Mức P0)** trong báo cáo bảo mật và giữ nguyên code trong đợt đóng băng bảo vệ để không làm xáo trộn bản demo; ngay ở bản vá kế tiếp sẽ: (1) bắt buộc `JWT_SECRET` (≥32 ký tự ở `NODE_ENV=production`) trong Zod `env.ts` & `render.yaml`; (2) chặn `demo-checkout` và `checkout/confirm` ở production; (3) chuyển SePay webhook sang fail-closed (`503`) + `crypto.timingSafeEqual`; (4) bắt buộc `resolveAuthenticatedUser` + quota ở toàn bộ `ai-study.routes.ts` (kèm gắn `Bearer token` ở `AiFlashcardModal.tsx` & `flashcard-quiz.tsx`) và `membership.routes.ts`.
 
-### Câu 8: *Tại sao số lượng automated test mới có 53 unit test backend mà chưa có integration test và mobile test?*
-- **Trả lời:** Nhóm ưu tiên viết unit test tất định cho **lõi nghiệp vụ rủi ro cao nhất** (22 test SM-2, 8 test Quiz & FK safety, 5 test LWW/Tombstone Sync, 7 test TTS, 3 test Kuromoji, 3 test Kanji Stroke, 3 test DB error codes, 2 test validators — tất cả 53/53 PASS, chạy tự động trong `.github/workflows/ci.yml`). Nhóm đã lập kế hoạch mở rộng (`RISK-03` & `RISK-08`) tách `env.ts` khỏi hàm thuần để clone sạch không cần `.env`, khôi phục `database-safety.test.ts` (`test:guard`) và bổ sung unit/mock tests cho `auth.service`, `gemini-client`, SePay webhook idempotency và `offline-sync`.
+### Câu 8: *Tại sao số lượng automated test tập trung ở backend (70 tests) mà chưa có Postgres integration test và mobile test?*
+- **Trả lời:** Nhóm ưu tiên xây dựng bộ **12 suites / 70 tests tất định chạy xanh 100% trên bản clone sạch không cần `.env`** cho toàn bộ lõi rủi ro cao nhất: SM-2 (22), Quiz & FK safety (8), TTS (7), LWW Sync (5), Auth scrypt/JWT/RBAC portal (5), Gemini client mock lọc thought-token & cooldown 429/503 (4), Interview rubrics & filler detection (4), `database-safety` guard (4 — `test:guard` PASS), DB error codes (3), Kanji Stroke (3), Kuromoji (3), validators (2), tự động chạy trên `.github/workflows/ci.yml`. Bước tiếp theo (`RISK-03`) sẽ dựng Postgres test container cho integration test SePay/quota và Vitest cho `mobile/`.
 
 ### Câu 9: *Cơ chế đồng bộ hai chiều Local-First (LWW + Tombstone) xử lý xung đột và chống hồi sinh dữ liệu đã xóa như thế nào?*
 - **Trả lời:** Mỗi bảng đồng bộ (`folders`, `vocabularies`) đều có `updated_at` và `deleted_at`. Khi người dùng xóa một từ trên thiết bị A, client không xóa cứng mà gắn `deleted_at = now` và tăng `updated_at`. Khi đồng bộ, server áp dụng **Last-Write-Wins** (`updated_at` mới hơn thắng). Nếu thiết bị B đang offline lâu ngày đẩy lên bản cũ có `updated_at` nhỏ hơn và `deleted_at = null`, server bỏ qua (`skipped = 1`) nên bản ghi đã xóa không bao giờ bị hồi sinh (đã kiểm chứng bằng `sync.service.test.ts` và API E2E).

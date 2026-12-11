@@ -96,10 +96,11 @@ All implementation and delivery work adheres to [Kanji Nest Constitution v2.1.0]
 ### Automated Verification Commands
 
 ```powershell
-# Backend typecheck, build, and Vitest unit suite (53/53 PASS on f6b1e27)
+# Backend typecheck, build, Vitest suite (70/70 PASS, no .env required) & guard test
 npm run typecheck --prefix backend
 npm run build --prefix backend
 npm test --prefix backend
+npm run test:guard --prefix backend
 
 # Mobile/Web Expo client typecheck (0 errors on f6b1e27) and Android APK build
 npm run typecheck --prefix mobile
