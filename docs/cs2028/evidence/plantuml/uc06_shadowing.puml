@@ -1,0 +1,34 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as U
+actor "Supadata / YouTube" as Sup <<External>>
+
+rectangle "Phân hệ Luyện nghe & Shadowing YouTube" {
+  usecase "Chọn video mẫu theo trình độ" as S1
+  usecase "Dán link YouTube cá nhân\n(Free: tối đa 2 link/ngày)" as S2
+  usecase "Tải phụ đề tiếng Nhật\n(Cache Neon DB / Supadata)" as S3
+  usecase "Phát video đồng bộ từng câu" as S4
+  usecase "Lặp câu, Tự dừng & Chỉnh tốc độ" as S5
+  usecase "Chạm từ tách bởi Kuromoji\nđể tra nghĩa & lưu SRS" as S6
+  usecase "Dịch hàng loạt phụ đề sang Việt" as S7
+}
+
+U --> S1
+U --> S2
+U --> S4
+S2 ..> S3 : <<include>>
+S1 ..> S3 : <<include>>
+S3 ..> Sup : <<extend>>
+S4 <.. S5 : <<extend>>
+S4 <.. S6 : <<extend>>
+S4 <.. S7 : <<extend>>
+@enduml

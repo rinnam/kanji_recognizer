@@ -1,0 +1,40 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+actor "Học viên" as U
+
+package "Tầng Ứng dụng (Client)" {
+  [Luyện Đọc / Viết AI] as RW
+  [Luyện Nói & Phỏng vấn 3D\n(Three.js WebGL + TTS)] as S3D
+  [Luyện Nghe Shadowing\n(YouTube Player)] as SH
+}
+
+package "Tầng Xử lý AI & Ngôn ngữ (Backend)" {
+  [AI Study & Interview Service\n(Job nền chống mất lượt)] as AISvc
+  [Transcript & Kuromoji Service\n(Tách từ + Furigana)] as TrSvc
+}
+
+cloud "Dịch vụ ngoài & Lưu trữ" {
+  [Google Gemini AI API] as Gem
+  [Supadata Transcript API] as Sup
+  database "Neon PostgreSQL\n(AI Jobs + Transcript Cache)" as DB
+}
+
+U --> RW
+U --> S3D
+U --> SH
+RW --> AISvc
+S3D --> AISvc
+SH --> TrSvc
+AISvc --> Gem : Sinh bài đọc / Chấm viết / Hội thoại
+AISvc --> DB : Lưu tiến trình Job
+TrSvc --> Sup : Lấy phụ đề YouTube
+TrSvc --> DB : Cache phụ đề & bản dịch
+@enduml

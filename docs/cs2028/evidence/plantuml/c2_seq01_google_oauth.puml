@@ -1,0 +1,28 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+actor "Học viên" as U
+participant "LoginScreen\n(Expo Web/Mobile)" as C
+participant "Google OAuth 2.0" as G
+participant "Auth Service\n(Fastify)" as B
+database "Neon PostgreSQL" as DB
+
+U -> C : Bấm "Đăng nhập bằng Google"
+C -> G : Chuyển hướng / Mở phiên OAuth (GOOGLE_CLIENT_ID)
+G --> C : Trả về Google ID Token / Access Token
+C -> B : POST /api/auth/google (token)
+B -> G : Xác minh chữ ký & lấy thông tin (email, name, sub)
+G --> B : Payload tài khoản hợp lệ
+B -> DB : Tìm hoặc tạo mới bản ghi trong bảng users
+DB --> B : User entity
+B -> B : Ký JWT phiên học viên (portal = 'user')
+B --> C : 200 OK (accessToken, user)
+C -> C : Lưu phiên vào Storage & chuyển sang /app
+@enduml

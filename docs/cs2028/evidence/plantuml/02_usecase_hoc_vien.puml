@@ -1,0 +1,37 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as User
+
+rectangle "Phân hệ Học tập & Trò chơi hóa Kanji Smart" {
+  usecase "Học Flashcard SRS\n(4 mức: Lại/Khó/Được/Dễ)" as U1
+  usecase "Tạo thẻ bằng AI /\nNhập CSV hàng loạt" as U2
+  usecase "Lưu bộ thẻ mẫu\ncủa Admin" as U3
+  usecase "Làm Typing Quiz\n(Nhật-Việt / Việt-Nhật)" as U4
+  usecase "Dán link YouTube\n(Free: 2 link/ngày)" as U5
+  usecase "Chạm từ phụ đề\ntra nghĩa (Kuromoji)" as U6
+  usecase "Phỏng vấn 3D AI\n(6 kịch bản + Upload CV)" as U7
+  usecase "Luyện đọc & Luyện viết AI\nchấm 4 tiêu chí" as U8
+  usecase "Chơi Solo: Công thành Momo,\nSushi Băng Chuyền, Blitz 60s" as U9
+  usecase "Đấu phòng từ vựng\nWebSocket thời gian thực" as U10
+}
+
+User --> U1
+User --> U4
+User --> U5
+User --> U7
+User --> U8
+User --> U9
+User --> U10
+U1 <.. U2 : <<extend>>
+U1 <.. U3 : <<extend>>
+U5 ..> U6 : <<include>>
+@enduml

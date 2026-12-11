@@ -1,0 +1,152 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+hide empty methods
+skinparam classAttributeIconSize 0
+
+class users {
+  +id: UUID <<PK>>
+  +email: TEXT <<UQ>>
+  +display_name: TEXT
+  +role: TEXT
+  +created_at: TIMESTAMPTZ
+}
+
+class user_learning_profiles {
+  +user_id: UUID <<PK,FK>>
+  +jlpt_level: TEXT
+  +main_goal: TEXT
+  +daily_minutes: INT
+}
+
+class user_study_logs {
+  +id: UUID <<PK>>
+  +user_id: UUID <<FK>>
+  +study_date: DATE
+  +total_seconds: INT
+}
+
+class user_study_sessions {
+  +id: UUID <<PK>>
+  +user_id: UUID <<FK>>
+  +started_at: TIMESTAMPTZ
+  +duration_seconds: INT
+}
+
+class folders {
+  +id: UUID <<PK>>
+  +user_id: UUID <<FK>>
+  +parent_id: UUID <<FK>>
+  +name: TEXT
+  +updated_at: TIMESTAMPTZ
+  +deleted_at: TIMESTAMPTZ
+}
+
+class vocabularies {
+  +id: UUID <<PK>>
+  +user_id: UUID <<FK>>
+  +word: TEXT
+  +reading: TEXT
+  +meaning: TEXT
+  +jlpt_level: TEXT
+  +srs_interval: INT
+  +srs_repetition: INT
+  +srs_ease_factor: FLOAT
+  +srs_next_review: TIMESTAMPTZ
+  +updated_at: TIMESTAMPTZ
+  +deleted_at: TIMESTAMPTZ
+}
+
+class vocabulary_folders {
+  +vocabulary_id: UUID <<PK,FK>>
+  +folder_id: UUID <<PK,FK>>
+}
+
+class quiz_sessions {
+  +id: UUID <<PK>>
+  +user_id: UUID <<FK>>
+  +mode: TEXT
+  +score: INT
+  +total: INT
+}
+
+class quiz_attempts {
+  +id: UUID <<PK>>
+  +session_id: UUID <<FK>>
+  +vocabulary_id: UUID <<FK>>
+  +is_correct: BOOLEAN
+}
+
+class kanji_entries {
+  +id: UUID <<PK>>
+  +character: TEXT <<UQ>>
+  +sino_vietnamese: TEXT
+  +strokes: INT
+}
+
+class recognition_results {
+  +id: UUID <<PK>>
+  +user_id: UUID <<FK>>
+  +kanji_id: UUID <<FK>>
+  +confidence: FLOAT
+}
+
+class video_folders {
+  +id: UUID <<PK>>
+  +user_id: UUID <<FK>>
+  +name: TEXT
+}
+
+class listening_videos {
+  +id: UUID <<PK>>
+  +folder_id: UUID <<FK>>
+  +user_id: UUID <<FK>>
+  +youtube_id: TEXT
+  +title: TEXT
+  +transcript_cache: JSONB
+}
+
+class lessons {
+  +id: UUID <<PK>>
+  +title: TEXT
+  +jlpt_level: TEXT
+}
+
+class lesson_items {
+  +id: UUID <<PK>>
+  +lesson_id: UUID <<FK>>
+  +content: TEXT
+}
+
+class lesson_materials {
+  +id: UUID <<PK>>
+  +lesson_id: UUID <<FK>>
+  +file_url: TEXT
+}
+
+users "1" -- "0..1" user_learning_profiles
+users "1" -- "0..*" user_study_logs
+users "1" -- "0..*" user_study_sessions
+users "1" -- "0..*" folders
+folders "0..1" -- "0..*" folders : parent
+users "1" -- "0..*" vocabularies
+vocabularies "1" -- "0..*" vocabulary_folders
+folders "1" -- "0..*" vocabulary_folders
+users "1" -- "0..*" quiz_sessions
+quiz_sessions "1" -- "0..*" quiz_attempts
+vocabularies "1" -- "0..*" quiz_attempts
+users "1" -- "0..*" recognition_results
+kanji_entries "1" -- "0..*" recognition_results
+users "1" -- "0..*" video_folders
+video_folders "0..1" -- "0..*" listening_videos
+users "1" -- "0..*" listening_videos
+lessons "1" -- "0..*" lesson_items
+lessons "1" -- "0..*" lesson_materials
+@enduml

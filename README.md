@@ -24,7 +24,7 @@
 
 ## Core Capabilities
 
-- **Cross-Platform Universal Workspace (`Web` + `Android` + `iOS`)**: Single Expo / React Native universal application (`mobile/`) sharing UI, themes, and study logic with deterministic core packages (`packages/contracts/`, `packages/core/`).
+- **Cross-Platform Universal Workspace (`Web` + `Android` + `iOS`)**: Single Expo / React Native universal application (`mobile/`) sharing UI, themes, and study logic alongside shared DTO contracts and pure filter/grading helpers (`packages/contracts/`, `packages/core/`).
 - **Local-First Study & Two-Way Smart Sync**: Vocabulary folders (`LocalFolder`) and cards (`LocalVocabulary`) operate offline and reconcile cleanly with PostgreSQL using `updated_at` Last-Write-Wins (LWW) and `deleted_at` tombstones, reinforced by automatic reconnect flushing (`mobile/src/features/sync/offline-sync.ts`, `mobile/src/utils/network-status.ts`) for pending library edits, study heartbeats, and grammar progress.
 - **Learning Hub & Active Study Tracker**: 3-step onboarding, personalized Home dashboard with Shiba mascot, active study heartbeat timer, 52-week activity heatmap + streaks, and 5-question Daily Challenge.
 - **Dictionary & Curated JLPT Lessons**: Japanese/kana/romaji/Vietnamese search with Kuromoji morphological tokenization (`tokenizer.service.ts`), kanji stroke/radical details, and JLPT `N5`–`N1` lessons with downloadable materials and one-click save-to-flashcards.
@@ -97,9 +97,11 @@ kanji_recognizer/
 │       ├── scripts/              # Idempotent migration & seed scripts
 │       └── utils/                # admin-guard, audit-log, errors, row-mappers
 ├── packages/
-│   ├── contracts/                # Shared TypeScript DTO contracts & study enums
-│   └── core/                     # Deterministic SM-2 scheduler, quiz grader, dedupe & sync engine
-├── docs/                         # Architecture Decision Records (ADRs), DB schema & guides
+│   ├── contracts/                # Shared TypeScript DTO contracts (study.ts)
+│   └── core/                     # Shared pure vocabulary filter & quiz grading helpers
+├── docs/                         # Architecture Decision Records (ADRs), DB schema, guides & CS2028 package
+│   └── cs2028/evidence/          # 46 PlantUML/PNG diagrams + 30 UI screenshots
+├── .github/workflows/ci.yml      # GitHub Actions CI (backend/mobile typecheck, build, unit tests)
 ├── MASTER_PLAN.md                # Cross-feature master architecture & delivery plan
 ├── CONTEXT.md                    # Ubiquitous domain glossary
 └── render.yaml                   # Render backend deployment manifest
@@ -118,7 +120,7 @@ kanji_recognizer/
 ### 2. Learning Hub, Lessons, Dictionary & SM-2 Flashcards (`002`)
 
 1. **Onboarding & Dashboard**: New users configure `jlpt_level`, `primary_goal`, and `daily_goal_minutes` in `/onboarding`, then enter `/(tabs)/app` inside the 5-tab `AppShell`.
-2. **Study Tracker**: `use-study-tracker.ts` sends bounded heartbeats (`elapsedSeconds <= 60`, `meaningfulActions`) to `POST /api/membership/heartbeat` to update daily rings, streaks, and the 52-week heatmap.
+2. **Study Tracker**: `use-study-tracker.ts` sends bounded heartbeats (`elapsedSeconds <= 60`, `meaningfulActions`) to `POST /api/study/heartbeat` to update daily rings, streaks, and the 52-week heatmap.
 3. **Dictionary & Lessons**: `GET /api/dictionary/search` returns kanji, kana, Sino-Vietnamese (Han-Viet), examples, and Kuromoji tokens; `GET /api/lessons/:id` provides materials and `POST /api/lessons/:id/save-flashcards` materializes personal decks.
 4. **SM-2 Flashcards & Grammar/Reading**: `/flashcards/sessions/[uuid]` applies deterministic SM-2 scheduling across ratings `1`–`4`; `/practice/grammar` and `/practice/reading` cover JLPT grammar catalogs and AI reading comprehension.
 
@@ -136,7 +138,7 @@ kanji_recognizer/
    - **Neon PostgreSQL Caching**: Both raw transcript segments and batch Vietnamese translations (`POST /api/transcript/translate-batch`) are cached in PostgreSQL to eliminate redundant external calls.
    - **2/Day Free Custom-Link Quota**: Free-tier users are capped at 2 distinct custom YouTube links per day on the server and shown a live quota banner in the UI.
    - **Interactive Token Lookup**: Tapping any word runs Kuromoji analysis (`POST /api/analyze`) and opens `WordDetailModal.tsx`.
-3. **Kanji Handwriting & AI Writing (`/practice/writing`)**: `HandwritingModal` captures stroke coordinates (`number[][][]`) for `POST /api/kanji/recognize`, while `POST /api/ai/writing` grades Japanese compositions.
+3. **Kanji Handwriting & AI Writing (`/practice/writing`)**: `HandwritingModal` captures stroke coordinates (`number[][][]`) for `POST /api/kanji/recognize`, while `POST /api/ai/writing/grade` grades Japanese compositions.
 
 ### 5. Membership Tiers, SePay VietQR Billing & Admin Portal (`005`)
 
@@ -170,11 +172,11 @@ All backend routes are mounted under `/api` (plus `/health` at root) in `backend
 | **Sync & Workspace** | `GET/POST/PATCH/DELETE /api/folders`, `/api/vocabularies`, `/api/flashcards`, `/api/quizzes`, `POST /api/sync/push`, `GET /api/sync/pull` |
 | **Auth & Study State** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/google`, `POST /api/auth/admin/login`, `GET /api/auth/me`, `GET/PUT /api/auth/study-state` |
 | **Dictionary & Lessons** | `GET /api/dictionary/search`, `GET /api/lessons`, `GET /api/lessons/:id`, `GET /api/lessons/materials/:materialId/file`, `POST /api/lessons/:id/save-flashcards` |
-| **Grammar & AI Study** | `GET /api/grammar`, `GET /api/grammar/summary`, `POST /api/ai/reading`, `POST /api/ai/reading/complete-srs`, `POST /api/ai/writing`, `POST /api/ai/flashcards/extract`, `POST /api/ai/mnemonic` |
+| **Grammar & AI Study** | `GET /api/grammar`, `GET /api/grammar/summary`, `POST /api/ai/reading/generate`, `GET /api/ai/reading/latest`, `POST /api/ai/reading/complete-srs`, `POST /api/ai/writing/grade`, `GET /api/ai/writing/latest`, `POST /api/ai/flashcards/extract`, `POST /api/ai/flashcards/mnemonic` |
 | **Games (REST + WS)** | `GET /api/games/decks`, `GET /api/games/rooms`, `POST /api/games/rooms`, `WS /api/games/ws/:roomCode` |
 | **AI Speaking & TTS** | `GET /api/tts`, `/api/interview/*` (scenarios, start session, turn, parse CV, transcribe) |
 | **Shadowing, Transcript & Kanji** | `GET /api/shadowing/videos`, `POST/DELETE /api/shadowing/my-videos`, `GET /api/transcript`, `GET /api/transcript/translate`, `POST /api/transcript/translate-batch`, `POST /api/analyze`, `POST /api/kanji/recognize` |
-| **Membership & Billing** | `GET /api/membership/summary`, `POST /api/membership/heartbeat`, `POST /api/membership/checkout/initiate`, `POST /api/membership/checkout/confirm`, `GET /api/membership/checkout/status/:orderId`, `POST /api/hooks/sepay-payment` |
+| **Membership & Billing** | `GET /api/membership/summary`, `POST /api/study/heartbeat`, `POST /api/membership/checkout/initiate`, `POST /api/membership/checkout/confirm`, `GET /api/membership/checkout/status/:orderId`, `POST /api/hooks/sepay-payment` |
 | **Admin Portal** | `GET /api/admin/overview`, `/api/admin/orders`, `/api/admin/subscriptions`, `/api/admin/plans`, `/api/admin/users`, `/api/admin/lessons`, `/api/admin/shadowing`, `/api/admin/grammar`, `/api/admin/flashcards` |
 
 ---
@@ -245,6 +247,9 @@ For native Android/iOS development builds, use Expo Go or EAS development client
 # Backend static checks, build & Vitest unit suite
 npm run typecheck --prefix backend
 npm run build --prefix backend
+
+# On a clean clone without backend/.env, supply dummy test env vars (no live DB required):
+$env:NODE_ENV="test"; $env:DATABASE_URL="postgresql://ci:ci@127.0.0.1:5432/kanji_nest_test"; $env:LOCAL_OWNER_ID="00000000-0000-4000-8000-000000000000"
 npm test --prefix backend
 
 # Universal Client (Expo) static typecheck & Android APK preview build
@@ -252,7 +257,7 @@ npm run typecheck --prefix mobile
 npm run build:apk --prefix mobile
 ```
 
-> **Verification snapshot (`f6b1e27`, 2026-12-11):** `backend` typecheck PASS (0 errors), `backend` Vitest unit suite PASS (**8 files / 53 tests**), `mobile` typecheck PASS (0 errors). See full verification matrix and technical risk register in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
+> **Verification snapshot (`f6b1e27`, 2026-12-11) & CI (`.github/workflows/ci.yml`):** `backend` typecheck PASS (0 errors), `backend` build PASS, `backend` Vitest unit suite PASS (**8 files / 53 tests**), `mobile` typecheck PASS (0 errors). See full verification matrix and technical risk register in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
 
 ---
 
@@ -292,26 +297,27 @@ Each feature directory (`001`–`005`) contains its full Spec Kit suite: `spec.m
 | **Verification, Security & Responsible AI** | CLO1 & CLO3: Test matrix, Hallucination mitigation, Technical Debt & Security Audit | [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md) |
 | **Team Contribution & Coordination Log** | CLO4: Git history breakdown (232 commits, PR #1–#10) & feature ownership | [docs/cs2028/TEAM_CONTRIBUTION_LOG.md](docs/cs2028/TEAM_CONTRIBUTION_LOG.md) |
 | **Presentation Slides & Defense Playbook** | CLO4: 16-slide outline, 5-min Demo script, 12 Q&A + interactive HTML deck | [docs/cs2028/PRESENTATION_SLIDES_AND_DEFENSE.md](docs/cs2028/PRESENTATION_SLIDES_AND_DEFENSE.md) · [slides.html](docs/cs2028/slides.html) |
+| **UML & UI Evidence Repository** | CLO3 & CLO4: 46 PlantUML/PNG diagrams + 30 actual UI screenshots in Git | [docs/cs2028/evidence/README.md](docs/cs2028/evidence/README.md) |
+| **Automated CI Workflow** | CLO3 & CLO4: GitHub Actions verifying BE/Mobile typecheck, build & 53 tests | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 
 ### CS2028 Rubric Evidence Checklist (CLO1–CLO4)
 
-Factual self-audit mapped to the CS2028 syllabus and final project rubric (verified on `main @ f6b1e27`, 2026-12-11):
+Factual self-audit mapped to the CS2028 syllabus and final project rubric (verified on `main`, 2026-12-11):
 
 - **CLO1 — Generative AI Concepts, Limitations, Risks & Responsible AI**
   - [x] Hybrid Deterministic Core (SM-2, LWW Sync, Kuromoji, KanjiCanvas, RBAC/SePay) separated from Generative AI (Gemini, Whisper) to control hallucination and cost.
-  - [x] Responsible AI, privacy, security scan (`0` hardcoded API keys/DB URLs), and hallucination mitigation documented in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
+  - [x] Responsible AI, privacy, security scan (`0` hardcoded API keys/DB URLs, PII removed from repo), and hallucination mitigation documented in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
 - **CLO2 (30%) — Prompt Engineering & Generative AI Tools in SDLC**
-  - [x] 4-layer Context Engineering (`AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `constitution.md` v2.1.0, `PROGRESS.md`, 11 custom skills in `.agents/skills/`).
+  - [x] 4-layer Context Engineering (`AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `constitution.md` v2.1.0, `PROGRESS.md`, 11 custom skills in `.agents/skills/` including updated Expo `ui-design/SKILL.md`).
   - [x] Multi-layer runtime prompts with role locking, anti-metagaming, STT homophone disambiguation, 5 rubrics (`PREP`/`STAR`/`HORENSO`/`SERVICE`/`MEDICAL`), JSON output mode, thought-token filter, and model waterfall cooldown (`interview.service.ts`, `gemini-client.ts`, `ai-study.service.ts`).
   - [x] Direct AI usage & 10 commit-backed prompt/bug iterations logged in [docs/cs2028/AI_USAGE_AND_PROMPT_LOG.md](docs/cs2028/AI_USAGE_AND_PROMPT_LOG.md).
 - **CLO3 (35%) — Requirements, Architecture, Verification & Systematic Improvement**
-  - [x] Full requirements & architecture suite: `docs/prd.md`, `MASTER_PLAN.md`, `specs/001`–`005`, 6 ADRs (`docs/adr/0001`–`0006`), `docs/database/schema.sql`, and PlantUML diagrams.
-  - [x] Automated verification passing on `f6b1e27`: `backend` typecheck (`0` errors), `mobile` typecheck (`0` errors), and `backend` Vitest unit suite (`8/8` files, `53/53` tests PASS in `1.06s`), plus 12 System/UAT scenarios.
-  - [x] Systematic critique of AI outputs & transparent Technical Debt / Security Risk Register (`RISK-01`–`RISK-06`) documented in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
-  - [x] Prioritized remediation plan for `RISK-01`–`RISK-06` (`JWT_SECRET` enforcement, `test:guard` & integration/mobile test expansion, service/UI refactoring) documented for the next maintenance sprint.
+  - [x] Full requirements & architecture suite: `docs/prd.md`, `MASTER_PLAN.md`, `specs/001`–`005`, 6 ADRs (`docs/adr/0001`–`0006`), `docs/database/schema.sql`, and **46 PlantUML/PNG diagrams** ([docs/cs2028/evidence/README.md](docs/cs2028/evidence/README.md)).
+  - [x] Automated verification & GitHub Actions CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)): `backend` typecheck (`0` errors), `backend` build PASS, `mobile` typecheck (`0` errors), and `backend` Vitest unit suite (`8/8` files, `53/53` tests PASS), plus 12 System/UAT scenarios backed by **30 UI screenshots**.
+  - [x] Systematic critique of AI outputs & comprehensive Security / Architecture Risk Register (`RISK-01`–`RISK-08`) documented in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md), with prioritized remediation roadmap for the next maintenance sprint.
 - **CLO4 (35%) — Product Delivery, Report, Presentation & Teamwork**
   - [x] Functional cross-platform product (`Web` / `Android` / `iOS`) with production deployment configs (`mobile/vercel.json`, `mobile/eas.json`, `render.yaml`, `neon.ts`).
-  - [x] CS2028 Final Report ([docs/cs2028/FINAL_REPORT_CS2028.md](docs/cs2028/FINAL_REPORT_CS2028.md)), 16-slide interactive deck ([docs/cs2028/slides.html](docs/cs2028/slides.html)), 5-minute demo script, 12 defense Q&As, and transparent Git teamwork breakdown across 232 commits / PR #1–#10 ([docs/cs2028/TEAM_CONTRIBUTION_LOG.md](docs/cs2028/TEAM_CONTRIBUTION_LOG.md)).
+  - [x] CS2028 Final Report ([docs/cs2028/FINAL_REPORT_CS2028.md](docs/cs2028/FINAL_REPORT_CS2028.md)), 16-slide interactive deck ([docs/cs2028/slides.html](docs/cs2028/slides.html)), 5-minute demo script, 12 defense Q&As, UML/UI evidence archive ([docs/cs2028/evidence/](docs/cs2028/evidence/README.md)), and transparent Git teamwork breakdown across PR #1–#10 ([docs/cs2028/TEAM_CONTRIBUTION_LOG.md](docs/cs2028/TEAM_CONTRIBUTION_LOG.md)).
 
 ---
 

@@ -1,0 +1,33 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+start
+:Học viên mở Flashcard & Quiz;
+:Đọc tức thì bộ thẻ từ Cache cục bộ (RAM + Storage);
+fork
+  :Hiển thị danh sách bộ thẻ & thống kê SRS;
+fork again
+  :Đồng bộ nền GET /api/sync/pull từ Neon DB;
+  if (Có thay đổi mới hơn?) then (Có)
+    :Hợp nhất LWW theo updated_at & cập nhật Cache;
+  else (Không)
+    :Bỏ qua repaint (tránh giật giao diện);
+  endif
+end fork
+:Chọn bộ thẻ → lật xem mặt trước / mặt sau + nghe TTS;
+:Đánh giá mức nhớ (Lại / Khó / Được / Dễ);
+:Tính lại lịch SRS & lưu cục bộ;
+if (Đang kết nối mạng?) then (Có)
+  :Gửi POST /api/sync/push lên Backend;
+else (Không)
+  :Giữ ở hàng đợi đồng bộ ngoại tuyến;
+endif
+stop
+@enduml

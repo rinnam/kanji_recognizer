@@ -1,0 +1,33 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as User
+actor "Supadata / YouTube" as Sup <<External>>
+
+rectangle "Phân hệ Shadowing YouTube, Tra cứu & Bài học" {
+  usecase "Chọn video mẫu theo cấp độ" as S1
+  usecase "Dán link YouTube cá nhân\n(Free: 2 link/ngày)" as S2
+  usecase "Phát video đồng bộ phụ đề\n(Lặp câu, Tự dừng, Tốc độ)" as S3
+  usecase "Chạm từ phụ đề tra nghĩa\n& lưu vào kho SRS" as S4
+  usecase "Dịch hàng loạt phụ đề sang Việt" as S5
+  usecase "Tra cứu Từ điển & Vẽ tay Kanji" as S6
+  usecase "Học Bài học & Tải tài liệu" as S7
+}
+
+User --> S1
+User --> S2
+User --> S3
+User --> S6
+User --> S7
+S2 ..> Sup : <<include>>
+S3 <.. S4 : <<extend>>
+S3 <.. S5 : <<extend>>
+@enduml

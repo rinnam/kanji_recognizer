@@ -1,0 +1,30 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+start
+:Học viên chọn Luyện đọc AI hoặc Luyện viết AI;
+:Kiểm tra tác vụ AI gần nhất (/latest);
+if (Đang có Job AI chạy dở?) then (Có)
+  :Khôi phục trạng thái chờ (Polling 2s/lần, không mất lượt);
+else (Không)
+  :Chọn cấp độ JLPT / Thể loại (hoặc nhập bài viết);
+  :Gửi yêu cầu tạo bài đọc / chấm điểm lên Backend;
+  if (Còn hạn mức tuần của gói?) then (Hết lượt)
+    :Hiển thị thông báo hết lượt tuần & gợi ý nâng cấp;
+    stop
+  else (Hợp lệ)
+    :Tạo bản ghi user_ai_jobs (status = running);
+    :Gọi Gemini AI xử lý & lưu kết quả (status = ready);
+  endif
+endif
+:Hiển thị bài đọc + câu hỏi (hoặc điểm 4 tiêu chí + sửa lỗi);
+:Học viên hoàn thành & cập nhật lịch SRS / lưu lịch sử;
+stop
+@enduml

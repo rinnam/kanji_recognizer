@@ -1,0 +1,38 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as User
+actor "Gemini AI" as Gem <<External>>
+
+rectangle "Phân hệ Từ vựng, Flashcard SRS & Quiz" {
+  usecase "Quản lý cây thư mục từ vựng" as F1
+  usecase "Thêm / Sửa / Xóa từ vựng" as F2
+  usecase "Nhập từ hàng loạt (CSV)" as F3
+  usecase "Trích xuất thẻ tự động bằng AI" as F4
+  usecase "Mở / Lưu bộ thẻ mẫu của Admin" as F5
+  usecase "Ôn tập Flashcard SRS\n(4 mức: Lại/Khó/Được/Dễ)" as F6
+  usecase "Nghe phát âm TTS & Mẹo nhớ Kanji" as F7
+  usecase "Làm Typing Quiz đa chiều" as F8
+  usecase "Đồng bộ dữ liệu Local-First" as F9
+}
+
+User --> F1
+User --> F2
+User --> F5
+User --> F6
+User --> F8
+F2 <.. F3 : <<extend>>
+F2 <.. F4 : <<extend>>
+F4 ..> Gem : <<include>>
+F6 <.. F7 : <<extend>>
+F6 ..> F9 : <<include>>
+F2 ..> F9 : <<include>>
+@enduml

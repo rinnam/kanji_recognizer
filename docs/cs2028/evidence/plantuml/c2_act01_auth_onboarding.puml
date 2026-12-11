@@ -1,0 +1,37 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+start
+:Người dùng mở ứng dụng KanjiSmart;
+if (Đã có phiên JWT hợp lệ?) then (Có)
+  :Đồng bộ lại hồ sơ /auth/me;
+  :Chuyển thẳng vào Trang chủ (/app);
+  stop
+else (Chưa)
+  :Chuyển đến màn hình Đăng nhập (/login);
+  if (Chọn phương thức đăng nhập?) then (Email / Mật khẩu)
+    :Nhập email & mật khẩu → POST /api/auth/login;
+  else (Google OAuth 2.0)
+    :Xác thực tài khoản Google → POST /api/auth/google;
+  endif
+  if (Xác thực thành công?) then (Thất bại)
+    :Hiển thị thông báo lỗi;
+    stop
+  else (Thành công)
+    :Lưu JWT vào bộ nhớ cục bộ;
+    if (Lần đầu thiết lập lộ trình?) then (Có)
+      :Mở Onboarding chọn JLPT & phút học/ngày;
+    else (Không)
+    endif
+    :Vào Trang chủ (/app);
+  endif
+endif
+stop
+@enduml

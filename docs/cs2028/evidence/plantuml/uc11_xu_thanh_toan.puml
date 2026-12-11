@@ -1,0 +1,31 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as U
+actor "SePay VietQR Webhook" as S <<External>>
+
+rectangle "Phân hệ Đếm giờ học, Ví Xu KS & Thanh toán" {
+  usecase "Đếm thời gian học thực tế & phát hiện AFK" as B1
+  usecase "Nhận thưởng mục tiêu ngày & chuỗi Streak" as B2
+  usecase "Xem lịch sử giao dịch sổ cái Xu KS" as B3
+  usecase "Đổi Xu KS lấy vé mở khóa Nói 3D" as B4
+  usecase "Khởi tạo đơn nâng cấp gói Plus / Pro" as B5
+  usecase "Quét VietQR & tự động kích hoạt gói" as B6
+}
+
+U --> B1
+U --> B2
+U --> B3
+U --> B4
+U --> B5
+U --> B6
+B6 ..> S : <<include>>
+@enduml

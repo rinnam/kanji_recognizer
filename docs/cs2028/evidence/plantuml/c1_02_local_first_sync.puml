@@ -1,0 +1,31 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+node "Thiết bị A (Web PC)" {
+  [Giao diện người dùng] as UIA
+  database "RAM + localStorage" as CacheA
+  UIA <--> CacheA : Đọc/Ghi tức thì (0ms)
+}
+
+node "Thiết bị B (Android APK)" {
+  [Giao diện người dùng] as UIB
+  database "RAM + AsyncStorage" as CacheB
+  UIB <--> CacheB : Đọc/Ghi tức thì (0ms)
+}
+
+cloud "Máy chủ Backend (Fastify on Render)" {
+  [Sync Service\n(LWW theo updated_at\n+ Tombstone deleted_at)] as Sync
+  database "Neon PostgreSQL 18" as PG
+  Sync <--> PG : Transaction SQL (Kysely)
+}
+
+CacheA <--> Sync : POST /sync/push\nGET /sync/pull (JWT)
+CacheB <--> Sync : POST /sync/push\nGET /sync/pull (JWT)
+@enduml

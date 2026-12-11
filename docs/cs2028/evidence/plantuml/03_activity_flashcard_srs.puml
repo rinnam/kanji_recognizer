@@ -1,0 +1,34 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+start
+:Học viên mở màn hình Flashcard & Quiz;
+:Đọc tức thì thư viện từ Cache cục bộ\n(Memory + localStorage / AsyncStorage);
+fork
+  :Hiển thị bộ thẻ & trạng thái SRS ngay lập tức;
+fork again
+  :Đồng bộ nền GET /api/sync/pull\ntừ Backend PostgreSQL;
+  if (Có dữ liệu mới hơn?) then (Có)
+    :Hợp nhất LWW theo updated_at\nvà cập nhật Cache cục bộ;
+  else (Không)
+    :Giữ nguyên trạng thái hiện tại;
+  endif
+end fork
+:Chọn bộ thẻ & lật xem mặt sau + nghe TTS;
+:Đánh giá mức độ nhớ (Lại / Khó / Được / Dễ);
+:Tính lại srs_interval, srs_ease_factor, srs_next_review;
+:Lưu phiên SRS vào thiết bị cục bộ;
+if (Thiết bị đang có mạng?) then (Có)
+  :Gửi POST /api/sync/push lên Backend;
+else (Không)
+  :Đánh dấu chờ đồng bộ khi có mạng lại;
+endif
+stop
+@enduml

@@ -1,0 +1,28 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+start
+:Học viên mở trang Gói cước & Ví Xu KS (/billing);
+:Chọn gói Plus hoặc Pro & chu kỳ (Tháng / Năm);
+:Bấm Tạo đơn thanh toán chuyển khoản;
+:Backend tạo payment_orders (status = pending) & sinh mã VietQR;
+:Hiển thị mã QR, số tiền & nội dung chuyển khoản duy nhất;
+:Học viên quét mã VietQR trên ứng dụng ngân hàng;
+:SePay nhận biến động số dư & gửi Webhook tới Backend;
+if (Khớp API Key, orderCode & số tiền?) then (Không khớp)
+  :Ghi nhận log lỗi & giữ trạng thái pending;
+  stop
+else (Khớp)
+  :Cập nhật payment_orders = paid;
+  :Kích hoạt gói user_subscriptions & nhân hệ số Xu KS;
+  :Client nhận trạng thái mới & thông báo thành công;
+endif
+stop
+@enduml

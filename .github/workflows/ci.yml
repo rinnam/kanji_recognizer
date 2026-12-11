@@ -1,0 +1,58 @@
+name: CI Verification
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend-verify:
+    name: Backend Typecheck, Build & Unit Tests
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/kanji_nest_test
+      LOCAL_OWNER_ID: 00000000-0000-4000-8000-000000000000
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24.14.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci --prefix backend
+
+      - name: Backend typecheck
+        run: npm run typecheck --prefix backend
+
+      - name: Backend build
+        run: npm run build --prefix backend
+
+      - name: Backend unit tests (53 tests)
+        run: npm test --prefix backend
+
+  mobile-verify:
+    name: Universal Client (Expo) Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24.14.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.14.1"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        run: npm ci --prefix mobile
+
+      - name: Mobile typecheck
+        run: npm run typecheck --prefix mobile

@@ -1,0 +1,33 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+start
+:Học viên chọn kịch bản Phỏng vấn / Roleplay 3D;
+:Kiểm tra quyền truy cập kịch bản\n(Pro AI / Lượt Plus / Vé đổi Xu KS);
+if (Được phép truy cập?) then (Không)
+  :Hiển thị hộp thoại nâng cấp gói\nhoặc đổi vé tại Cửa hàng Xu KS;
+  stop
+else (Có)
+  if (Gói Pro AI & muốn tải CV thật?) then (Có)
+    :Upload PDF/Ảnh CV → Gemini AI phân tích câu hỏi;
+  else (Không)
+    :Dùng hồ sơ / bối cảnh mẫu của kịch bản;
+  endif
+  :Cấp speakingSessionToken & mở phòng 3D (Three.js);
+  repeat
+    :AI đặt câu hỏi tiếng Nhật (TTS + hoạt ảnh 3D);
+    :Học viên trả lời bằng giọng nói / văn bản;
+    :Gemini AI phản hồi tự nhiên theo ngữ cảnh;
+  repeat while (Chưa kết thúc phiên?) is (Tiếp tục)
+  :AI chấm điểm chi tiết (PREP/STAR, kính ngữ, ngữ pháp);
+  :Lưu lịch sử & cập nhật thời gian học;
+endif
+stop
+@enduml

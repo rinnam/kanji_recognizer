@@ -1,0 +1,35 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as User
+actor "Gemini AI" as Gem <<External>>
+
+rectangle "Phân hệ AI (Đọc/Viết/Nói 3D), Ngữ pháp & Game" {
+  usecase "Luyện đọc AI lồng từ SRS\n& làm câu hỏi đọc hiểu" as A1
+  usecase "Luyện viết AI (Email/Nhật ký)\n& chấm 4 tiêu chí" as A2
+  usecase "Phỏng vấn & Roleplay 3D\n(6 kịch bản Three.js)" as A3
+  usecase "Tải lên CV thật (PDF/Ảnh)\n(Độc quyền Pro AI)" as A4
+  usecase "Học Thư viện Ngữ pháp N5–N1\n(Xếp câu ★ & Blitz 60s)" as A5
+  usecase "Chơi Game Solo\n(Công thành Momo, Sushi)" as A6
+  usecase "Tạo / Tham gia phòng đấu\nĐối kháng WebSocket" as A7
+}
+
+User --> A1
+User --> A2
+User --> A3
+User --> A5
+User --> A6
+User --> A7
+A3 <.. A4 : <<extend>>
+A1 ..> Gem : <<include>>
+A2 ..> Gem : <<include>>
+A3 ..> Gem : <<include>>
+@enduml

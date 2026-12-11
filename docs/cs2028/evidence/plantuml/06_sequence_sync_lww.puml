@@ -1,0 +1,38 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+actor "Học viên" as U
+participant "App Client\n(Expo / Local Cache)" as C
+participant "Fastify Backend\n(Sync Service)" as B
+database "Neon PostgreSQL" as DB
+
+U -> C : Thêm / sửa / đánh giá SRS từ vựng
+C -> C : Ghi ngay vào Local Storage\n(cập nhật updated_at / deleted_at)
+C --> U : Phản hồi giao diện tức thì (0ms)
+
+C -> B : POST /api/sync/push (JWT + danh sách thay đổi)
+B -> DB : BEGIN TRANSACTION
+loop Từng folder / vocabulary
+  B -> DB : So sánh updated_at (Last-Write-Wins)
+  alt Client mới hơn Server
+    B -> DB : UPSERT bản ghi (hoặc giữ deleted_at Tombstone)
+  else Server mới hơn Client
+    B -> B : Bỏ qua ghi đè (bảo toàn bản mới hơn)
+  end
+end
+B -> DB : COMMIT
+B --> C : 200 OK (serverTime)
+
+C -> B : GET /api/sync/pull (JWT)
+B -> DB : Truy vấn folders & vocabularies của user
+DB --> B : Dữ liệu mới nhất (kèm tombstone)
+B --> C : PullResult (folders, vocabularies, serverTime)
+C -> C : Cập nhật Memory + Local Cache
+@enduml

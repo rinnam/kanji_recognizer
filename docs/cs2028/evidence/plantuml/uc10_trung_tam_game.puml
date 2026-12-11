@@ -1,0 +1,32 @@
+@startuml
+
+skinparam dpi 180
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "DejaVu Sans"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam monochrome true
+skinparam roundcorner 6
+
+left to right direction
+actor "Học viên" as U
+actor "Đối thủ (Người chơi khác)" as O
+
+rectangle "Phân hệ Trung tâm Game học tập" {
+  usecase "Chọn bộ từ vựng thi đấu (SRS / Thư mục)" as GM1
+  usecase "Chơi Solo: Công thành Shiba (3 Wave Boss)" as GM2
+  usecase "Chơi Solo: Quán Sushi Băng Chuyền" as GM3
+  usecase "Tạo phòng đấu đối kháng WebSocket" as GM4
+  usecase "Tham gia phòng bằng mã phòng (Room Code)" as GM5
+  usecase "Thi đấu thời gian thực & xem bảng điểm" as GM6
+}
+
+U --> GM1
+U --> GM2
+U --> GM3
+U --> GM4
+U --> GM5
+U --> GM6
+O --> GM5
+O --> GM6
+@enduml
