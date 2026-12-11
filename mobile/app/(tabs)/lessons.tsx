@@ -11,6 +11,7 @@ import {
 } from '../../src/features/lessons/lessons-api';
 import { nihongoTheme } from '../../src/theme/nihongo-theme';
 import { useIsMobilePhone } from '../../src/utils/device';
+import { useIsOnline } from '../../src/utils/network-status';
 
 const LEVELS: readonly JlptLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
 
@@ -25,6 +26,7 @@ const JLPT_BADGE_STYLES: Record<JlptLevel, { bg: string; text: string }> = {
 export default function LessonsScreen() {
   const router = useRouter();
   const isPhone = useIsMobilePhone();
+  const { isOnline } = useIsOnline();
   const { width } = useWindowDimensions();
   const colMode: 1 | 2 | 3 = isPhone || width < 600 ? 1 : width >= 900 ? 3 : 2;
 
@@ -101,7 +103,13 @@ export default function LessonsScreen() {
         })}
       </ScrollView>
 
-      {errorMsg ? (
+      {!isOnline ? (
+        <View style={styles.errorCard}>
+          <Text style={styles.errorText}>
+            Đang ngoại tuyến — Không thể tải hoặc mở bài học mới khi chưa có kết nối mạng.
+          </Text>
+        </View>
+      ) : errorMsg ? (
         <View style={styles.errorCard}>
           <Text style={styles.errorText}>{errorMsg}</Text>
         </View>
@@ -130,13 +138,15 @@ export default function LessonsScreen() {
             return (
               <Pressable
                 key={item.id}
+                disabled={!isOnline}
                 style={({ pressed }) => [
                   styles.lessonCard,
                   colMode === 3 && styles.lessonCard3,
                   colMode === 2 && styles.lessonCard2,
                   colMode === 1 && styles.lessonCard1,
                   item.locked && styles.lessonCardLocked,
-                  pressed && styles.cardPressed,
+                  !isOnline && { opacity: 0.45 },
+                  pressed && isOnline && styles.cardPressed,
                 ]}
                 onPress={() => router.push(`/lessons/${encodeURIComponent(item.id)}`)}
               >

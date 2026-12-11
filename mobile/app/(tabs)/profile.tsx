@@ -7,6 +7,7 @@ import { ShibaAvatar } from '../../src/components/ShibaAvatar';
 import { CoinKsIcon, CrownIcon } from '../../src/components/AppIcons';
 import { nihongoTheme } from '../../src/theme/nihongo-theme';
 import { useIsMobilePhone } from '../../src/utils/device';
+import { useIsOnline } from '../../src/utils/network-status';
 import {
   DEFAULT_PROFILE,
   readLearningProfile,
@@ -28,16 +29,18 @@ export default function ProfileScreen() {
   const [profile, setProfile] = useState<LearningProfile>(DEFAULT_PROFILE);
   const [session, setSession] = useState<AuthSession | null>(null);
   const { summary, tier, ksBalance, refresh } = useMembership();
+  const { isOnline, checking: checkingNetwork, refresh: refreshNetwork } = useIsOnline();
 
   useFocusEffect(
     useCallback(() => {
+      void refreshNetwork();
       void readLearningProfile().then(setProfile);
       void readAuthSession().then(setSession);
       void refreshAuthMe().then((fresh) => {
         if (fresh) setSession(fresh);
       });
       void refresh();
-    }, []),
+    }, [refresh, refreshNetwork]),
   );
 
   const handleLogout = async () => {
@@ -142,10 +145,16 @@ export default function ProfileScreen() {
               </View>
             ) : null}
           </View>
-          <Pressable style={[styles.primaryBtn, styles.highlightBtn]} onPress={() => router.push('/billing')}>
+          <Pressable
+            style={[styles.primaryBtn, styles.highlightBtn, !isOnline && styles.btnOffline]}
+            disabled={!isOnline}
+            onPress={() => router.push('/billing')}
+          >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <CrownIcon size={15} color="#FFFFFF" />
-              <Text style={styles.primaryBtnText}>Quản lý gói &amp; Đổi Xu KS →</Text>
+              <Text style={styles.primaryBtnText}>
+                {isOnline ? 'Quản lý gói & Đổi Xu KS →' : 'Quản lý gói (Cần mạng)'}
+              </Text>
             </View>
           </Pressable>
         </View>
@@ -181,6 +190,21 @@ export default function ProfileScreen() {
               <View style={styles.greenBadge}>
                 <Text style={styles.greenBadgeText}>{session ? 'Đã xác thực' : 'Chưa đăng nhập'}</Text>
               </View>
+            </View>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Trạng thái kết nối</Text>
+              <Pressable
+                style={isOnline ? styles.greenBadge : styles.offlineBadge}
+                onPress={() => void refreshNetwork()}
+              >
+                <Text style={isOnline ? styles.greenBadgeText : styles.offlineBadgeText}>
+                  {checkingNetwork
+                    ? 'Đang kiểm tra...'
+                    : isOnline
+                      ? 'Đã kết nối'
+                      : 'Ngoại tuyến (Chạm thử lại)'}
+                </Text>
+              </Pressable>
             </View>
             <View style={styles.infoRow}>
               <Text style={styles.infoLabel}>Đồng bộ đám mây</Text>
@@ -338,6 +362,20 @@ const styles = StyleSheet.create({
     color: nihongoTheme.colors.successText,
     fontWeight: '700',
     fontSize: 12,
+  },
+  offlineBadge: {
+    backgroundColor: nihongoTheme.colors.dangerBg,
+    borderRadius: nihongoTheme.radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  offlineBadgeText: {
+    color: nihongoTheme.colors.dangerText,
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  btnOffline: {
+    opacity: 0.45,
   },
   actionsCol: {
     gap: 8,

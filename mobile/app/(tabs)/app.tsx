@@ -20,6 +20,7 @@ import {
   WritingSkillIcon,
 } from '../../src/components/AppIcons';
 import { nihongoTheme } from '../../src/theme/nihongo-theme';
+import { useIsOnline } from '../../src/utils/network-status';
 import {
   DEFAULT_PROFILE,
   readLearningProfile,
@@ -96,6 +97,7 @@ const SKILLS = [
 export default function HomeScreen() {
   const router = useRouter();
   const isPhone = useIsMobilePhone();
+  const { isOnline } = useIsOnline();
   const { width } = useWindowDimensions();
   const isTwoCol = !isPhone && width >= 680;
   const currentYear = new Date().getFullYear();
@@ -368,18 +370,31 @@ export default function HomeScreen() {
       </View>
 
       {/* Quick Search */}
-      <View style={styles.card}>
+      <View style={[styles.card, !isOnline && { opacity: 0.45 }]}>
         <Text style={styles.cardLabel}>Tra cứu từ vựng</Text>
         <View style={styles.searchRow}>
           <TextInput
             value={query}
             onChangeText={setQuery}
-            onSubmitEditing={handleSearch}
-            placeholder={isPhone ? 'Tra từ Nhật, kana, nghĩa Việt...' : 'Tra từ Nhật, kana, romaji hoặc tiếng Việt'}
+            onSubmitEditing={() => {
+              if (isOnline) handleSearch();
+            }}
+            editable={isOnline}
+            placeholder={
+              !isOnline
+                ? 'Cần kết nối mạng để tra từ...'
+                : isPhone
+                  ? 'Tra từ Nhật, kana, nghĩa Việt...'
+                  : 'Tra từ Nhật, kana, romaji hoặc tiếng Việt'
+            }
             placeholderTextColor={nihongoTheme.colors.textMuted}
             style={styles.searchInput}
           />
-          <Pressable style={styles.primaryBtn} onPress={handleSearch}>
+          <Pressable
+            style={[styles.primaryBtn, !isOnline && styles.disabledBtn]}
+            disabled={!isOnline}
+            onPress={handleSearch}
+          >
             <Text style={styles.primaryBtnText}>Tìm từ</Text>
           </Pressable>
         </View>
@@ -583,10 +598,17 @@ export default function HomeScreen() {
 
       {/* Quick Vocabulary & Grammar Bars */}
       <Pressable
-        style={({ pressed }) => [styles.quickVocabBar, pressed && styles.cardPressed]}
+        disabled={!isOnline}
+        style={({ pressed }) => [
+          styles.quickVocabBar,
+          !isOnline && { opacity: 0.45 },
+          pressed && isOnline && styles.cardPressed,
+        ]}
         onPress={() => router.push('/lessons')}
       >
-        <Text style={styles.quickVocabText}>Bài học từ vựng</Text>
+        <Text style={styles.quickVocabText}>
+          {isOnline ? 'Bài học từ vựng' : 'Bài học từ vựng (Cần mạng)'}
+        </Text>
         <Text style={styles.quickVocabArrow}>→</Text>
       </Pressable>
       <Pressable
@@ -620,21 +642,25 @@ export default function HomeScreen() {
       <View style={styles.skillGrid}>
         {SKILLS.map((skill) => {
           const lockedOnPhone = isPhone && skill.key === 'speaking';
+          const lockedOffline = !isOnline;
+          const isLocked = lockedOnPhone || lockedOffline;
           const SkillIcon = skill.Icon;
           return (
             <Pressable
               key={skill.key}
+              disabled={lockedOffline && !lockedOnPhone}
               style={({ pressed }) => [
                 styles.skillCard,
                 isPhone && styles.skillCardPhone,
-                lockedOnPhone && styles.skillCardLocked,
-                pressed && styles.cardPressed,
+                isLocked && styles.skillCardLocked,
+                pressed && !lockedOffline && styles.cardPressed,
               ]}
               onPress={() => {
                 if (lockedOnPhone) {
                   setPhoneLockNotice(true);
                   return;
                 }
+                if (lockedOffline) return;
                 router.push(skill.route);
               }}
             >
