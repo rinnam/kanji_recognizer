@@ -2,7 +2,7 @@
 
 > **Học phần:** CS2028 — AI Product Development: End to End (Chuyên đề 4)  
 > **Dự án:** Kanji Nest / KanjiSmart (`kanji_recognizer` — `https://github.com/rinnam/kanji_recognizer`)  
-> **Phiên bản thống kê:** Commit `f6b1e27` trên nhánh `main` (232 commits · 10 Pull Requests)  
+> **Phiên bản thống kê:** Commit `4c864b1` trên nhánh `main` (232 commits · 10 Pull Requests)  
 > **Mục tiêu Rubric:** Minh chứng trực tiếp cho tiêu chí **Teamwork & Individual Responsibility (CLO4 — 35%)**.
 
 ---
@@ -16,7 +16,7 @@
 
 ---
 
-## 2. Thống kê định lượng từ lịch sử Git (`main` @ `f6b1e27`)
+## 2. Thống kê định lượng từ lịch sử Git (`main` @ `4c864b1`)
 
 | Thành viên | Số commits (`main`) | Tỷ lệ commits | Dòng thêm (`+`) | Dòng xóa (`-`) | Số PR quản trị / gộp | Phong cách commit |
 |---|---:|---:|---:|---:|---:|---|
@@ -24,7 +24,7 @@
 | **Huỳnh Kim Nam** | 32 | 13.8% | +23.711 | -25.783 | Quản trị repo & gộp **PR #1–#10** | **Batched feature commits** (gom nhiều màn hình/tích hợp trên nhánh `move-fe-app` rồi tạo PR gộp) |
 | **Tổng cộng** | **232** | **100%** | **+156.700** | **-53.815** | **10 Pull Requests** | Kết hợp branch feature + PR review trước khi đưa lên `main` |
 
-> **Giải thích khách quan về độ lệch số lượng commit (86.2% vs 13.8% trên nhánh code `f6b1e27`):**  
+> **Giải thích khách quan về độ lệch số lượng commit (86.2% vs 13.8% trên nhánh code `4c864b1`):**  
 > Nếu chỉ nhìn số lần commit thô sẽ chưa phản ánh đủ bức tranh phối hợp vì hai thành viên có phong cách commit khác nhau:
 > - Võ Gia Lượng dùng phương pháp **small atomic commits** theo quy trình checkpoint sau mỗi phiên AI và gánh phần lớn khối lượng mã nguồn lõi.
 > - Huỳnh Kim Nam phát triển tập trung theo từng cụm tính năng lớn trên nhánh `move-fe-app` rồi gộp qua Pull Request (ví dụ riêng **PR #9 `a03afb7`** và **PR #10 `6b26305`** ngày `2026-12-11` đã đóng góp `+5.626 / -979` dòng trên **53 file**; lưu ý trong `-25.783` dòng xóa của Nam có `-23.273` dòng đến từ commit chuyển cấu trúc `50b47bf: move fe to app`). Về giá trị chức năng, Nam trực tiếp làm chủ các tích hợp production sống còn như Google OAuth, SePay VietQR, Supadata + Neon DB cache, Offline Auto-Sync, Grammar Study, AdminPagination và hạ tầng Render/Vercel/EAS APK.
@@ -35,7 +35,7 @@
 ## 3. Phân công chi tiết theo Module & Bằng chứng Commit
 
 ### 3.1. Các hạng mục chủ lực của Võ Gia Lượng (`VoGiaLuong`)
-1. **Context Engineering & Spec-Driven Governance:** Thiết lập `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `PROGRESS.md`, `.agents/skills/` (`ui-design`, `backend-design`, `speckit-*`), 6 ADR (`docs/adr/0001`–`0006`), `constitution.md` v2.1.0, `MASTER_PLAN.md`, bộ `specs/001`–`005`, `README.md` (`6859819`, `551bec1`, `c095949`, `6f2b09a`).
+1. **Context Engineering & Spec-Driven Governance:** Thiết lập `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `PROGRESS.md`, `.agents/skills/` (`ui-design`, `backend-design`, `speckit-*`), 6 ADR (`docs/adr/0001`–`0006`), `constitution.md` v2.1.0, `MASTER_PLAN.md`, bộ `specs/001`–`005`, `README.md` (`964271e`, `36f8ee9`, `b821199`, `06552ab`).
 2. **Backend Core, SM-2 SRS, Sync & Unit Tests:** Kiến trúc Fastify + Kysely + PostgreSQL, thuật toán SM-2 thuần, đồng bộ hai chiều LWW + Tombstone, Quiz grader + FK pre-check, 8 bộ unit test (`53/53 PASS`).
 3. **AI Suite & 3D AI Speaking Interview:** Tích hợp Gemini JSON waterfall, Local Faster-Whisper STT + disambiguation 3 lớp (`1d55520`, `b6e8ff9`), phòng phỏng vấn & roleplay 3D (`InterviewScene3D.tsx`, `223e59d`, `21c8273`), sửa lỗi metagaming/timeskip/thought-token (`2591d56`, `3cb5c8c`, `eb253cf`), teardown âm thanh/mic (`171d238`), AI Reading/Writing/Flashcard Extractor (`8df3ecd`, `0a827d1`).
 4. **Multiplayer Games & Gamification:** KotobaWeb WebSocket rooms, Shiba Boss Raid, Kaiten Sushi 60fps native driver (`956856c`, `5ecd575`, `09f3cda`, `0d5c81b`), hệ thống Xu KS, 4 lớp Anti-AFK (`d998120`, `d6a3cb3`).

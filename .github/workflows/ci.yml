@@ -8,12 +8,8 @@ on:
 
 jobs:
   backend-verify:
-    name: Backend Typecheck, Build & Unit Tests
+    name: Backend Typecheck, Build, Unit & Guard Tests
     runs-on: ubuntu-latest
-    env:
-      NODE_ENV: test
-      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/kanji_nest_test
-      LOCAL_OWNER_ID: 00000000-0000-4000-8000-000000000000
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,8 +30,11 @@ jobs:
       - name: Backend build
         run: npm run build --prefix backend
 
-      - name: Backend unit tests (53 tests)
+      - name: Backend full test suite (clean clone, no .env required)
         run: npm test --prefix backend
+
+      - name: Backend database-safety guard
+        run: npm run test:guard --prefix backend
 
   mobile-verify:
     name: Universal Client (Expo) Typecheck

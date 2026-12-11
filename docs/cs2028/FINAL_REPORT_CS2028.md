@@ -14,7 +14,7 @@ Ngành: Công nghệ thông tin (Mã ngành: 7480201) · Chuyên ngành: Công n
 | **Tên học phần** | AI Product Development: End to End — Chuyên đề 4 (`CS2028`) |
 | **Giảng viên phụ trách** | ThS. Lê Thành Công |
 | **Tên đề tài** | **Phát triển End-to-End Nền tảng Học tiếng Nhật Đa nền tảng tích hợp AI — Kanji Nest / KanjiSmart** |
-| **Kho mã nguồn** | `kanji_recognizer` (`https://github.com/rinnam/kanji_recognizer`) — Commit đối chiếu: `f6b1e27` (`main`, 232 commits, PR #1–#10) |
+| **Kho mã nguồn** | `kanji_recognizer` (`https://github.com/rinnam/kanji_recognizer`) — Commit đối chiếu: `4c864b1` (`main`, 232 commits, PR #1–#10) |
 | **Sinh viên thực hiện** | 1. **Võ Gia Lượng** — MSSV: `23IT153` — Lớp: `23JIT`<br>2. **Huỳnh Kim Nam** — MSSV: `23IT172` — Lớp: `23JIT` |
 | **Thời gian hoàn thành** | Đà Nẵng, tháng 12 năm 2026 |
 
@@ -58,9 +58,9 @@ Người Việt học tiếng Nhật (từ JLPT N5 đến N1, du học, ứng tu
   - **Lõi tất định (Deterministic Core):** Lưu trữ Local-first, đồng bộ hai chiều Last-Write-Wins + Tombstone, thuật toán lặp lại ngắt quãng **Anki Modified SM-2**, chấm điểm Typing Quiz, tách từ tiếng Nhật bằng **Kuromoji**, nhận diện nét vẽ **KanjiCanvas**, phân quyền RBAC và xử lý webhook thanh toán **SePay VietQR** — đảm bảo chính xác 100%, tốc độ tức thì và chi phí 0đ.
   - **Tầng AI Thông minh (Generative AI Layer):** Phỏng vấn & Roleplay 3D (Google Gemini Flash + Local Faster-Whisper STT + TTS), Sinh bài đọc hiểu từ chính các từ vựng SRS đến hạn, Chấm bài viết theo rubric Sensei, Trích xuất Flashcard tự động & gợi ý Mnemonic.
 
-### 1.3. Quy mô sản phẩm hoàn thiện (tại nhánh `main`, mốc code `f6b1e27`)
-- **Mã nguồn theo dõi trên Git:** **241 tệp TypeScript/TSX** với **76.835 dòng mã** (`backend/src`: 20.505 dòng; `backend/tests`: 473 dòng; `mobile/app`: 27.652 dòng; `mobile/src`: 28.076 dòng; `packages/`: 3 file / 129 dòng), chỉ 7 lần dùng `any` và 0 `@ts-ignore`.
-- **Lịch sử & Tài liệu hóa:** 232+ commits trên nhánh `main`, **10 Pull Requests** (`PR #1`–`#10`), 6 bản ghi Quyết định Kiến trúc (ADR 0001–0006), 5 bộ đặc tả Spec Kit (`specs/001`–`005`), **46 sơ đồ PlantUML/PNG** và **30 ảnh chụp màn hình** lưu trực tiếp tại [`docs/cs2028/evidence/`](./evidence/README.md), kèm pipeline CI tại [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
+### 1.3. Quy mô sản phẩm hoàn thiện (tại nhánh `main`, mốc code `4c864b1`)
+- **Mã nguồn theo dõi trên Git:** **245 tệp TypeScript/TSX** với **77.193 dòng mã** (`backend/src`: 20.505 dòng; `backend/tests`: **12 files / 831 dòng**; `mobile/app`: 27.652 dòng; `mobile/src`: 28.076 dòng; `packages/`: 3 file / 129 dòng), chỉ 7 lần dùng `any` và 0 `@ts-ignore`.
+- **Lịch sử & Tài liệu hóa:** 236+ commits trên nhánh `main`, **10 Pull Requests** (`PR #1`–`#10`), 6 bản ghi Quyết định Kiến trúc (ADR 0001–0006), 5 bộ đặc tả Spec Kit (`specs/001`–`005`), **46 sơ đồ PlantUML/PNG** và **30 ảnh chụp màn hình** lưu trực tiếp tại [`docs/cs2028/evidence/`](./evidence/README.md), kèm pipeline CI tại [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml).
 
 ---
 
@@ -148,7 +148,7 @@ Các đợt tái cấu trúc tiêu biểu được ghi nhận rõ trong Git hist
 ### 5.1. Kết quả Kiểm chứng thực chạy & CI Tự động (Chương 8)
 - `npm run typecheck --prefix backend` & `npm run build --prefix backend`: **PASS (Exit 0 — 0 lỗi kiểu)** trên 90 file backend.
 - `npm run typecheck --prefix mobile`: **PASS (Exit 0 — 0 lỗi kiểu)** trên 140 file Expo client.
-- `npm test --prefix backend` *(có biến môi trường test hoặc qua CI)*: **PASS (Exit 0 — 8/8 suites, 53/53 unit test PASS trong ~1s)** phủ các thuật toán cốt lõi: `srs.service` (22 tests), `quiz.service` (8 tests), `tts.service` (7 tests), `sync.service` (5 tests), `errors` (3 tests), `kanji-recognizer` (3 tests), `tokenizer` (3 tests), `content-validators` (2 tests). *(Đã tự động hóa qua GitHub Actions tại [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml); trên bản clone sạch chưa có `.env`, cần truyền biến test env như hướng dẫn trong `README.md`.)*
+- `npm test --prefix backend` *(chạy trực tiếp trên bản clone sạch không cần `.env`)*: **PASS (Exit 0 — 12/12 suites, 70/70 tests PASS trong ~1.7s)** phủ các thuật toán cốt lõi lẫn tầng bảo mật & AI: `srs.service` (22), `quiz.service` (8), `tts.service` (7), `sync.service` (5), `auth.service` (5 — scrypt + JWT + portal), `gemini-client` (4 — thought-token + cooldown mock), `interview.service` (4 — filler + 5 rubrics), `database-safety.test.ts` (4 — `test:guard` PASS), `errors` (3), `kanji-recognizer` (3), `tokenizer` (3), `content-validators` (2). Toàn bộ chạy tự động trên GitHub Actions ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)).
 - **Kiểm thử hệ thống & chấp nhận (System / UAT):** Xác nhận 12 kịch bản luồng chính (TC-01 → TC-12) trên Web & Mobile, minh chứng trực tiếp trên Git bằng **30 ảnh chụp màn hình thực tế** tại [`docs/cs2028/evidence/screens/`](./evidence/screens/).
 
 ### 5.2. Đánh giá Bảo mật, Quyền riêng tư & Responsible AI (CLO1 & Mục 2.2.1)
@@ -160,11 +160,11 @@ Các đợt tái cấu trúc tiêu biểu được ghi nhận rõ trong Git hist
 Nhóm chủ động kiểm toán nghiêm khắc chính mã nguồn của mình và ghi nhận **8 hạng mục cần hoàn thiện ở chu kỳ bảo trì tiếp theo** (chi tiết đầy đủ tại [`VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md`](./VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md)):
 1. **RISK-01 (P0 — Bảo mật `JWT_SECRET`):** `auth.service.ts:25` có fallback dev hardcode và chưa khai báo bắt buộc `JWT_SECRET` trong `env.ts` và `render.yaml`.
 2. **RISK-02 (P0 — Thanh toán, Webhook & AI Quota):** `checkout/confirm` và `demo-checkout` chưa chặn theo `NODE_ENV === 'production'`; webhook SePay đang fail-open nếu thiếu `SEPAY_WEBHOOK_API_KEY` và so sánh bằng `!==`; `ai-study.routes.ts` cho phép request không có `Authorization` bỏ qua quota; một số route `membership.routes.ts` dùng `extractBearerUser` (chưa kiểm `isBanned`); CORS mở rộng `*.vercel.app`.
-3. **RISK-03 (P1 — Độ phủ Test & Clean Clone):** Tỷ lệ automated test mới đạt 53 unit test (`473` dòng / `76.362` dòng source); trên clone sạch thiếu `.env`, 2/8 suites kéo `env.ts` gây lỗi nếu không truyền test env; `npm run test:guard` lỗi do thiếu `database-safety.test.ts`.
+3. **RISK-03 (P1 — Mở rộng Integration/Client Test):** Đã xử lý lỗi clone sạch (`vitest.config.ts`), khôi phục `test:guard` và nâng lên **70/70 tests** (gồm Auth, Gemini mock, Interview rubrics); tiếp tục mở rộng integration test với Postgres thật (SePay webhook, quota) và client test (`mobile/`, `packages/core`).
 4. **RISK-04 (P1 — Layered Architecture Drift):** 6/18 route bỏ qua controller, 11/26 service dùng `pool.query`, `transcript.controller.ts` viết SQL/Gemini trực tiếp, `ai-study.service.ts` tự viết lại công thức SM-2, và còn dead route `kanji.routes.ts`.
 5. **RISK-05 (P1 — Schema Drift):** **11 bảng tạo runtime** (gồm cả `ja_vi_translation_cache` và `user_grammar_progress`) chưa hợp nhất về `docs/database/schema.sql`.
 6. **RISK-06 (P2 — God Files):** 15 file vượt 1.200 dòng (đứng đầu `flashcard-quiz.tsx` **4.067 dòng**, `membership.service.ts` **2.778 dòng**, `grammar/index.tsx` **2.582 dòng**, `speaking/room.tsx` **2.215 dòng**).
-7. **RISK-07 & RISK-08 (P2 — ESLint thật & Mock Test LLM):** Cần cài ESLint 9 thật thay alias `tsc --noEmit` và bổ sung mock test cho `gemini-client.ts` / `interview.service.ts`.
+7. **RISK-07 & RISK-08 (P2 — ESLint thật & Prompt Eval Benchmark):** Cần cài ESLint 9 thật thay alias `tsc --noEmit` và xây dựng bộ golden dataset chạy prompt eval định kỳ cho `interview.service.ts` / `ai-study.service.ts`.
 
 ---
 
@@ -180,7 +180,7 @@ Sản phẩm đã được cấu hình triển khai đầy đủ trên hạ tầ
 ### 6.2. Phân công công việc & Phối hợp nhóm (CLO4)
 *(Chi tiết minh chứng từng commit xem tại [`docs/cs2028/TEAM_CONTRIBUTION_LOG.md`](./TEAM_CONTRIBUTION_LOG.md).)*
 
-| Thành viên | MSSV | Thống kê Git (`main` @ `f6b1e27`) | Phạm vi phụ trách chính | Tỷ lệ đóng góp (Code / Tổng thể) |
+| Thành viên | MSSV | Thống kê Git (`main` @ `4c864b1`) | Phạm vi phụ trách chính | Tỷ lệ đóng góp (Code / Tổng thể) |
 |---|---|---|---|---|
 | **Võ Gia Lượng** | `23IT153` | 200 atomic commits (`+132.989 / -28.032`) | Kiến trúc lõi, Context Engineering & Spec Kit, Backend Core (SM-2/Sync/Games WS/AI Suite/3D Speaking/Admin CMS), Unit Tests, QA & Tài liệu CS2028 | **~78% LOC / ~65% tổng thể** |
 | **Huỳnh Kim Nam** | `23IT172` | 32 batched commits & PR #1–#10 (`+23.711 / -25.783`, gồm `-23.273` từ `50b47bf`) | Quản trị repo/PR & DevOps (Render, Vercel, Neon, EAS APK), Google OAuth (Web/Android), SePay VietQR Webhook, YouTube Shadowing + Supadata/Neon Cache + Quota 2/ngày, Kanji Handwriting, Offline Auto-Sync, Grammar Study & Admin Pagination | **~22% LOC / ~35% tổng thể** |
@@ -214,4 +214,4 @@ Qua học phần **CS2028**, nhóm đã chứng minh được khả năng đưa 
 4. [`PRESENTATION_SLIDES_AND_DEFENSE.md`](./PRESENTATION_SLIDES_AND_DEFENSE.md) — Đề cương 16 slide, Kịch bản Live Demo 5 phút & Ngân hàng 12 câu hỏi phản biện.
 5. [`slides.html`](./slides.html) — Bộ slide tương tác 16 trang trình chiếu trực tiếp (hỗ trợ xuất PDF).
 6. [`evidence/README.md`](./evidence/README.md) — Kho minh chứng trực tiếp trên Git gồm **46 sơ đồ PlantUML/PNG** và **30 ảnh chụp màn hình sản phẩm**.
-7. [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) — Pipeline GitHub Actions CI tự động kiểm tra Backend/Mobile typecheck, build và 53 unit tests.
+7. [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) — Pipeline GitHub Actions CI tự động kiểm tra Backend/Mobile typecheck, build, **70 unit/guard tests** (không cần `.env`) và `test:guard`.
