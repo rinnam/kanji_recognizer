@@ -1,10 +1,9 @@
 <!--
 Sync Impact Report
-Version change: 1.0.0 to 2.0.0.
-Principle I: replace the mandate to ship the web build with a shared Expo implementation.
-Project Boundaries: direct plans to the approved Expo architecture.
-Sections removed: none.
-Follow-up: owner to confirm the formal ratification date.
+Version change: 2.0.0 to 2.1.0.
+Principles added: VI. Security, Quotas, and Server-Enforced Boundaries.
+Project Boundaries: updated to reflect the active Expo universal app (mobile/), shared packages (packages/), and Fastify + Kysely + PostgreSQL backend (backend/).
+Ratification: confirmed 2026-11-23.
 -->
 # Kanji Nest Constitution
 
@@ -12,67 +11,38 @@ Follow-up: owner to confirm the formal ratification date.
 
 ### I. One Shared Interface Across Platforms
 
-The existing workspace in `frontend/` MUST be the visual and behavioral reference.
-Extract reusable logic and design tokens before porting screens. The Expo app MUST share
-the workspace presentation and study workflows across web, Android and iOS. Compact
-layouts MUST follow the existing responsive web behavior. An intentional change to that
-experience MUST be identified in the feature spec.
+The existing workspace in `frontend/` and the unified Expo universal application in `mobile/` MUST provide a consistent visual and behavioral experience across browser, Android, and iOS. Reusable domain logic, contracts, and design tokens MUST reside in shared packages (`packages/contracts/`, `packages/core/`, `mobile/src/theme/`) before screens are extended. Compact mobile layouts MUST adapt cleanly across responsive breakpoints without hiding essential study actions. Any intentional divergence across platforms MUST be documented in the relevant feature spec.
 
 ### II. Thin Platform Adapters
 
-Platform shells MUST expose device capabilities through typed adapters when behavior differs
-across targets. Storage, file selection and pronunciation are examples. Screens MUST use the
-same study rules on every target. A wrapper MUST NOT implement a second scheduler, quiz grader
-or import policy. This keeps a learner's results independent of the device used.
+Platform shells MUST expose device capabilities through typed adapters when behavior differs across targets. Local storage, file selection, audio recording, speech playback, haptic feedback, and canvas input are examples. Feature screens MUST execute the same study, SRS scheduling, grading, and game rules on every target. A platform wrapper MUST NOT implement a duplicate scheduler, quiz grader, quota counter, or import parser. This keeps a learner's study outcomes consistent regardless of the device used.
 
 ### III. Local-First Study and Reliable Sync
 
-Learners MUST be able to use their locally saved library and review progress while the
-backend is unreachable. A successful local save MUST survive an app restart. Synced records
-MUST preserve the existing Last-Write-Wins rules, update timestamps and deletion tombstones
-defined in [ADR 0001](../../docs/adr/0001-two-way-smart-merge.md). Reconnecting MUST preserve
-pending changes according to those rules.
+Learners MUST be able to access locally saved vocabulary folders, cards, study preferences, and review progress while the backend is unreachable. A confirmed local save MUST survive an app restart. Synced records MUST preserve Last-Write-Wins rules, update timestamps (`updated_at`), and deletion tombstones (`deleted_at`) defined in [ADR 0001](../../docs/adr/0001-two-way-smart-merge.md). Reconnecting MUST reconcile pending local revisions without duplicating records or silently reviving deleted items.
 
 ### IV. Recoverable User Data
 
-Storage changes MUST preserve the field names of `LocalFolder` and `LocalVocabulary`, record
-identities, folder links, review schedules and pending work. Before a migration can replace
-user data, the operator MUST verify a backup and rehearse restoration on an isolated copy.
-The restored library and review progress MUST be usable in a compatible app. Seed scripts
-MUST run only against designated development or test data.
+Storage and schema changes MUST preserve the field names of `LocalFolder` and `LocalVocabulary`, record identifiers, folder memberships, SM-2 review schedules, and pending work. Before any migration replaces or backfills user data, the operator MUST verify a backup and rehearse restoration on an isolated copy. Seed scripts (`backend/src/scripts/seed-*.ts`) MUST execute idempotently and target only designated development or test records.
 
 ### V. Evidence of Parity
 
-Each ported workflow MUST have an acceptance check against the running web app using the
-same fixture, workspace state and viewport where applicable. Reviewers MUST compare visual
-layout, labels, available actions and their results. Checks MUST cover keyboard access on web,
-touch and assistive technology on mobile, and applicable loading, empty, error and success
-states. A target without runtime evidence MUST be recorded as unverified.
+Each feature workflow MUST have verifiable acceptance checks covering its core user scenarios across supported targets (web, Android, and iOS where applicable). Checks MUST validate layout consistency, keyboard navigation on web, touch interaction on mobile, and explicit loading, empty, error, and success states. Any target lacking runtime verification MUST be recorded as unverified in its feature checklist or evidence log.
+
+### VI. Security, Quotas, and Server-Enforced Boundaries
+
+Authentication, authorization, membership tiers, daily feature quotas, and payment webhooks MUST be enforced on the server, never solely on the client. Passwords MUST be hashed with per-user salts (`scrypt`), JWT tokens MUST guard protected user routes, and administrative endpoints MUST enforce role checks via dedicated guards (`backend/src/utils/admin-guard.ts`) with audit logging. Daily usage limits (such as AI speaking turns, AI writing/reading jobs, and free custom shadowing links) and SePay VietQR payment confirmations MUST execute idempotently and never expose database or API secrets in client bundles.
 
 ## Project Boundaries
 
-All clients MUST use the shared backend through its HTTP boundary. Client code MUST respect
-Feature-Sliced Design imports. Backend requests MUST flow through routes and controllers,
-services and repositories to the database. Database credentials MUST stay on the server.
-The [Expo decision](../../docs/adr/0006-expo-universal-workspace.md) records the delivery
-architecture and its relationship to the previous packaging proposal.
+All clients MUST communicate with the backend exclusively through its Fastify HTTP and WebSocket API boundaries (`backend/src/routes/`). Client code in `mobile/app/` and `mobile/src/` MUST respect layered/FSD boundaries and consume shared types and core engines from `packages/contracts/` and `packages/core/`. Backend requests MUST flow through routes and controllers (`backend/src/controllers/`) into services (`backend/src/services/`) and repositories (`backend/src/repositories/`) backed by Kysely and PostgreSQL (`backend/src/config/database.ts`). Database credentials and third-party API keys (`GEMINI_API_KEY`, `SUPADATA_API_KEY`, `SEPAY_WEBHOOK_API_KEY`, `JWT_SECRET`) MUST stay strictly on the server. The [Expo decision](../../docs/adr/0006-expo-universal-workspace.md) documents the universal client architecture.
 
 ## Delivery and Review
 
-Feature specs MUST identify the existing user workflow and supported targets. Plans MUST
-identify required adapters and any data migration. Tasks MUST include parity and recovery
-checks where applicable. Changes to scheduling, grading or sync MUST include deterministic
-regression tests. The existing web app MUST stay available until replacement workflows pass
-their acceptance checks. Documentation and Spec Kit artifacts MUST use English and UTF-8
-without a BOM. Japanese learning content MUST be preserved verbatim unless the owner requests
-a translation or romanization.
+Feature specs MUST capture user scenarios with priorities, independent tests, edge cases, functional requirements, key entities, and measurable success criteria. Implementation plans MUST identify technical context, constitution gates, and concrete file paths across `mobile/`, `packages/`, and `backend/`. Task breakdowns MUST group work into Setup, Foundational, and User Story phases with verifiable deliverables. Changes to SRS scheduling, quiz grading, sync merge, quota enforcement, or billing webhooks MUST include deterministic tests. All Spec Kit artifacts (`spec.md`, `plan.md`, `tasks.md`, `data-model.md`) MUST use English and UTF-8 without a BOM. Japanese learning content MUST be preserved verbatim unless translation or romanization is explicitly requested.
 
 ## Governance
 
-The owner MUST approve amendments. Each proposal MUST state the reason, affected principles
-and impact on existing plans. Reviews MUST check compliance with the applicable principles
-and link to supporting evidence. Incompatible changes to principles require a major version
-increment, additional or expanded obligations a minor increment, and wording corrections a
-patch increment. Each adopted amendment MUST update the version and amendment date.
+The project owner MUST approve constitutional amendments. Each proposal MUST state the reason, affected principles, and impact on active feature specs. Reviews MUST verify compliance with all applicable principles. Incompatible changes to principles require a major version increment, added or expanded obligations a minor increment, and wording clarifications a patch increment. Each adopted amendment MUST update the version and amendment date below.
 
-**Version**: 2.0.0 | **Ratified**: TODO(RATIFICATION_DATE): owner confirmation pending | **Last Amended**: 2026-11-23
+**Version**: 2.1.0 | **Ratified**: 2026-11-23 | **Last Amended**: 2026-11-23

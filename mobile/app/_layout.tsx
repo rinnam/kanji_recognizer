@@ -30,6 +30,7 @@ import {
   useGlobalStudyTimer,
 } from '../src/features/study-tracker/use-study-tracker';
 import { initOfflineAutoSync } from '../src/features/sync/offline-sync';
+import { stopSpeakingJapanese } from '../src/utils/speak-japanese';
 
 const LEARNER_NAV_THEME = {
   ...DefaultTheme,
@@ -92,6 +93,30 @@ export default function RootLayout() {
       document.title = isAdminRoute ? 'Kanji Smart · Quản trị' : 'Kanji Smart';
     }
   }, [isAdminRoute]);
+
+  useEffect(() => {
+    stopSpeakingJapanese();
+  }, [pathname]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined' || typeof window === 'undefined') {
+      return;
+    }
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopSpeakingJapanese();
+      }
+    };
+    const handlePageHide = () => {
+      stopSpeakingJapanese();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, []);
 
   useEffect(() => {
     const unsubSync = initOfflineAutoSync();

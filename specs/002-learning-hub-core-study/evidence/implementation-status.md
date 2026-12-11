@@ -1,0 +1,9 @@
+# Implementation Status: Spec 002 — Learning Hub & Core Study Experience
+
+- **T001–T002 (Setup & Shared Core)**: Completed. Universal Expo shell (`AppShell.tsx`, `DesktopSidebar.tsx`, `FloatingBottomDock.tsx`, `TopHeader.tsx`), theme tokens (`nihongo-theme.ts`), and shared `packages/contracts/` + `packages/core/` engines are integrated.
+- **T003–T004 (Navigation & Study State)**: Completed. Five-tab shell (`mobile/app/(tabs)/_layout.tsx`) and `GET/PUT /api/auth/study-state` (`study-state.service.ts`, `auth.routes.ts`) are active.
+- **T005–T007 (US1 — Onboarding & Home Dashboard)**: Completed. 3-step onboarding (`mobile/app/onboarding.tsx`), Home dashboard (`mobile/app/(tabs)/app.tsx`), 52-week heatmap, heartbeat study tracker (`use-study-tracker.ts`), and 5-question Daily Challenge (`daily-challenge.ts`) are implemented.
+- **T008–T009 (US2 — Dictionary Lookup)**: Completed. Kuromoji tokenizer (`tokenizer.service.ts`), `GET /api/dictionary/search` (`dictionary.routes.ts`), and `mobile/app/(tabs)/lookup.tsx` are implemented.
+- **T010–T011 (US3 — JLPT Lessons)**: Completed. Lesson catalog, detail view, material downloads, and save-to-flashcards endpoints (`lesson.routes.ts`, `lesson.service.ts`) and UI (`mobile/app/(tabs)/lessons.tsx`, `mobile/app/lessons/[id].tsx`) are implemented.
+- **T012–T013 (US4 — Flashcards & SM-2 SRS)**: Completed. Deck CRUD, AI extraction modal (`AiFlashcardModal.tsx`), SM-2 session runner (`mobile/app/flashcards/sessions/[uuid].tsx`), and flashcard quiz (`mobile/app/practice/flashcard-quiz.tsx`) are implemented.
+- **T014–T016 (US5 — Grammar, AI Reading & Profile)**: Completed. Grammar catalog (`grammar.routes.ts`, `mobile/app/practice/grammar/index.tsx`), AI reading (`ai-study.routes.ts`, `mobile/app/practice/reading/index.tsx`), Practice Hub, and Profile/Learning settings (`mobile/app/profile/learning.tsx`) are implemented.

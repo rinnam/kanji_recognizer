@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { AppShell } from '../../../src/components/AppShell';
 import { TopHeader } from '../../../src/components/TopHeader';
 import { LockClosedIcon, TicketIcon } from '../../../src/components/AppIcons';
@@ -27,7 +28,7 @@ import {
 } from '../../../src/features/membership/membership-store';
 import { recordMeaningfulStudyAction } from '../../../src/features/study-tracker/use-study-tracker';
 import { useIsMobilePhone } from '../../../src/utils/device';
-import { speakJapanese } from '../../../src/utils/speak-japanese';
+import { speakJapanese, stopSpeakingJapanese } from '../../../src/utils/speak-japanese';
 import {
   InterviewScene3D,
   type AvatarMood,
@@ -351,6 +352,60 @@ export default function Interview3DRoomScreen() {
     onDirectAudio: (payload) => directAudioHandlerRef.current(payload),
   });
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const isRoomActiveRef = useRef(true);
+  const pendingTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const cancelMicRef = useRef(mic.cancelListening);
+  cancelMicRef.current = mic.cancelListening;
+
+  const clearPendingTimers = useCallback(() => {
+    for (const timer of pendingTimersRef.current) {
+      clearTimeout(timer);
+    }
+    pendingTimersRef.current.clear();
+  }, []);
+
+  const scheduleTimeout = useCallback((fn: () => void, ms: number) => {
+    const timer = setTimeout(() => {
+      pendingTimersRef.current.delete(timer);
+      if (!isRoomActiveRef.current) return;
+      fn();
+    }, ms);
+    pendingTimersRef.current.add(timer);
+  }, []);
+
+  const haltRoomAudioAndMic = useCallback(() => {
+    stopSpeakingJapanese();
+    cancelMicRef.current();
+    setMood((prev) => (prev === 'speaking' || prev === 'listening' ? 'idle' : prev));
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      isRoomActiveRef.current = true;
+      return () => {
+        isRoomActiveRef.current = false;
+        clearPendingTimers();
+        haltRoomAudioAndMic();
+      };
+    }, [clearPendingTimers, haltRoomAudioAndMic]),
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onVisibility = () => {
+      if (document.hidden) {
+        clearPendingTimers();
+        haltRoomAudioAndMic();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      isRoomActiveRef.current = false;
+      clearPendingTimers();
+      haltRoomAudioAndMic();
+    };
+  }, [clearPendingTimers, haltRoomAudioAndMic]);
 
   useEffect(() => {
     let active = true;
@@ -488,13 +543,16 @@ export default function Interview3DRoomScreen() {
   };
 
   const speakInterviewer = (ja: string, reading: string, vi: string) => {
+    if (!isRoomActiveRef.current) return;
     setCurrentJa(ja);
     setCurrentReading(reading);
     setCurrentVi(vi);
     addLog('interviewer', ja);
     setMood('speaking');
     void speakJapanese(ja).finally(() => {
-      setMood((prev) => (prev === 'speaking' ? 'idle' : prev));
+      if (isRoomActiveRef.current) {
+        setMood((prev) => (prev === 'speaking' ? 'idle' : prev));
+      }
     });
   };
 
@@ -512,7 +570,7 @@ export default function Interview3DRoomScreen() {
       addLog('candidate', '（ノックして）お疲れ様です。今、少しよろしいでしょうか？');
     }
     setScenePhase('entering');
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setScenePhase('seated');
       setFlowStep('qa_interview');
       speakInterviewer(scenario.openingJa, scenario.openingReading, scenario.openingVi);
@@ -536,7 +594,7 @@ export default function Interview3DRoomScreen() {
     if (next === 3) {
       addLog('candidate', '（コン・コン・コン！ Đủ 3 tiếng gõ chuẩn Nhật）');
       addMannerNote('Chuẩn tác phong! Gõ cửa chậm rãi đúng 3 lần (ノック3回).', 0);
-      setTimeout(() => {
+      scheduleTimeout(() => {
         speakInterviewer(
           'どうぞお入りください。',
           'どうぞおはいりください。',
@@ -592,7 +650,7 @@ export default function Interview3DRoomScreen() {
     setCurrentReading('どあをあけてにゅうしつし、しずかにしめています…');
     setCurrentVi('Bạn đang mở cửa bước vào phòng, quay lại đóng cửa nhẹ nhàng bằng 2 tay và đi tới đứng bên trái ghế (椅子の横)...');
 
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setScenePhase('standing_by_chair');
       setFlowStep('stand_greet');
       setCurrentJa('（椅子の横に立っています。名前と「よろしくお願いいたします」と言って30度のお辞儀をしてください）');
@@ -627,7 +685,7 @@ export default function Interview3DRoomScreen() {
       addMannerNote('Chuẩn "Ngữ tiên hậu lễ" (語先後礼): nói chào xong rồi cúi 30°!', 0);
     }
     setScenePhase('bowing_30');
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setScenePhase('standing_by_chair');
       speakInterviewer(
         'どうぞおかけください。',
@@ -670,7 +728,7 @@ export default function Interview3DRoomScreen() {
     setScenePhase('seated');
     setFlowStep('qa_interview');
     setQaStage('jikoshokai');
-    setTimeout(() => {
+    scheduleTimeout(() => {
       if (scenario) {
         speakInterviewer(scenario.openingJa, scenario.openingReading, scenario.openingVi);
       }
@@ -784,12 +842,12 @@ export default function Interview3DRoomScreen() {
 
       if (data.finished) {
         if (scenario.category === 'roleplay') {
-          setTimeout(() => {
+          scheduleTimeout(() => {
             setScenePhase('left_room');
             setFlowStep('completed');
           }, 2600);
         } else {
-          setTimeout(() => {
+          scheduleTimeout(() => {
             setFlowStep('exit_stand');
             setScenePhase('exit_standing');
             addMannerNote(
@@ -840,7 +898,7 @@ export default function Interview3DRoomScreen() {
       addMannerNote('Chuẩn tác phong cúi chào sâu 45° (最敬礼) khi kết thúc!', 0);
     }
     setScenePhase('bowing_45');
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setScenePhase('at_door_exit');
       setFlowStep('exit_door');
       setCurrentJa('（ドアの前で面接官の方を振り返り、「失礼いたします」と言って一礼してください）');
@@ -871,7 +929,7 @@ export default function Interview3DRoomScreen() {
       addMannerNote('Hoàn hảo! Hoàn thành đầy đủ 100% quy trình ra về chuẩn Nhật Bản.', 0);
     }
     setScenePhase('bowing_30');
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setScenePhase('left_room');
       setFlowStep('completed');
     }, 1200);
