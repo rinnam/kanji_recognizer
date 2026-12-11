@@ -29,6 +29,7 @@ import {
   markStudyInteraction,
   useGlobalStudyTimer,
 } from '../src/features/study-tracker/use-study-tracker';
+import { initOfflineAutoSync } from '../src/features/sync/offline-sync';
 
 const LEARNER_NAV_THEME = {
   ...DefaultTheme,
@@ -93,6 +94,7 @@ export default function RootLayout() {
   }, [isAdminRoute]);
 
   useEffect(() => {
+    const unsubSync = initOfflineAutoSync();
     const unsubLearner = subscribeAuthSession((s) =>
       setLearnerSession((prev) => (isSameSession(prev, s) ? prev : s)),
     );
@@ -100,6 +102,7 @@ export default function RootLayout() {
       setAdminSession((prev) => (isSameSession(prev, s) ? prev : s)),
     );
     return () => {
+      unsubSync();
       unsubLearner();
       unsubAdmin();
     };

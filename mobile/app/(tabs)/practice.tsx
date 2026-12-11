@@ -18,6 +18,7 @@ import {
 } from '../../src/components/AppIcons';
 import { nihongoTheme } from '../../src/theme/nihongo-theme';
 import { useIsMobilePhone } from '../../src/utils/device';
+import { useIsOnline } from '../../src/utils/network-status';
 
 const VOCAB_SHORTCUTS = [
   {
@@ -106,17 +107,21 @@ const MOBILE_ACTIVE_SKILLS = [
 export default function PracticeScreen() {
   const router = useRouter();
   const isPhone = useIsMobilePhone();
+  const { isOnline } = useIsOnline();
   const [phoneLockNotice, setPhoneLockNotice] = useState(false);
 
   const renderSkillTile = (skill: (typeof MOBILE_ACTIVE_SKILLS)[number]) => {
     const SkillIcon = skill.Icon;
+    const disabledOffline = !isOnline && skill.key !== 'grammar';
     return (
       <Pressable
         key={skill.key}
+        disabled={disabledOffline}
         style={({ pressed }) => [
           styles.skillCard,
           isPhone ? styles.skillCardPhone : styles.skillCardDesktop,
-          pressed && styles.cardPressed,
+          disabledOffline && styles.offlineDisabledCard,
+          pressed && !disabledOffline && styles.cardPressed,
         ]}
         onPress={() => router.push(skill.route)}
       >
@@ -124,7 +129,7 @@ export default function PracticeScreen() {
           <SkillIcon size={22} color={skill.iconColor} />
         </View>
         <Text style={styles.skillTitle}>{skill.title}</Text>
-        <Text style={styles.skillDesc}>{skill.desc}</Text>
+        <Text style={styles.skillDesc}>{disabledOffline ? 'Cần kết nối mạng' : skill.desc}</Text>
       </Pressable>
     );
   };
@@ -133,23 +138,39 @@ export default function PracticeScreen() {
     <AppShell>
       <TopHeader mode="subpage" title="Luyện tập" subtitle="Chọn kỹ năng hoặc chế độ ôn từ vựng" showBack={false} />
 
+      {!isOnline ? (
+        <View style={styles.offlineBanner}>
+          <Text style={styles.offlineBannerText}>
+            Không có kết nối mạng — Các tính năng trực tuyến đã được tạm khóa. Bạn vẫn có thể ôn Flashcard &amp; Quiz, Ngữ pháp JLPT và chơi game ngoại tuyến.
+          </Text>
+        </View>
+      ) : null}
+
       <Text style={styles.sectionTitle}>Từ vựng</Text>
       {isPhone ? (
         <View style={styles.vocabStack}>
           <View style={styles.vocabPairRow}>
             {VOCAB_SHORTCUTS.map((item) => {
               const IconComp = item.Icon;
+              const disabledOffline = !isOnline && item.key !== 'flashcard-quiz';
               return (
                 <Pressable
                   key={item.key}
-                  style={({ pressed }) => [styles.vocabShortcutCard, pressed && styles.cardPressed]}
+                  disabled={disabledOffline}
+                  style={({ pressed }) => [
+                    styles.vocabShortcutCard,
+                    disabledOffline && styles.offlineDisabledCard,
+                    pressed && !disabledOffline && styles.cardPressed,
+                  ]}
                   onPress={() => router.push(item.route)}
                 >
                   <View style={[styles.smallIconCircle, { backgroundColor: item.iconBg }]}>
                     <IconComp size={18} color={item.iconColor} />
                   </View>
                   <Text style={styles.vocabShortcutTitle}>{item.title}</Text>
-                  <Text style={styles.vocabShortcutDesc}>{item.desc}</Text>
+                  <Text style={styles.vocabShortcutDesc}>
+                    {disabledOffline ? 'Cần kết nối mạng' : item.desc}
+                  </Text>
                 </Pressable>
               );
             })}
@@ -179,23 +200,35 @@ export default function PracticeScreen() {
         <View style={styles.vocabDesktopRow}>
           {VOCAB_SHORTCUTS.map((item) => {
             const IconComp = item.Icon;
+            const disabledOffline = !isOnline && item.key !== 'flashcard-quiz';
             return (
               <Pressable
                 key={item.key}
-                style={({ pressed }) => [styles.vocabDesktopCard, pressed && styles.cardPressed]}
+                disabled={disabledOffline}
+                style={({ pressed }) => [
+                  styles.vocabDesktopCard,
+                  disabledOffline && styles.offlineDisabledCard,
+                  pressed && !disabledOffline && styles.cardPressed,
+                ]}
                 onPress={() => router.push(item.route)}
               >
                 <View style={[styles.smallIconCircle, { backgroundColor: item.iconBg }]}>
                   <IconComp size={18} color={item.iconColor} />
                 </View>
                 <Text style={styles.vocabShortcutTitle}>{item.title}</Text>
-                <Text style={styles.vocabShortcutDesc}>{item.desc}</Text>
+                <Text style={styles.vocabShortcutDesc}>
+                  {disabledOffline ? 'Cần kết nối mạng' : item.desc}
+                </Text>
               </Pressable>
             );
           })}
 
           <Pressable
-            style={({ pressed }) => [styles.vocabDesktopCard, styles.vocabGameCard, pressed && styles.cardPressed]}
+            style={({ pressed }) => [
+              styles.vocabDesktopCard,
+              styles.vocabGameCard,
+              pressed && styles.cardPressed,
+            ]}
             onPress={() => router.push(GAME_HUB.route)}
           >
             <View style={styles.cardTopRow}>
@@ -252,7 +285,10 @@ export default function PracticeScreen() {
           </View>
 
           <Pressable
-            style={({ pressed }) => [styles.grammarWideCard, pressed && styles.cardPressed]}
+            style={({ pressed }) => [
+              styles.grammarWideCard,
+              pressed && styles.cardPressed,
+            ]}
             onPress={() => router.push(GRAMMAR_SKILL.route)}
           >
             <View style={[styles.iconCircle, styles.bannerIconCircle, { backgroundColor: GRAMMAR_SKILL.iconBg }]}>
@@ -274,6 +310,24 @@ export default function PracticeScreen() {
 }
 
 const styles = StyleSheet.create({
+  offlineBanner: {
+    backgroundColor: nihongoTheme.colors.warningBg,
+    borderWidth: 1,
+    borderColor: nihongoTheme.colors.warningBorder,
+    borderRadius: nihongoTheme.radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  offlineBannerText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: nihongoTheme.colors.warningText,
+    lineHeight: 18,
+  },
+  offlineDisabledCard: {
+    opacity: 0.42,
+  },
   sectionTitle: {
     fontSize: 16,
     fontWeight: '800',

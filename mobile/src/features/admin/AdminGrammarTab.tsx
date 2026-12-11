@@ -9,12 +9,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
 import { TrashIcon } from '../../components/AppIcons';
+import { parseCsv } from '../../import-parser';
 import { GRAMMAR_CATEGORIES, type GrammarCategory } from '../grammar/grammar-api';
 import type { JlptLevel } from '../lessons/lessons-api';
 import { AdminConfirmModal } from './AdminConfirmModal';
 import { AdminPagination, paginateItems } from './AdminPagination';
-import { adminTheme } from './admin-theme';
+import { adminTheme, downloadCsvFile } from './admin-theme';
 import {
   createAdminGrammarBlitz,
   createAdminGrammarPoint,
@@ -25,6 +27,7 @@ import {
   fetchAdminGrammarBlitz,
   fetchAdminGrammarPoints,
   fetchAdminGrammarStar,
+  fileAssetToText,
   updateAdminGrammarBlitz,
   updateAdminGrammarPoint,
   updateAdminGrammarStar,
@@ -45,6 +48,33 @@ const JLPT_LEVELS: JlptLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
 const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
   GRAMMAR_CATEGORIES.map((c) => [c.key, c.label]),
 );
+
+const SAMPLE_POINTS_CSV =
+  'level,category,pattern,structure,meaningVi,nuanceVi,exampleJa,exampleReading,exampleVi\n' +
+  'N3,time_sequence,～うちに,Động từ (る/ている/ない) + うちに,"Trong lúc..., nhân lúc...",Diễn tả hành động nên làm trước khi trạng thái thay đổi.,日本にいるうちに、富士山に登りたいです。,にほんにいるうちに、ふじさんにのぼりたいです。,Trong lúc còn ở Nhật tôi muốn leo núi Phú Sĩ.\n' +
+  'N4,cause_result,～てみる,Động từ て + みる,"Thử làm...",Diễn tả việc làm thử xem kết quả ra sao.,日本の料理を作ってみました。,にほんのりょうりをつくってみました。,Tôi đã thử nấu món ăn Nhật.';
+
+const SAMPLE_STAR_CSV =
+  'level,meaningVi,prefixJa,suffixJa,part1,part2,part3,part4,starIndex,explanationVi\n' +
+  'N3,"Trong lúc trời chưa mưa, hãy về nhà thôi.",雨が,帰ろう。,降ら,ない,うち,に,2,"ない + うちに: trong lúc chưa..."\n' +
+  'N4,"Tôi đã thử uống trà matcha Nhật Bản.",日本の,飲みました。,抹茶,を,飲んで,み,2,"Động từ て + みる: thử làm gì"';
+
+const SAMPLE_BLITZ_CSV =
+  'kind,level,promptMain,promptSub,meaningVi,correct,choice1,choice2,choice3,choice4,tipVi\n' +
+  'particle,N4,図書館___勉強します。,Chọn trợ từ chỉ nơi diễn ra hành động,Tôi học bài ở thư viện.,で,で,に,を,へ,"で chỉ địa điểm diễn ra hành động."\n' +
+  'conjugation,N4,食べる → Thể khả năng,Chia động từ nhóm II,Có thể ăn,食べられる,食べられる,食べさせる,食べよう,食べろ,"Nhóm II: bỏ る + られる"';
+
+function normalizeJlptLevel(raw: string | undefined): JlptLevel {
+  const up = (raw ?? '').trim().toUpperCase();
+  if (up === 'N5' || up === 'N4' || up === 'N3' || up === 'N2' || up === 'N1') return up;
+  return 'N3';
+}
+
+function normalizeCategory(raw: string | undefined): GrammarCategory {
+  const val = (raw ?? '').trim() as GrammarCategory;
+  if (GRAMMAR_CATEGORIES.some((c) => c.key === val)) return val;
+  return 'time_sequence';
+}
 
 type DeleteTarget =
   | { kind: 'point'; item: AdminGrammarPointDto }
@@ -109,6 +139,10 @@ export function AdminGrammarTab({ refreshSignal = 0 }: AdminGrammarTabProps) {
   const [bTipVi, setBTipVi] = useState('');
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q.trim()), 200);
@@ -427,15 +461,27 @@ export function AdminGrammarTab({ refreshSignal = 0 }: AdminGrammarTabProps) {
               {totals.points} mẫu ngữ pháp · {totals.star} câu ghép ★ · {totals.blitz} câu phản xạ Blitz
             </Text>
           </View>
-          <Pressable style={styles.primaryBtnSmall} onPress={openCreateModal}>
-            <Text style={styles.primaryBtnText}>
-              {subTab === 'points'
-                ? '+ Thêm mẫu ngữ pháp'
-                : subTab === 'star'
-                  ? '+ Thêm câu ghép ★'
-                  : '+ Thêm câu Blitz'}
-            </Text>
-          </Pressable>
+          <View style={styles.headerActionsRow}>
+            <Pressable
+              style={styles.outlineBtnSmall}
+              onPress={() => {
+                setBulkError(null);
+                setBulkText('');
+                setBulkOpen(true);
+              }}
+            >
+              <Text style={styles.outlineBtnText}>Nhập hàng loạt</Text>
+            </Pressable>
+            <Pressable style={styles.primaryBtnSmall} onPress={openCreateModal}>
+              <Text style={styles.primaryBtnText}>
+                {subTab === 'points'
+                  ? '+ Thêm mẫu ngữ pháp'
+                  : subTab === 'star'
+                    ? '+ Thêm câu ghép ★'
+                    : '+ Thêm câu Blitz'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Sub Tabs */}
@@ -1125,6 +1171,287 @@ export function AdminGrammarTab({ refreshSignal = 0 }: AdminGrammarTabProps) {
         </View>
       </Modal>
 
+      <Modal
+        visible={bulkOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setBulkOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.cardTitle}>
+                {subTab === 'points'
+                  ? 'Nhập hàng loạt mẫu ngữ pháp'
+                  : subTab === 'star'
+                    ? 'Nhập hàng loạt câu ghép ★'
+                    : 'Nhập hàng loạt câu Blitz'}
+              </Text>
+              <Pressable style={styles.closeBtn} onPress={() => setBulkOpen(false)}>
+                <Text style={styles.closeText}>Đóng</Text>
+              </Pressable>
+            </View>
+
+            {bulkError ? (
+              <View style={styles.errorBanner}>
+                <Text style={styles.errorText}>{bulkError}</Text>
+              </View>
+            ) : null}
+
+            <TextInput
+              value={bulkText}
+              onChangeText={setBulkText}
+              multiline
+              placeholder="Dán nội dung CSV hoặc mảng JSON tại đây..."
+              placeholderTextColor={adminTheme.colors.textMuted}
+              style={[styles.input, { minHeight: 170, textAlignVertical: 'top' }]}
+            />
+
+            <View style={styles.filterGroup}>
+              <Pressable
+                style={styles.outlineBtnSmall}
+                onPress={() =>
+                  setBulkText(
+                    subTab === 'points'
+                      ? SAMPLE_POINTS_CSV
+                      : subTab === 'star'
+                        ? SAMPLE_STAR_CSV
+                        : SAMPLE_BLITZ_CSV,
+                  )
+                }
+              >
+                <Text style={styles.outlineBtnText}>Điền mẫu</Text>
+              </Pressable>
+              <Pressable
+                style={styles.outlineBtnSmall}
+                onPress={async () => {
+                  try {
+                    const res = await DocumentPicker.getDocumentAsync({
+                      type: ['text/csv', 'text/plain', 'application/json', '*/*'],
+                      copyToCacheDirectory: true,
+                    });
+                    if (res.canceled || !res.assets?.[0]) return;
+                    const txt = await fileAssetToText(res.assets[0].uri);
+                    setBulkText(txt);
+                    setBulkError(null);
+                  } catch {
+                    setBulkError('Không đọc được nội dung file đã chọn.');
+                  }
+                }}
+              >
+                <Text style={styles.outlineBtnText}>Chọn file</Text>
+              </Pressable>
+              <Pressable
+                style={styles.outlineBtnSmall}
+                onPress={() => {
+                  const filename =
+                    subTab === 'points'
+                      ? 'mau-ngu-phap.csv'
+                      : subTab === 'star'
+                        ? 'mau-xep-cau-star.csv'
+                        : 'mau-blitz.csv';
+                  const sampleCsv =
+                    subTab === 'points'
+                      ? SAMPLE_POINTS_CSV
+                      : subTab === 'star'
+                        ? SAMPLE_STAR_CSV
+                        : SAMPLE_BLITZ_CSV;
+                  const parsed = parseCsv(sampleCsv).filter((r) => r.some((c) => c.trim().length > 0));
+                  downloadCsvFile(filename, parsed[0] ?? [], parsed.slice(1));
+                }}
+              >
+                <Text style={styles.outlineBtnText}>Tải file mẫu</Text>
+              </Pressable>
+            </View>
+
+            <Pressable
+              style={[styles.primaryBtn, bulkBusy && styles.disabledBtn]}
+              disabled={bulkBusy}
+              onPress={() => {
+                void (async () => {
+                  const raw = bulkText.trim();
+                  if (!raw) {
+                    setBulkError('Vui lòng dán dữ liệu CSV/JSON hoặc chọn file.');
+                    return;
+                  }
+                  setBulkBusy(true);
+                  setBulkError(null);
+                  let okCount = 0;
+                  let failCount = 0;
+                  try {
+                    const isJson = raw.startsWith('[');
+                    if (subTab === 'points') {
+                      const items: Array<Record<string, unknown>> = isJson
+                        ? (JSON.parse(raw) as Array<Record<string, unknown>>)
+                        : (() => {
+                            const rows = parseCsv(raw).filter((r) => r.some((c) => c.trim().length > 0));
+                            const hdr = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
+                            const start = hdr.includes('pattern') ? 1 : 0;
+                            return rows.slice(start).map((c) => ({
+                              level: c[0],
+                              category: c[1],
+                              pattern: c[2],
+                              structure: c[3],
+                              meaningVi: c[4],
+                              nuanceVi: c[5],
+                              exampleJa: c[6],
+                              exampleReading: c[7],
+                              exampleVi: c[8],
+                            }));
+                          })();
+                      for (let idx = 0; idx < items.length; idx += 1) {
+                        const it = items[idx]!;
+                        const pattern = String(it.pattern ?? '').trim();
+                        const meaningVi = String(it.meaningVi ?? '').trim();
+                        if (!pattern || !meaningVi) {
+                          failCount += 1;
+                          continue;
+                        }
+                        const exList = Array.isArray(it.examples)
+                          ? (it.examples as AdminGrammarExampleDto[])
+                          : String(it.exampleJa ?? '').trim()
+                            ? [
+                                {
+                                  ja: String(it.exampleJa ?? '').trim(),
+                                  reading: String(it.exampleReading ?? '').trim(),
+                                  vi: String(it.exampleVi ?? '').trim(),
+                                },
+                              ]
+                            : [];
+                        try {
+                          await createAdminGrammarPoint({
+                            level: normalizeJlptLevel(String(it.level ?? '')),
+                            category: normalizeCategory(String(it.category ?? '')),
+                            pattern,
+                            structure: String(it.structure ?? '').trim() || pattern,
+                            meaningVi,
+                            nuanceVi: String(it.nuanceVi ?? '').trim(),
+                            examples: exList,
+                            status: 'published',
+                            sortOrder: idx,
+                          });
+                          okCount += 1;
+                        } catch {
+                          failCount += 1;
+                        }
+                      }
+                    } else if (subTab === 'star') {
+                      const items = isJson
+                        ? (JSON.parse(raw) as Array<Record<string, unknown>>)
+                        : (() => {
+                            const rows = parseCsv(raw).filter((r) => r.some((c) => c.trim().length > 0));
+                            const hdr = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
+                            const start = hdr.includes('meaningvi') || hdr.includes('part1') ? 1 : 0;
+                            return rows.slice(start).map((c) => ({
+                              level: c[0],
+                              meaningVi: c[1],
+                              prefixJa: c[2],
+                              suffixJa: c[3],
+                              parts: [c[4] ?? '', c[5] ?? '', c[6] ?? '', c[7] ?? ''],
+                              starIndex: Number(c[8] ?? 2),
+                              explanationVi: c[9],
+                            }));
+                          })();
+                      for (let idx = 0; idx < items.length; idx += 1) {
+                        const it = items[idx]!;
+                        const rawParts = Array.isArray(it.parts) ? it.parts.map((p) => String(p ?? '').trim()) : [];
+                        const meaningVi = String(it.meaningVi ?? '').trim();
+                        if (rawParts.length < 4 || rawParts.some((p) => !p) || !meaningVi) {
+                          failCount += 1;
+                          continue;
+                        }
+                        const sIdxRaw = Number(it.starIndex ?? 2);
+                        const starIndex = Math.min(3, Math.max(0, Number.isFinite(sIdxRaw) ? Math.round(sIdxRaw) : 2));
+                        try {
+                          await createAdminGrammarStar({
+                            level: normalizeJlptLevel(String(it.level ?? '')),
+                            meaningVi,
+                            prefixJa: String(it.prefixJa ?? '').trim(),
+                            suffixJa: String(it.suffixJa ?? '').trim(),
+                            parts: [rawParts[0]!, rawParts[1]!, rawParts[2]!, rawParts[3]!],
+                            starIndex,
+                            explanationVi: String(it.explanationVi ?? '').trim() || meaningVi,
+                            status: 'published',
+                            sortOrder: idx,
+                          });
+                          okCount += 1;
+                        } catch {
+                          failCount += 1;
+                        }
+                      }
+                    } else {
+                      const items = isJson
+                        ? (JSON.parse(raw) as Array<Record<string, unknown>>)
+                        : (() => {
+                            const rows = parseCsv(raw).filter((r) => r.some((c) => c.trim().length > 0));
+                            const hdr = (rows[0] ?? []).map((h) => h.trim().toLowerCase());
+                            const start = hdr.includes('promptmain') || hdr.includes('correct') ? 1 : 0;
+                            return rows.slice(start).map((c) => ({
+                              kind: c[0],
+                              level: c[1],
+                              promptMain: c[2],
+                              promptSub: c[3],
+                              meaningVi: c[4],
+                              correct: c[5],
+                              choices: [c[6] ?? '', c[7] ?? '', c[8] ?? '', c[9] ?? ''],
+                              tipVi: c[10],
+                            }));
+                          })();
+                      for (let idx = 0; idx < items.length; idx += 1) {
+                        const it = items[idx]!;
+                        const rawChoices = Array.isArray(it.choices) ? it.choices.map((c) => String(c ?? '').trim()) : [];
+                        const promptMain = String(it.promptMain ?? '').trim();
+                        const correct = String(it.correct ?? '').trim() || rawChoices[0] || '';
+                        if (!promptMain || !correct || rawChoices.length < 4 || rawChoices.some((c) => !c)) {
+                          failCount += 1;
+                          continue;
+                        }
+                        const kindVal = String(it.kind ?? '').trim().toLowerCase() === 'conjugation' ? 'conjugation' : 'particle';
+                        try {
+                          await createAdminGrammarBlitz({
+                            kind: kindVal,
+                            level: normalizeJlptLevel(String(it.level ?? '')),
+                            promptMain,
+                            promptSub: String(it.promptSub ?? '').trim(),
+                            meaningVi: String(it.meaningVi ?? '').trim() || promptMain,
+                            correct,
+                            choices: [rawChoices[0]!, rawChoices[1]!, rawChoices[2]!, rawChoices[3]!],
+                            tipVi: String(it.tipVi ?? '').trim() || correct,
+                            status: 'published',
+                            sortOrder: idx,
+                          });
+                          okCount += 1;
+                        } catch {
+                          failCount += 1;
+                        }
+                      }
+                    }
+
+                    await loadData();
+                    if (okCount === 0 && failCount > 0) {
+                      setBulkError(`Không nhập được mục nào (${failCount} dòng lỗi hoặc thiếu cột bắt buộc).`);
+                    } else {
+                      setNoticeMsg(
+                        failCount > 0
+                          ? `Đã nhập ${okCount} mục thành công (${failCount} mục lỗi bỏ qua).`
+                          : `Đã nhập hàng loạt ${okCount} mục thành công.`,
+                      );
+                      setBulkOpen(false);
+                    }
+                  } catch {
+                    setBulkError('Dữ liệu CSV/JSON không đúng định dạng. Hãy thử "Điền mẫu" để xem cấu trúc.');
+                  } finally {
+                    setBulkBusy(false);
+                  }
+                })();
+              }}
+            >
+              <Text style={styles.primaryBtnText}>{bulkBusy ? 'Đang nhập...' : 'Nhập danh sách'}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
       <AdminConfirmModal
         visible={Boolean(deleteTarget)}
         title="Xác nhận xóa"
@@ -1176,6 +1503,7 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: '800', color: adminTheme.colors.textPrimary },
   helperSub: { fontSize: 12, color: adminTheme.colors.textMuted, marginTop: 2 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  headerActionsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   rowBetweenWrap: {
     flexDirection: 'row',
     alignItems: 'center',

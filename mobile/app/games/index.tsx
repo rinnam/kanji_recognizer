@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -23,6 +23,7 @@ import {
 } from '../../src/features/grammar/grammar-api';
 import { libraryEndpoint } from '../../src/library-source';
 import { useIsMobilePhone } from '../../src/utils/device';
+import { useIsOnline } from '../../src/utils/network-status';
 
 interface PublicRoomSummary {
   code: string;
@@ -171,6 +172,7 @@ function getCachedBestScoresSync(): Record<GameKey, number> {
 export default function GamesHubScreen() {
   const router = useRouter();
   const isPhone = useIsMobilePhone();
+  const { isOnline } = useIsOnline();
   const { words } = useGameVocabulary();
 
   const [roomCode, setRoomCode] = useState('');
@@ -325,7 +327,7 @@ export default function GamesHubScreen() {
       </View>
 
       {/* Elevated Kotoba PvP Arena Section */}
-      <View style={styles.arenaCard}>
+      <View style={[styles.arenaCard, !isOnline && { opacity: 0.45 }]}>
         <View style={[styles.arenaHeader, isPhone && styles.arenaHeaderPhone]}>
           <View style={[styles.arenaTitleWrap, !isPhone && styles.arenaTitleWrapWide]}>
             <View style={styles.arenaIconBadge}>
@@ -334,15 +336,24 @@ export default function GamesHubScreen() {
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={styles.arenaTitle}>Đấu trường Kotoba</Text>
               <Text style={styles.arenaSubtitle}>
-                Tạo phòng hoặc nhập mã 6 ký tự để đấu tốc độ từ vựng trực tiếp với bạn bè
+                {isOnline
+                  ? 'Tạo phòng hoặc nhập mã 6 ký tự để đấu tốc độ từ vựng trực tiếp với bạn bè'
+                  : 'Cần kết nối mạng để tạo hoặc tham gia phòng đấu trực tuyến'}
               </Text>
             </View>
           </View>
           <Pressable
-            style={({ pressed }) => [styles.primaryBtn, isPhone && styles.primaryBtnPhone, pressed && styles.pressedSoft]}
+            disabled={!isOnline}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              isPhone && styles.primaryBtnPhone,
+              pressed && isOnline && styles.pressedSoft,
+            ]}
             onPress={() => router.push('/games/create')}
           >
-            <Text style={styles.primaryBtnText}>+ Tạo phòng đối kháng Kotoba</Text>
+            <Text style={styles.primaryBtnText}>
+              {isOnline ? '+ Tạo phòng đối kháng Kotoba' : 'Cần kết nối mạng'}
+            </Text>
           </Pressable>
         </View>
 
@@ -350,6 +361,7 @@ export default function GamesHubScreen() {
           <TextInput
             value={roomCode}
             onChangeText={(t) => setRoomCode(t.toUpperCase())}
+            editable={isOnline}
             placeholder="Nhập mã phòng 6 ký tự..."
             placeholderTextColor={nihongoTheme.colors.textMuted}
             autoCapitalize="characters"
@@ -357,7 +369,8 @@ export default function GamesHubScreen() {
             style={styles.input}
           />
           <Pressable
-            style={({ pressed }) => [styles.joinBtn, pressed && styles.pressedSoft]}
+            disabled={!isOnline}
+            style={({ pressed }) => [styles.joinBtn, pressed && isOnline && styles.pressedSoft]}
             onPress={() => {
               if (roomCode.trim()) router.push(`/games/${roomCode.trim().toUpperCase()}`);
             }}
@@ -379,7 +392,8 @@ export default function GamesHubScreen() {
             {rooms.map((r) => (
               <Pressable
                 key={r.code}
-                style={({ pressed }) => [styles.roomItem, pressed && styles.pressedSoft]}
+                disabled={!isOnline}
+                style={({ pressed }) => [styles.roomItem, pressed && isOnline && styles.pressedSoft]}
                 onPress={() => router.push(`/games/${r.code}`)}
               >
                 <View style={styles.roomLeft}>

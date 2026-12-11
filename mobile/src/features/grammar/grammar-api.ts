@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import { getUserScopedKey, readAuthSession } from '../auth/auth-store';
 import { libraryEndpoint } from '../../library-source';
 
 export type JlptLevelFilter = 'ALL' | 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
@@ -139,14 +140,24 @@ export async function fetchPublicGrammarCatalog(
     }
     return data;
   } catch (err) {
-    if (level === 'ALL') {
-      if (memoryGrammarCatalog) return memoryGrammarCatalog;
+    let baseCatalog = memoryGrammarCatalog;
+    if (!baseCatalog) {
       const cachedRaw = await AsyncStorage.getItem(CATALOG_CACHE_KEY).catch(() => null);
       if (cachedRaw) {
         const parsed = JSON.parse(cachedRaw) as PublicGrammarCatalogResponse;
         memoryGrammarCatalog = parsed;
-        return parsed;
+        baseCatalog = parsed;
       }
+    }
+    if (baseCatalog) {
+      if (level === 'ALL') return baseCatalog;
+      return {
+        ...baseCatalog,
+        points: baseCatalog.points.filter((p) => p.level === level),
+        starSentences: baseCatalog.starSentences.filter((s) => s.level === level),
+        particleBlitz: baseCatalog.particleBlitz.filter((b) => b.level === level),
+        conjugationBlitz: baseCatalog.conjugationBlitz.filter((b) => b.level === level),
+      };
     }
     throw err instanceof Error ? err : new Error('Không thể kết nối máy chủ ngữ pháp.');
   }
@@ -178,5 +189,93 @@ export async function fetchPublicGrammarSummary(): Promise<PublicGrammarSummaryR
       totalPoints: 0,
       levelCounts: { N5: 0, N4: 0, N3: 0, N2: 0, N1: 0 },
     };
+  }
+}
+
+export type GrammarProgressMark = 'new' | 'learning' | 'mastered';
+
+const GRAMMAR_PROGRESS_KEY = 'kanji_smart_grammar_progress_v1';
+const GRAMMAR_PROGRESS_DIRTY_KEY = 'kanji_smart_grammar_progress_dirty_v1';
+
+export async function syncGrammarProgressToServer(
+  progressMap: Record<string, GrammarProgressMark>,
+): Promise<boolean> {
+  const session = await readAuthSession();
+  if (!session?.accessToken) return false;
+  try {
+    const res = await fetch(`${resolveApiBase()}/auth/study-state`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${session.accessToken}`,
+      },
+      body: JSON.stringify({ grammarProgress: progressMap }),
+    });
+    if (!res.ok) return false;
+    const dirtyKey = await getUserScopedKey(GRAMMAR_PROGRESS_DIRTY_KEY);
+    await AsyncStorage.removeItem(dirtyKey).catch(() => undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function saveAndSyncGrammarProgress(
+  nextMap: Record<string, GrammarProgressMark>,
+): Promise<void> {
+  const [progKey, dirtyKey] = await Promise.all([
+    getUserScopedKey(GRAMMAR_PROGRESS_KEY),
+    getUserScopedKey(GRAMMAR_PROGRESS_DIRTY_KEY),
+  ]);
+  await AsyncStorage.setItem(progKey, JSON.stringify(nextMap)).catch(() => undefined);
+  await AsyncStorage.setItem(dirtyKey, '1').catch(() => undefined);
+  await syncGrammarProgressToServer(nextMap);
+}
+
+export async function flushPendingGrammarProgress(): Promise<boolean> {
+  const dirtyKey = await getUserScopedKey(GRAMMAR_PROGRESS_DIRTY_KEY);
+  const isDirty = await AsyncStorage.getItem(dirtyKey).catch(() => null);
+  if (!isDirty) return true;
+  const progKey = await getUserScopedKey(GRAMMAR_PROGRESS_KEY);
+  const raw = await AsyncStorage.getItem(progKey).catch(() => null);
+  if (!raw) {
+    await AsyncStorage.removeItem(dirtyKey).catch(() => undefined);
+    return true;
+  }
+  try {
+    const parsed = JSON.parse(raw) as Record<string, GrammarProgressMark>;
+    return await syncGrammarProgressToServer(parsed);
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchAndMergeGrammarProgress(): Promise<Record<string, GrammarProgressMark> | null> {
+  const session = await readAuthSession();
+  if (!session?.accessToken) return null;
+  const [progKey, dirtyKey] = await Promise.all([
+    getUserScopedKey(GRAMMAR_PROGRESS_KEY),
+    getUserScopedKey(GRAMMAR_PROGRESS_DIRTY_KEY),
+  ]);
+  const isDirty = await AsyncStorage.getItem(dirtyKey).catch(() => null);
+  if (isDirty) {
+    await flushPendingGrammarProgress();
+  }
+  try {
+    const res = await fetch(`${resolveApiBase()}/auth/study-state`, {
+      headers: { Authorization: `Bearer ${session.accessToken}` },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      grammarProgress?: Record<string, GrammarProgressMark>;
+    };
+    const serverMap = data.grammarProgress ?? {};
+    const localRaw = await AsyncStorage.getItem(progKey).catch(() => null);
+    const localMap = localRaw ? (JSON.parse(localRaw) as Record<string, GrammarProgressMark>) : {};
+    const merged: Record<string, GrammarProgressMark> = { ...serverMap, ...localMap };
+    await AsyncStorage.setItem(progKey, JSON.stringify(merged)).catch(() => undefined);
+    return merged;
+  } catch {
+    return null;
   }
 }
