@@ -6,25 +6,27 @@
 
 **Kanji Nest** — app học tiếng Nhật qua **flashcard, SRS (Anki SM-2), quiz**, và **nhận diện Kanji** (làm cuối cùng). Mô hình **local-first** (client giữ bản chính trong IndexedDB) + **đồng bộ hai chiều** lên PostgreSQL.
 
-> ✅ **Tên (đã chốt):** tên **sản phẩm** là **"Kanji Nest"**; **repo/package giữ nguyên** `kanji_recognizer` / `kanji-recognizer-*`. Cùng một dự án — khác biệt tên là có chủ đích, KHÔNG đổi.
+> ✅ **Tên sản phẩm & thương hiệu:** tên tài liệu kỹ thuật/Spec Kit là **"Kanji Nest"**, thương hiệu hiển thị trên ứng dụng/báo cáo triển khai là **"KanjiSmart"** (`com.kanjismart.app`), và **repo/package giữ nguyên** `kanji_recognizer` / `kanji-recognizer-*`. Cùng một dự án thống nhất.
 
 ## 2. Tech stack đã CHỐT (nguồn sự thật: `docs/context/tech-stack.md`)
 
 - **Node** 24.14.1 (Active LTS) · **npm** ≥ 11 · **Git** 2.55.x
-- **Frontend:** React 19.3.0 + Vite 8.3.1 + **TypeScript 6.0.3** (Feature-Sliced Design)
-- **Backend:** Node + **TypeScript 6.0.3** + Fastify 5.12.5 + Kysely 0.29.6 + pg 8.23.0 + Zod 4.6.5 (Layered Architecture)
-- **DB:** PostgreSQL **18.4** · **Vitest** 5.0.2 (test cả FE + BE)
+- **Client đa nền tảng (`mobile/` — đang hoạt động):** Expo ~58 + React Native 0.88 + React 19.3.0 + **TypeScript 6.0.3** (Web, Android, iOS — hợp nhất từ bản Vite `frontend/` cũ theo `docs/adr/0006-expo-universal-workspace.md`)
+- **Shared Packages (`packages/`):** `packages/contracts/` + `packages/core/` (SM-2, quiz grader, filter)
+- **Backend (`backend/`):** Node + **TypeScript 6.0.3** + Fastify 5.12.5 + Kysely 0.29.6 + pg 8.23.0 + Zod 4.6.5 + `@fastify/websocket` + Kuromoji (Layered Architecture)
+- **DB:** PostgreSQL **18.4** (Local / Neon Cloud) · **Vitest** 5.0.2 (unit test backend)
+- **AI & Tích hợp ngoài:** Google Gemini API (model waterfall + cooldown), Local Whisper STT, TTS, Supadata Transcript API, Google OAuth, SePay VietQR Webhook
 - ⚠️ **TypeScript GIỮ 6.0.3** (chưa lên 7.x) — lý do & lộ trình: `docs/adr/0002-version-lock.md`.
 
 ## 3. Lệnh thường dùng
 
-| Việc | Backend (`backend/`) | Frontend (`frontend/`) |
+| Việc | Backend (`backend/`) | Universal Client (`mobile/`) |
 |---|---|---|
-| Dev | `npm run dev` | `npm run dev` |
-| Build | `npm run build` | `npm run build` |
+| Dev / Web | `npm run dev` | `npm run dev` hoặc `npm run web` |
+| Build | `npm run build` | `npm run build:apk` (EAS preview) |
 | Typecheck | `npm run typecheck` | `npm run typecheck` |
-| Lint | `npm run lint` | `npm run lint` |
-| Test | `npm test` / `npm run test:unit` / `npm run test:integration` / `npm run test:guard` | `npm test` |
+| Lint | `npm run lint` *(hiện alias `tsc --noEmit`)* | — |
+| Test | `npm test` / `npm run test:unit` | — |
 | DB status/baseline | `npm run db:status` / `npm run db:baseline` | — |
 
 **DB migrate (áp schema):**
@@ -56,7 +58,9 @@ psql "$DATABASE_URL" -f docs/database/schema.sql
 - `docs/architecture/frontend.md`, `docs/architecture/backend.md` — kiến trúc chi tiết.
 - `docs/database/schema.md` + `schema.sql` — mô hình dữ liệu (đã kiểm trên PG 18.4).
 - `docs/reference/kotobase-feature-audit.md` — audit dự án tham khảo.
-- `docs/adr/` — quyết định kiến trúc: 0001 (merge), 0002 (version lock), 0003 (FSD + Layered).
+- `MASTER_PLAN.md` — kế hoạch tổng thể đa tính năng (`specs/001`–`005`) và Constitution v2.1.0 (`.specify/memory/constitution.md`).
+- `docs/cs2028/` — bộ hồ sơ học phần **CS2028 (Chuyên đề 4)**: Báo cáo cuối kỳ, Nhật ký Prompt & AI Usage, Kiểm chứng/Bảo mật/Responsible AI, Phân công nhóm, Slide bảo vệ.
+- `docs/adr/` — quyết định kiến trúc: 0001 (merge), 0002 (version lock), 0003 (FSD + Layered), 0004 (license), 0005 (personal library sync), 0006 (Expo universal workspace).
 
 ## 7. Nguyên tắc bất biến
 

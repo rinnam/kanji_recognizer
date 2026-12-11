@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CS2028 — Kanji Nest / KanjiSmart Presentation Deck</title>
+  <style>
+    :root {
+      --bg: #f6faf7;
+      --surface: #ffffff;
+      --surface-soft: #edf5ef;
+      --primary: #1b4332;
+      --primary-mid: #2d6a4f;
+      --accent: #c84b31;
+      --gold: #d97706;
+      --ink: #16231d;
+      --muted: #4b5e54;
+      --border: #cfe0d5;
+      --shadow: 0 18px 48px rgba(27, 67, 50, 0.12);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #e5f3ea 0%, #f6faf7 55%, #fef6f2 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow: hidden;
+    }
+    .deck-frame {
+      width: min(1200px, 96vw);
+      height: min(675px, 84vh);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .slide {
+      display: none;
+      flex: 1;
+      padding: 40px 52px 54px;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 18px;
+      overflow-y: auto;
+      animation: fadeIn 0.22s ease;
+    }
+    .slide.active { display: flex; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .slide.cover {
+      background: linear-gradient(135deg, #163729 0%, #1b4332 58%, #2d6a4f 100%);
+      color: #ffffff;
+      justify-content: center;
+      padding: 56px 64px;
+    }
+    .slide.cover .muted { color: #cce3d6; }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1.5px solid var(--surface-soft);
+      padding-bottom: 10px;
+    }
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary-mid);
+    }
+    .speaker-pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      color: var(--primary);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    .speaker-pill.nam { background: #fff3ee; color: #9c341d; border-color: #f3c4b5; }
+    .speaker-pill.both { background: #fef7e6; color: #92400e; border-color: #f5d38a; }
+    h1 { font-size: 40px; line-height: 1.18; font-weight: 800; letter-spacing: -0.02em; }
+    h2 { font-size: 28px; line-height: 1.25; font-weight: 800; color: var(--primary); }
+    h3 { font-size: 16px; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
+    p, li { font-size: 15px; line-height: 1.5; }
+    .muted { color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .card.white { background: #ffffff; }
+    .card.warn { background: #fff6f2; border-color: #f3c4b5; }
+    .card.warn h3 { color: var(--accent); }
+    .kpi {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+    .kpi .num { font-size: 28px; font-weight: 800; color: var(--primary); }
+    .kpi .lbl { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .cover-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 16px; }
+    .cover-kpi {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .cover-kpi .num { font-size: 22px; font-weight: 800; color: #fff; }
+    .cover-kpi .lbl { font-size: 12px; color: #d6ebe0; }
+    ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+    code {
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 13px;
+      background: rgba(27, 67, 50, 0.08);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: var(--primary);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--primary); color: #ffffff; font-weight: 700; }
+    tr:nth-child(even) td { background: #f8fbf9; }
+    .tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .tag.p0 { background: #fee2e2; color: #991b1b; }
+    .tag.p1 { background: #fef3c7; color: #92400e; }
+    .tag.p2 { background: #e0f2fe; color: #075985; }
+    .arch-box {
+      background: #132a20;
+      color: #e4f3ea;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.45;
+      padding: 16px 18px;
+      border-radius: 12px;
+      white-space: pre;
+      overflow-x: auto;
+    }
+    .controls {
+      width: min(1200px, 96vw);
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .btn-group { display: flex; gap: 8px; }
+    button {
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--primary);
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--surface-soft); }
+    button.primary { background: var(--primary); color: #ffffff; border-color: var(--primary); }
+    .progress-track {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 5px;
+      background: var(--surface-soft);
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary-mid), var(--accent));
+      transition: width 0.2s ease;
+    }
+    .slide-num {
+      position: absolute;
+      right: 22px;
+      bottom: 14px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .slide.cover .slide-num { color: rgba(255,255,255,0.75); }
+    @media print {
+      body { background: #fff; padding: 0; overflow: visible; display: block; }
+      .controls, .progress-track { display: none !important; }
+      .deck-frame { width: 100%; height: auto; border: none; box-shadow: none; overflow: visible; }
+      .slide { display: flex !important; page-break-after: always; min-height: 185mm; border-bottom: 1px solid #ddd; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck-frame" id="deck">
+
+    <!-- SLIDE 1 -->
+    <section class="slide cover active">
+      <div style="font-size:13px; font-weight:700; letter-spacing:0.12em; color:#a7f3d0; text-transform:uppercase;">
+        VKU · Khoa Khoa học Máy tính · Học phần CS2028 (Chuyên đề 4)
+      </div>
+      <h1>Kanji Nest / KanjiSmart</h1>
+      <p style="font-size:20px; color:#e6f4ec; max-width:860px; margin-top:4px;">
+        Phát triển End-to-End Nền tảng Học tiếng Nhật Đa nền tảng tích hợp AI theo quy trình AI-Assisted SDLC &amp; Spec-Driven Engineering
+      </p>
+      <div class="cover-kpis">
+        <div class="cover-kpi"><div class="num">77.5k LOC</div><div class="lbl">260 file TypeScript/TSX</div></div>
+        <div class="cover-kpi"><div class="num">232 Commits</div><div class="lbl">10 PR · Web + Android + iOS</div></div>
+        <div class="cover-kpi"><div class="num">53 / 53 PASS</div><div class="lbl">Unit Test + 0 lỗi Typecheck</div></div>
+        <div class="cover-kpi"><div class="num">47 UML + 30 UI</div><div class="lbl">6 ADRs · 11 AI Skills</div></div>
+      </div>
+      <div style="margin-top:26px; display:flex; justify-content:space-between; align-items:flex-end; font-size:14.5px; color:#e2f1e8;">
+        <div>
+          <strong>Nhóm thực hiện (Lớp 23JIT):</strong> Võ Gia Lượng (23IT153) · Huỳnh Kim Nam (23IT172)<br/>
+          <strong>Giảng viên phụ trách:</strong> ThS. Lê Thành Công
+        </div>
+        <div style="text-align:right;">Đà Nẵng · Tháng 12/2026<br/><code>main @ f6b1e27</code></div>
+      </div>
+      <div class="slide-num">01 / 16</div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Chương 1 · Bài toán &amp; Định vị sản phẩm (CLO1, CLO3)</span>
+        <span class="speaker-pill">Trình bày: Võ Gia Lượng</span>
+      </div>
+      <h2>Giải bài toán học tiếng Nhật bằng Kiến trúc Lai: Deterministic + AI</h2>
+      <div class="grid-2">
+        <div class="card white">
+          <h3>4 nỗi đau của người tự học tiếng Nhật</h3>
+          <ul>
+            <li><strong>Phân mảnh công cụ:</strong> Anki, Mazii, YouTube, ChatGPT rời rạc, không liên thông tiến độ.</li>
+            <li><strong>Phụ thuộc mạng:</strong> Mất kết nối không ôn bài được, hoặc xung đột dữ liệu giữa Web và điện thoại.</li>
+            <li><strong>Thiếu môi trường luyện nói thực chiến:</strong> Khó luyện phỏng vấn IT, Horenso, giao tiếp chuẩn Keigo.</li>
+            <li><strong>Rủi ro chi phí &amp; ảo giác AI:</strong> Gọi LLM bừa bãi dễ sai kiến thức cơ bản và tốn quota.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Định vị sản phẩm (AI-Assisted + AI-Powered)</h3>
+          <ul>
+            <li><strong>Lõi tất định 100% (Không giao cho LLM):</strong> Local-First IndexedDB/AsyncStorage, Sync LWW + Tombstone, Anki SM-2, Quiz Grader, Kuromoji NLP, KanjiCanvas Stroke, RBAC &amp; SePay Webhook.</li>
+            <li><strong>Tầng AI thông minh có kiểm soát:</strong> 3D AI Speaking Interview (Gemini + Whisper + TTS), AI Reading từ từ vựng SRS đến hạn, AI Writing Grader, Flashcard Extractor.</li>
+            <li><strong>Minh bạch kế thừa:</strong> Kế thừa nền tảng đa nền tảng của nhóm; trọng tâm CS2028 là quy trình <em>AI-Assisted End-to-End</em>, Context/Prompt Engineering &amp; kiểm chứng kết quả AI.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-num">02 / 16</div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Chương 1–9 · Quy trình End-to-End Vibecoding có kỷ luật (CLO2)</span>
+        <span class="speaker-pill">Trình bày: Võ Gia Lượng</span>
+      </div>
+      <h2>Ánh xạ 9 Chương CS2028 vào Artifact thực tế trong Repo</h2>
+      <table>
+        <thead>
+          <tr><th>Pha SDLC (Đề cương)</th><th>Cách ứng dụng AI</th><th>Minh chứng trực tiếp trong Repo</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Ch. 2 — Context &amp; Prompt</strong></td><td>Context 4 tầng, Custom Skills, Structured JSON</td><td><code>AGENTS.md</code>, <code>constitution.md</code>, 11 <code>.agents/skills/*</code>, <code>interview.service.ts</code></td></tr>
+          <tr><td><strong>Ch. 3 — Requirements &amp; PRD</strong></td><td>Product Discovery, User Stories, Acceptance Criteria</td><td><code>docs/prd.md</code>, <code>MASTER_PLAN.md</code>, <code>specs/001</code>–<code>005</code></td></tr>
+          <tr><td><strong>Ch. 4 — Product Design</strong></td><td>Design tokens Matcha–Torii, AI Design Review</td><td><code>ui-design-system.md</code>, commits <code>5e44a04</code> &amp; <code>3ea41f6</code> (No AI Slop)</td></tr>
+          <tr><td><strong>Ch. 5 — Architecture &amp; UML</strong></td><td>ADR, Universal Monorepo, PlantUML &amp; DB Schema</td><td>6 ADRs, 47 sơ đồ PlantUML, <code>docs/database/schema.sql</code></td></tr>
+          <tr><td><strong>Ch. 6–7 — Coding &amp; Refactor</strong></td><td>Pair programming theo lát cắt + tối ưu 60fps</td><td>260 file TS/TSX, <code>5ecd575</code> (native driver), <code>AdminPagination.tsx</code></td></tr>
+          <tr><td><strong>Ch. 8–9 — Testing &amp; Docs</strong></td><td>Unit test tất định + sổ bàn giao &amp; hồ sơ CS2028</td><td>53/53 unit test PASS, <code>PROGRESS.md</code>, <code>README.md</code>, <code>docs/cs2028/*</code></td></tr>
+        </tbody>
+      </table>
+      <div class="slide-num">03 / 16</div>
+    </section>
+
+    <!-- SLIDE 4 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Chương 5 · Kiến trúc Hệ thống &amp; Công nghệ Đa nền tảng (CLO3)</span>
+        <span class="speaker-pill nam">Trình bày: Huỳnh Kim Nam</span>
+      </div>
+      <h2>Một codebase TypeScript 6.0.3 cho Web, Android &amp; iOS</h2>
+      <div class="arch-box">+---------------------------------------------------------------------------+
+| Universal Client: Expo ~58 + React Native 0.88 + React 19.3 (mobile/)     |
+| AppShell responsive (DesktopSidebar / FloatingBottomDock) + Thin Adapters |
++------------------------------------+--------------------------------------+
+                                     | Shared Contracts &amp; Core (packages/)
+                                     v HTTPS REST + WebSocket (@fastify/ws)
++---------------------------------------------------------------------------+
+| API Server: Node 24 LTS + TypeScript 6.0.3 + Fastify 5.12.5 (backend/)    |
+| 18 nhóm endpoint /api/* · Zod 4.6.5 · Kysely 0.29.6 · scrypt + JWT RBAC   |
++------------------+--------------------------+-----------------------------+
+                   v                          v                             v
+         PostgreSQL 18.4 (Neon)     Kuromoji + KanjiCanvas     Gemini · Whisper · TTS
+         Sync + Transcript Cache    SM-2 + Quiz Grader         Supadata · OAuth · SePay</div>
+      <div class="grid-3">
+        <div class="card"><h3>Version Lock (ADR 0002)</h3><p>Khóa Node 24.14.1, TS 6.0.3, Fastify 5.12.5, Vitest 5.0.2 tránh AI tự nâng bản gây vỡ build.</p></div>
+        <div class="card"><h3>Thin Platform Adapters</h3><p>Tách <code>.web.tsx</code>/native cho Canvas viết tay, Audio/Mic, Drag-Drop và <code>network-status.ts</code>.</p></div>
+        <div class="card"><h3>Shared Core</h3><p><code>packages/contracts</code> &amp; <code>packages/core</code> dùng chung DTO, SM-2 và grader.</p></div>
+      </div>
+      <div class="slide-num">04 / 16</div>
+    </section>
+
+    <!-- SLIDE 5 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Chương 2.4 · Context Engineering (CLO2)</span>
+        <span class="speaker-pill">Trình bày: Võ Gia Lượng</span>
+      </div>
+      <h2>Kiến trúc Ngữ cảnh 4 tầng chống tràn Context Window</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Tầng 1 — Entrypoint &amp; Bất biến</h3>
+          <p><code>AGENTS.md</code> &amp; <code>CLAUDE.md</code>: quy định stack khóa cứng, lệnh kiểm chứng, quy tắc bảo mật repo public, giữ nguyên <code>LocalFolder</code>/<code>LocalVocabulary</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Tầng 2 — Constitution v2.1.0 &amp; Glossary</h3>
+          <p><code>.specify/memory/constitution.md</code> (6 nguyên tắc bắt buộc) &amp; <code>CONTEXT.md</code> (ngôn ngữ miền thống nhất giữa mọi phiên AI).</p>
+        </div>
+        <div class="card">
+          <h3>Tầng 3 — 11 Custom Agent Skills</h3>
+          <p><code>ui-design</code> (bắt buộc 4 trạng thái UI + a11y), <code>backend-design</code> (7 bước API + transaction/idempotency), 9 skills <code>speckit-*</code> đạt chuẩn <code>agentskills.io</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Tầng 4 — Sổ bàn giao liên phiên</h3>
+          <p><code>PROGRESS.md</code> (964 dòng) &amp; <code>decisions-log.md</code>: ghi file chạm, kết quả chạy thật và TBD để chuyển đổi agent/thành viên không mất ngữ cảnh.</p>
+        </div>
+      </div>
+      <div class="slide-num">05 / 16</div>
+    </section>
+
+    <!-- SLIDE 6 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Chương 2.2–2.6 · Prompt Engineering trong Lõi Sản phẩm (CLO2, CLO3)</span>
+        <span class="speaker-pill">Trình bày: Võ Gia Lượng</span>
+      </div>
+      <h2>Thiết kế Prompt đa tầng cho AI Speaking 3D &amp; AI Study</h2>
+      <div class="grid-2">
+        <div class="card white">
+          <h3>5 kỹ thuật cốt lõi trong <code>interview.service.ts</code></h3>
+          <ul>
+            <li><strong>Persona &amp; Role Locking:</strong> Tách cứng <code>aiRoleLabel</code> vs <code>learnerRoleLabel</code> để AI không tự chấm câu nói của NPC.</li>
+            <li><strong>NO METAGAMING + Negative Few-Shot:</strong> Cấm NPC tự biết dị ứng/triệu chứng ghi trong bối cảnh nếu người học chưa nói ra.</li>
+            <li><strong>STT Homophone Rule #0:</strong> Hiểu đúng Kanji đồng âm bị Whisper chép nhầm (<code>酒定食</code> → <code>鮭定食</code>), không trừ điểm oan.</li>
+            <li><strong>5 Rubric động:</strong> Tự ánh xạ <code>PREP</code>, <code>STAR</code>, <code>HORENSO</code>, <code>SERVICE</code>, <code>MEDICAL</code> + cờ <code>advanceStage</code>.</li>
+            <li><strong>Outcome Card cuối buổi:</strong> Hóa đơn nhà hàng / Đơn thuốc / Biên bản Horenso dựa đúng hội thoại.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Độ tin cậy gọi LLM (<code>gemini-client.ts</code>)</h3>
+          <ul>
+            <li><strong>Structured Output:</strong> Ép <code>responseMimeType: 'application/json'</code>.</li>
+            <li><strong>Lọc Thought Token:</strong> Loại các part <code>thought: true</code> tránh hỏng/cụt JSON.</li>
+            <li><strong>Model Waterfall + Cooldown:</strong> Tự xoay vòng 4 model (<code>gemini-3.8-flash</code> → <code>3.6-flash</code> → <code>3.5-flash-lite</code> → <code>3.1-flash-lite</code>); cooldown 30p (429) / 2p (503).</li>
+            <li><strong>AI Reading gắn SRS:</strong> Bắt buộc lồng 100% tập từ vựng đến hạn vào bài đọc JLPT 180–260 ký tự + cập nhật SM-2 sau khi làm xong.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-num">06 / 16</div>
+    </section>
+
+    <!-- SLIDE 7 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Phân hệ 1 &amp; 2 · Local-First, Two-Way Sync &amp; Offline Auto-Sync (CLO3)</span>
+        <span class="speaker-pill nam">Trình bày: Huỳnh Kim Nam</span>
+      </div>
+      <h2>Học ngoại tuyến bền vững &amp; Đồng bộ an toàn không mất dữ liệu</h2>
+      <div class="grid-2">
+        <div class="card white">
+          <h3>Giao thức LWW + Tombstone (ADR 0001)</h3>
+          <ul>
+            <li>Mọi bảng đồng bộ đều mang <code>updated_at</code> và <code>deleted_at</code>.</li>
+            <li><strong>Push Idempotent:</strong> Server chỉ ghi đè khi bản ghi đến có <code>updated_at</code> mới hơn thực sự.</li>
+            <li><strong>Chống hồi sinh dữ liệu đã xóa:</strong> Xóa mềm đặt <code>deleted_at</code>; thiết bị offline lâu ngày đẩy bản cũ lên sẽ bị <code>skipped</code>.</li>
+            <li><strong>Thuật toán Anki SM-2:</strong> 4 mức <code>Again/Hard/Good/Easy</code>, sàn Ease Factor <code>1.3</code>, phủ 22 unit test tất định.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Nâng cấp mới nhất (PR #9–#10 · 12/2026)</h3>
+          <ul>
+            <li><strong><code>network-status.ts</code> &amp; <code>offline-sync.ts</code>:</strong> Theo dõi trạng thái mạng và tự xả hàng đợi ngay khi có mạng trở lại.</li>
+            <li><strong>Chống chạy chồng (<code>inflightFlush</code>):</strong> Đồng bộ song song 3 luồng: thư viện từ vựng, heartbeat học tập và tiến độ ngữ pháp.</li>
+            <li><strong>Mở rộng học tập:</strong> Màn học Ngữ pháp chuyên sâu <code>grammar/study.tsx</code> (1.897 dòng) + lưu từ vựng vào nhiều thư mục từ tra từ.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-num">07 / 16</div>
+    </section>
+
+    <!-- SLIDE 8 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Phân hệ 4 · YouTube Shadowing &amp; Kanji Handwriting (CLO3, CLO4)</span>
+        <span class="speaker-pill nam">Trình bày: Huỳnh Kim Nam</span>
+      </div>
+      <h2>Pipeline Shadowing Supadata + Neon Cache + Quota 2 Link/Ngày</h2>
+      <div class="grid-3">
+        <div class="card white">
+          <h3>1. Trích xuất &amp; Fallback</h3>
+          <p>Lấy phụ đề tiếng Nhật khớp thời gian từ <strong>Supadata Transcript API</strong> kèm cơ chế fallback, hỗ trợ cả danh mục video tuyển chọn lẫn link YouTube tùy chỉnh.</p>
+        </div>
+        <div class="card white">
+          <h3>2. Cache Neon DB &amp; Quota</h3>
+          <p>Lưu cache cả transcript gốc lẫn bản dịch tiếng Việt vào <code>youtube_transcript_cache</code> trên Neon DB; giới hạn <strong>2 link tùy chỉnh/ngày</strong> cho tài khoản Free ngay tại server + Quota Banner.</p>
+        </div>
+        <div class="card white">
+          <h3>3. Tra từ &amp; Viết tay Kanji</h3>
+          <p>Chạm từng từ trong phụ đề → Kuromoji phân tách mở <code>WordDetailModal</code>; vẽ tay Kanji qua <code>HandwritingModal</code> → <code>POST /api/kanji/recognize</code> trả ứng viên tức thì.</p>
+        </div>
+      </div>
+      <div class="card" style="margin-top:4px;">
+        <p><strong>Giá trị kỹ thuật:</strong> Tránh lỗi YouTube chặn IP máy chủ cloud, triệt tiêu chi phí gọi API lặp lại cho cùng một video và bảo vệ chi phí vận hành thực tế cho sản phẩm.</p>
+      </div>
+      <div class="slide-num">08 / 16</div>
+    </section>
+
+    <!-- SLIDE 9 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Minh chứng CLO2 &amp; CLO3 · Chủ động phát hiện &amp; sửa lỗi AI</span>
+        <span class="speaker-pill">Trình bày: Võ Gia Lượng</span>
+      </div>
+      <h2>Không "copy-paste mù quáng": 6 Case Bắt lỗi AI có mã Commit thật</h2>
+      <table>
+        <thead>
+          <tr><th>Commit</th><th>Lỗi AI / Thiết kế v1 phát hiện</th><th>Cách nhóm phản biện &amp; sửa triệt để</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>eb253cf</code></td><td>Gemini trả <code>thought: true</code> làm cụt/lỗi <code>JSON.parse</code></td><td>Lọc <code>!p.thought</code>, trích khối JSON, thêm waterfall cooldown</td></tr>
+          <tr><td><code>2591d56</code> &amp; <code>3cb5c8c</code></td><td>NPC tự "đọc suy nghĩ" bối cảnh &amp; tự tua thời gian 2 cảnh</td><td>Thêm luật <code>NO METAGAMING</code>, thực đơn cố định, <code>advanceStage</code></td></tr>
+          <tr><td><code>1d55520</code></td><td>Whisper nhầm Kanji đồng âm (<code>鮭</code>/<code>酒</code>) gây trừ điểm oan</td><td>Xây disambiguation 3 lớp (hotwords + post-fix + prompt rule 0)</td></tr>
+          <tr><td><code>5e44a04</code> &amp; <code>3ea41f6</code></td><td>UI bị "AI-slop" (emoji thô, lộ công thức dev, copy thừa)</td><td>Review UI, thay toàn bộ bằng SVG + progressive disclosure</td></tr>
+          <tr><td><code>3924330</code> &amp; <code>171d238</code></td><td>Trừ quota trước khi AI xong; chuyển tab còn rò TTS/mic</td><td>Chỉ trừ quota sau khi xong + lưu <code>user_ai_jobs</code> + teardown 100%</td></tr>
+          <tr><td><code>913daf5</code> &amp; <code>5ecd575</code></td><td>Yoga native vỡ layout; băng chuyền Sushi giật lag</td><td>Fix flex native + chuyển sang <code>Animated.timing</code> native driver 60fps</td></tr>
+        </tbody>
+      </table>
+      <div class="slide-num">09 / 16</div>
+    </section>
+
+    <!-- SLIDE 10 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Phân hệ 3 &amp; 5 · Auth, SePay VietQR &amp; Admin Portal (CLO4)</span>
+        <span class="speaker-pill nam">Trình bày: Huỳnh Kim Nam</span>
+      </div>
+      <h2>Hoàn thiện vòng đời sản phẩm thương mại: OAuth, Thanh toán &amp; CMS</h2>
+      <div class="grid-3">
+        <div class="card white">
+          <h3>Auth &amp; RBAC đa nền tảng</h3>
+          <ul>
+            <li>Băm mật khẩu <code>scrypt</code> + salt 16 byte riêng + <code>timingSafeEqual</code>.</li>
+            <li>Google OAuth cho cả Web redirect &amp; Android deep link.</li>
+            <li>Tách cổng JWT <code>user</code> và <code>admin</code> (<code>admin-guard.ts</code>).</li>
+          </ul>
+        </div>
+        <div class="card white">
+          <h3>SePay VietQR &amp; Xu KS</h3>
+          <ul>
+            <li>Gói <code>Free / Plus / Pro</code> kiểm soát quota trên server.</li>
+            <li>Tạo mã chuyển khoản VietQR bank-only checkout.</li>
+            <li>Webhook <code>/api/hooks/sepay-payment</code> xác thực API key &amp; chống cộng trùng idempotent.</li>
+          </ul>
+        </div>
+        <div class="card white">
+          <h3>Admin Portal &amp; Games</h3>
+          <ul>
+            <li>CMS trực tiếp: Bài học (PDF 24MB), Flashcard, Ngữ pháp, Shadowing, Đơn hàng.</li>
+            <li><code>AdminPagination.tsx</code> chuẩn hóa 5 tab + <code>admin_audit_logs</code>.</li>
+            <li>KotobaWeb WebSocket + Anti-AFK 4 lớp.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-num">10 / 16</div>
+    </section>
+
+    <!-- SLIDE 11 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Chương 8 · Kiểm thử &amp; Kiểm chứng thực chạy (CLO3)</span>
+        <span class="speaker-pill">Trình bày: Võ Gia Lượng</span>
+      </div>
+      <h2>Kết quả Kiểm chứng trên nhánh <code>main @ f6b1e27</code></h2>
+      <div class="grid-4">
+        <div class="kpi"><div class="num" style="color:#15803d;">0 Lỗi</div><div class="lbl">Backend Typecheck (90 files)</div></div>
+        <div class="kpi"><div class="num" style="color:#15803d;">0 Lỗi</div><div class="lbl">Mobile Typecheck (140 files)</div></div>
+        <div class="kpi"><div class="num" style="color:#15803d;">53 / 53</div><div class="lbl">Unit Tests PASS (1.06s)</div></div>
+        <div class="kpi"><div class="num">12 / 12</div><div class="lbl">Kịch bản System/UAT PASS</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card white">
+          <h3>8 bộ Unit Test tất định (Vitest 5.0.2)</h3>
+          <ul>
+            <li><code>srs.service.test.ts</code> (22) · <code>quiz.service.test.ts</code> (8)</li>
+            <li><code>tts.service.test.ts</code> (7) · <code>sync.service.test.ts</code> (5)</li>
+            <li><code>errors.test.ts</code> (3) · <code>kanji-recognizer</code> (3)</li>
+            <li><code>tokenizer.service</code> (3) · <code>content-validators</code> (2)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Kiểm thử E2E &amp; Thực địa</h3>
+          <ul>
+            <li>API E2E xác nhận trọn chu trình Push → Pull → Quiz 201 / FK 400 → Tombstone → Chống hồi sinh.</li>
+            <li>Quét tĩnh mã nguồn: <strong>0 API key / DB URL hardcode</strong>.</li>
+            <li>30 ảnh chụp màn hình thực tế lưu tại <code>BaoCao/images/screens/</code>.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-num">11 / 16</div>
+    </section>
+
+    <!-- SLIDE 12 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">CLO1 &amp; CLO3 · Responsible AI &amp; Tự phản biện Nợ kỹ thuật</span>
+        <span class="speaker-pill">Trình bày: Võ Gia Lượng</span>
+      </div>
+      <h2>Kiểm toán trung thực: Responsible AI &amp; Sổ đăng ký Rủi ro (Risk Register)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Nguyên tắc Responsible AI đã áp dụng</h3>
+          <ul>
+            <li><strong>Giảm Hallucination:</strong> Tách lõi tất định; JSON guardrails + anti-metagaming.</li>
+            <li><strong>Privacy-first:</strong> Ưu tiên Local Faster-Whisper cho giọng nói; giải phóng mic ngay khi thoát; secret chỉ ở server.</li>
+            <li><strong>Fair Use &amp; Chống lạm dụng:</strong> Server quota + cache Neon DB + chỉ trừ lượt khi AI xong + Anti-AFK 4 lớp.</li>
+          </ul>
+        </div>
+        <div class="card warn">
+          <h3>6 Nợ kỹ thuật nhóm tự phát hiện (Sprint kế tiếp)</h3>
+          <ul>
+            <li><span class="tag p0">P0</span> <strong>JWT_SECRET fallback:</strong> Cần bắt buộc qua Zod <code>env.ts</code> &amp; <code>render.yaml</code> ở production.</li>
+            <li><span class="tag p1">P1</span> <strong>Test Coverage &amp; Guard:</strong> Khôi phục <code>database-safety.test.ts</code>; thêm test Auth/SePay/Quota/Mobile.</li>
+            <li><span class="tag p1">P1</span> <strong>Layered &amp; Schema Drift:</strong> Tách repo Kysely cho 12 service dùng raw SQL; gộp 9 bảng runtime vào <code>schema.sql</code>; xóa <code>kanji.routes.ts</code> thừa.</li>
+            <li><span class="tag p2">P2</span> <strong>God Files &amp; ESLint:</strong> Tách file UI &gt;2.000 dòng &amp; cài ESLint/CI thật.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="slide-num">12 / 16</div>
+    </section>
+
+    <!-- SLIDE 13 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Chương 9 &amp; 10 · Triển khai Thực tế (CLO4)</span>
+        <span class="speaker-pill nam">Trình bày: Huỳnh Kim Nam</span>
+      </div>
+      <h2>Hạ tầng Triển khai Production Đa nền tảng</h2>
+      <div class="grid-4">
+        <div class="card white">
+          <h3>Web Client</h3>
+          <p><strong>Vercel</strong><br/>Expo static web export (<code>mobile/vercel.json</code>) có SPA rewrite sạch.</p>
+        </div>
+        <div class="card white">
+          <h3>Android App</h3>
+          <p><strong>Expo EAS Build</strong><br/>Đóng gói APK (<code>com.kanjismart.app</code>), đủ Icon, Splash &amp; Google OAuth Intent.</p>
+        </div>
+        <div class="card white">
+          <h3>Backend API &amp; WS</h3>
+          <p><strong>Render (Singapore)</strong><br/><code>render.yaml</code>, Node 24.14.1, tự động cài Python venv + health check <code>/health</code>.</p>
+        </div>
+        <div class="card white">
+          <h3>Database Cloud</h3>
+          <p><strong>Neon PostgreSQL 18</strong><br/><code>neon.ts</code> hỗ trợ branch TTL 7 ngày, lưu dữ liệu học &amp; cache transcript.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Trạng thái sẵn sàng bàn giao</h3>
+        <p>Đầy đủ tài liệu hướng dẫn dựng môi trường trên Windows/PowerShell trong <code>README.md</code>, <code>docs/setup-guide-for-teammate.md</code>, script seed idempotent (<code>seed-admin.ts</code>, <code>seed-demo-tiers.ts</code>) và bộ hồ sơ môn học tại <code>docs/cs2028/</code>.</p>
+      </div>
+      <div class="slide-num">13 / 16</div>
+    </section>
+
+    <!-- SLIDE 14 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">Chương 10 · Live System Validation (CLO4)</span>
+        <span class="speaker-pill both">Trình bày: Cả 2 thành viên (5 phút)</span>
+      </div>
+      <h2>Kịch bản Live Demo End-to-End (5 phút trực tiếp)</h2>
+      <div class="grid-2">
+        <div class="card white">
+          <h3>Phần 1 — Huỳnh Kim Nam (2 phút 30)</h3>
+          <ol style="padding-left:18px; display:flex; flex-direction:column; gap:8px;">
+            <li><strong>OAuth + Tra từ + Viết tay Kanji:</strong> Đăng nhập Google, vẽ tay chữ <code>木</code>, lưu từ vào nhiều thư mục.</li>
+            <li><strong>Offline Auto-Sync:</strong> Tắt mạng học Flashcard SM-2 → bật lại mạng thấy <code>offline-sync.ts</code> tự đồng bộ.</li>
+            <li><strong>YouTube Shadowing &amp; Billing:</strong> Dán link YouTube (Supadata + Neon cache + quota banner 2/ngày), xem mã VietQR SePay &amp; Admin Pagination.</li>
+          </ol>
+        </div>
+        <div class="card white">
+          <h3>Phần 2 — Võ Gia Lượng (2 phút 30)</h3>
+          <ol style="padding-left:18px; display:flex; flex-direction:column; gap:8px;">
+            <li><strong>AI Speaking 3D Roleplay:</strong> Tương tác 1 lượt nói/gõ tiếng Nhật → chấm điểm 5 tiêu chí + khung rubric + phát hiện filler.</li>
+            <li><strong>Kiểm chứng Teardown:</strong> Chuyển tab giữa lúc AI nói TTS → tắt 100% âm thanh &amp; mic.</li>
+            <li><strong>AI Reading SRS + Terminal Test:</strong> Sinh bài đọc lồng từ SRS &amp; chạy trực tiếp <code>npm test --prefix backend</code> (53/53 PASS).</li>
+          </ol>
+        </div>
+      </div>
+      <div class="slide-num">14 / 16</div>
+    </section>
+
+    <!-- SLIDE 15 -->
+    <section class="slide">
+      <div class="top-bar">
+        <span class="eyebrow">CLO4 · Teamwork Coordination &amp; Contribution</span>
+        <span class="speaker-pill nam">Trình bày: Huỳnh Kim Nam</span>
+      </div>
+      <h2>Phân công công việc, Git PR #1–#10 &amp; Bài học Vibecoding</h2>
+      <table>
+        <thead>
+          <tr><th>Thành viên</th><th>Thống kê Git (<code>main</code>)</th><th>Phạm vi sở hữu chính</th><th>Đóng góp</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Võ Gia Lượng</strong><br/><code>23IT153</code></td>
+            <td>200 atomic commits<br/><code>+132.989 / -28.032</code></td>
+            <td>Kiến trúc lõi, Context/Spec Kit, SM-2/Sync, 3D AI Speaking, AI Suite, Games WS, Admin CMS, Unit Tests, Tài liệu CS2028</td>
+            <td><strong>55%</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Huỳnh Kim Nam</strong><br/><code>23IT172</code></td>
+            <td>32 batched commits &amp; PR #1–#10<br/><code>+23.711 / -25.783</code></td>
+            <td>Quản trị repo/PR, Deploy Render/Vercel/Neon/EAS APK, Google OAuth, SePay VietQR, Shadowing Supadata/Cache/Quota, Offline Sync, Grammar Study, Admin Pagination</td>
+            <td><strong>45%</strong></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="card">
+        <h3>3 bài học đắt giá sau môn CS2028</h3>
+        <p><strong>(1)</strong> Context Engineering quyết định 80% chất lượng code AI sinh ra · <strong>(2)</strong> Phải đặt giới hạn kích thước file &amp; test gate sớm để tránh God Files và Layered Drift · <strong>(3)</strong> Luôn tách thuật toán tất định khỏi LLM và kiểm chứng bằng chạy thật.</p>
+      </div>
+      <div class="slide-num">15 / 16</div>
+    </section>
+
+    <!-- SLIDE 16 -->
+    <section class="slide cover">
+      <div style="font-size:13px; font-weight:700; letter-spacing:0.12em; color:#a7f3d0; text-transform:uppercase;">
+        Cảm ơn Hội đồng &amp; Giảng viên ThS. Lê Thành Công
+      </div>
+      <h1>Tổng kết &amp; Phiên hỏi đáp (Q&amp;A)</h1>
+      <p style="font-size:18px; color:#e6f4ec; max-width:840px; margin-top:6px;">
+        Kanji Nest / KanjiSmart đã hoàn thiện trọn vẹn quy trình <strong>AI Product Development: End to End</strong> — sẵn sàng mở rộng bảo mật P0, nâng độ phủ automated test &amp; phát hành chính thức.
+      </p>
+      <div class="cover-kpis" style="grid-template-columns: repeat(3, 1fr);">
+        <div class="cover-kpi"><div class="num">Báo cáo CS2028</div><div class="lbl"><code>BaoCao_ChuyenDe4_CS2028_KanjiNest.docx</code></div></div>
+        <div class="cover-kpi"><div class="num">Minh chứng AI</div><div class="lbl"><code>docs/cs2028/AI_USAGE_AND_PROMPT_LOG.md</code></div></div>
+        <div class="cover-kpi"><div class="num">Kiểm chứng &amp; Rủi ro</div><div class="lbl"><code>docs/cs2028/VERIFICATION_SECURITY...md</code></div></div>
+      </div>
+      <div style="margin-top:28px; font-size:15px; color:#d6ebe0;">
+        <strong>Kính mời Quý Thầy/Cô đặt câu hỏi phản biện!</strong>
+      </div>
+      <div class="slide-num">16 / 16</div>
+    </section>
+
+    <div class="progress-track"><div class="progress-fill" id="progress"></div></div>
+  </div>
+
+  <div class="controls">
+    <div>Phím tắt: <strong>← / →</strong> chuyển slide · <strong>Space</strong> trang kế · <strong>F</strong> toàn màn hình · <strong>Ctrl+P</strong> xuất PDF</div>
+    <div class="btn-group">
+      <button id="prevBtn">← Trước</button>
+      <button id="nextBtn" class="primary">Tiếp theo →</button>
+      <button id="printBtn">Xuất PDF</button>
+    </div>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const progress = document.getElementById('progress');
+    let idx = 0;
+
+    function show(n) {
+      idx = Math.max(0, Math.min(slides.length - 1, n));
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      progress.style.width = `${((idx + 1) / slides.length) * 100}%`;
+    }
+
+    document.getElementById('prevBtn').addEventListener('click', () => show(idx - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => show(idx + 1));
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(idx + 1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(idx - 1); }
+      else if (e.key === 'Home') { show(0); }
+      else if (e.key === 'End') { show(slides.length - 1); }
+      else if (e.key.toLowerCase() === 'f') {
+        if (!document.fullscreenElement) document.getElementById('deck').requestFullscreen?.();
+        else document.exitFullscreen?.();
+      }
+    });
+    show(0);
+  </script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Master Plan: Kanji Nest Universal Japanese Learning Platform
 
-**Created**: 2026-11-23 | **Status**: Active / Delivered | **Constitution**: [Kanji Nest Constitution v2.1.0](.specify/memory/constitution.md)
+**Created**: 2026-11-23 | **Last Verified**: 2026-12-11 (`f6b1e27`, PR #10) | **Status**: Active / Delivered | **Constitution**: [Kanji Nest Constitution v2.1.0](.specify/memory/constitution.md)
 
 ## 1. Executive Summary & Product Vision
 
@@ -96,14 +96,19 @@ All implementation and delivery work adheres to [Kanji Nest Constitution v2.1.0]
 ### Automated Verification Commands
 
 ```powershell
-# Backend typecheck, unit, integration, and architecture guard tests
+# Backend typecheck, build, and Vitest unit suite (53/53 PASS on f6b1e27)
 npm run typecheck --prefix backend
+npm run build --prefix backend
 npm test --prefix backend
 
-# Mobile/Web client typecheck and build
+# Mobile/Web Expo client typecheck (0 errors on f6b1e27) and Android APK build
 npm run typecheck --prefix mobile
-npm run build --prefix mobile
+npm run build:apk --prefix mobile
 ```
+
+### CS2028 Governance & Audit Package
+
+- Full CS2028 report, AI prompt iteration evidence, verification/security risk register, team contribution log, and defense slides live in [`docs/cs2028/`](docs/cs2028/FINAL_REPORT_CS2028.md).
 
 ### Deployment Topology
 

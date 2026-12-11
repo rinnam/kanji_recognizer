@@ -25,7 +25,7 @@
 ## Core Capabilities
 
 - **Cross-Platform Universal Workspace (`Web` + `Android` + `iOS`)**: Single Expo / React Native universal application (`mobile/`) sharing UI, themes, and study logic with deterministic core packages (`packages/contracts/`, `packages/core/`).
-- **Local-First Study & Two-Way Smart Sync**: Vocabulary folders (`LocalFolder`) and cards (`LocalVocabulary`) operate offline and reconcile cleanly with PostgreSQL using `updated_at` Last-Write-Wins (LWW) and `deleted_at` tombstones.
+- **Local-First Study & Two-Way Smart Sync**: Vocabulary folders (`LocalFolder`) and cards (`LocalVocabulary`) operate offline and reconcile cleanly with PostgreSQL using `updated_at` Last-Write-Wins (LWW) and `deleted_at` tombstones, reinforced by automatic reconnect flushing (`mobile/src/features/sync/offline-sync.ts`, `mobile/src/utils/network-status.ts`) for pending library edits, study heartbeats, and grammar progress.
 - **Learning Hub & Active Study Tracker**: 3-step onboarding, personalized Home dashboard with Shiba mascot, active study heartbeat timer, 52-week activity heatmap + streaks, and 5-question Daily Challenge.
 - **Dictionary & Curated JLPT Lessons**: Japanese/kana/romaji/Vietnamese search with Kuromoji morphological tokenization (`tokenizer.service.ts`), kanji stroke/radical details, and JLPT `N5`–`N1` lessons with downloadable materials and one-click save-to-flashcards.
 - **SM-2 Spaced Repetition & Quiz Engine**: Anki-style SM-2 flashcard sessions (`Again`, `Hard`, `Good`, `Easy`), AI flashcard extraction from text/images, and typing/multiple-choice quizzes.
@@ -190,6 +190,7 @@ Copy `backend/.env.example` to `backend/.env` and supply values for your environ
 | `LOG_LEVEL` | No | Pino log level (default: `info`) |
 | `DATABASE_URL` | **Yes** | PostgreSQL 18.4 / Neon connection string |
 | `LOCAL_OWNER_ID` | **Yes** | Default UUID for single-owner fallback compatibility |
+| `JWT_SECRET` | **Recommended (Required in Production)** | Secret key for signing/verifying HS256 JWT tokens (`auth.service.ts`); always set a strong random value in production environments |
 | `GEMINI_API_KEY` | Optional | Enables AI speaking, reading, writing, and card extraction |
 | `SUPADATA_API_KEY` | Optional | Enables Supadata YouTube transcript retrieval |
 | `GOOGLE_CLIENT_ID` | Optional | Enables Google OAuth login verification |
@@ -241,15 +242,17 @@ For native Android/iOS development builds, use Expo Go or EAS development client
 ## Testing & Quality Verification
 
 ```powershell
-# Backend static checks & Vitest suites (unit, integration, architecture guard)
+# Backend static checks, build & Vitest unit suite
 npm run typecheck --prefix backend
-npm run lint --prefix backend
+npm run build --prefix backend
 npm test --prefix backend
 
-# Client static checks, build & tests
+# Universal Client (Expo) static typecheck & Android APK preview build
 npm run typecheck --prefix mobile
-npm run build --prefix mobile
+npm run build:apk --prefix mobile
 ```
+
+> **Verification snapshot (`f6b1e27`, 2026-12-11):** `backend` typecheck PASS (0 errors), `backend` Vitest unit suite PASS (**8 files / 53 tests**), `mobile` typecheck PASS (0 errors). See full verification matrix and technical risk register in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
 
 ---
 
@@ -277,6 +280,18 @@ npm run build --prefix mobile
 | **Spec 005** | Membership Tiers, KS Coins, Bank-Only SePay VietQR & Admin Portal | [specs/005-membership-billing-admin/spec.md](specs/005-membership-billing-admin/spec.md) |
 
 Each feature directory (`001`–`005`) contains its full Spec Kit suite: `spec.md`, `plan.md`, `tasks.md`, `data-model.md`, `contracts/`, `checklists/requirements.md`, `research.md`, `quickstart.md`, and `evidence/implementation-status.md`.
+
+---
+
+## CS2028 Course Deliverables Index (Chuyên đề 4 — AI Product Development)
+
+| Deliverable | Coverage | Link |
+| --- | --- | --- |
+| **Final Project Report (Markdown)** | Full End-to-End CS2028 Report (Chapters 1–6 / Syllabus Ch. 1–9) | [docs/cs2028/FINAL_REPORT_CS2028.md](docs/cs2028/FINAL_REPORT_CS2028.md) |
+| **AI Usage & Prompt Engineering Log** | CLO2 & CLO3 evidence: Context Engineering + 10 real Prompt/Bug Iterations | [docs/cs2028/AI_USAGE_AND_PROMPT_LOG.md](docs/cs2028/AI_USAGE_AND_PROMPT_LOG.md) |
+| **Verification, Security & Responsible AI** | CLO1 & CLO3: Test matrix, Hallucination mitigation, Technical Debt & Security Audit | [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md) |
+| **Team Contribution & Coordination Log** | CLO4: Git history breakdown (232 commits, PR #1–#10) & feature ownership | [docs/cs2028/TEAM_CONTRIBUTION_LOG.md](docs/cs2028/TEAM_CONTRIBUTION_LOG.md) |
+| **Presentation Slides & Defense Playbook** | CLO4: 16-slide outline, 5-min Demo script, 12 Q&A + interactive HTML deck | [docs/cs2028/PRESENTATION_SLIDES_AND_DEFENSE.md](docs/cs2028/PRESENTATION_SLIDES_AND_DEFENSE.md) · [slides.html](docs/cs2028/slides.html) |
 
 ---
 
