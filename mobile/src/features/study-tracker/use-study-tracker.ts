@@ -148,6 +148,118 @@ export function computeStreaks(logs: Record<string, DailyStudyRecord>, todayKey:
 
 // ── Strictly Per-User Study Timer & 4-Layer Anti-AFK Store ──
 const logsByUser = new Map<string, Record<string, DailyStudyRecord>>();
+const PENDING_HEARTBEATS_KEY_PREFIX = 'kanji_smart_pending_heartbeats_v1';
+
+interface PendingHeartbeatItem {
+  dateKey: string;
+  route: string;
+  elapsedSeconds: number;
+  meaningfulActions: number;
+  goalSeconds: number;
+}
+
+async function queuePendingHeartbeat(uid: string, item: PendingHeartbeatItem): Promise<void> {
+  if (!uid || uid === 'guest' || item.elapsedSeconds <= 0) return;
+  const key = `${PENDING_HEARTBEATS_KEY_PREFIX}:${uid}`;
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    const list: PendingHeartbeatItem[] = raw ? (JSON.parse(raw) as PendingHeartbeatItem[]) : [];
+    const idx = list.findIndex((x) => x.dateKey === item.dateKey && x.route === item.route);
+    if (idx >= 0) {
+      const prev = list[idx]!;
+      list[idx] = {
+        ...prev,
+        elapsedSeconds: prev.elapsedSeconds + item.elapsedSeconds,
+        meaningfulActions: prev.meaningfulActions + item.meaningfulActions,
+        goalSeconds: item.goalSeconds,
+      };
+    } else {
+      list.push(item);
+    }
+    await AsyncStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function flushPendingStudyHeartbeats(): Promise<boolean> {
+  const uid = activeUserId;
+  const token = activeToken;
+  if (!uid || uid === 'guest' || !token) return false;
+  const key = `${PENDING_HEARTBEATS_KEY_PREFIX}:${uid}`;
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    if (!raw) return true;
+    const list = JSON.parse(raw) as PendingHeartbeatItem[];
+    if (!Array.isArray(list) || list.length === 0) {
+      await AsyncStorage.removeItem(key).catch(() => undefined);
+      return true;
+    }
+
+    const remaining: PendingHeartbeatItem[] = [];
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i]!;
+      try {
+        const res = await fetch(`${apiBase()}/study/heartbeat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            sessionId: TAB_SESSION_ID,
+            route: item.route,
+            dateKey: item.dateKey,
+            elapsedSeconds: item.elapsedSeconds,
+            meaningfulActions: item.meaningfulActions,
+            goalSeconds: item.goalSeconds,
+            dailyChallengeActive: false,
+          }),
+        });
+        if (!res.ok) {
+          remaining.push(...list.slice(i));
+          break;
+        }
+        const data = (await res.json()) as {
+          totalSecondsToday?: number;
+          dailyGoalEligible?: boolean;
+        };
+        if (typeof data.totalSecondsToday === 'number' && uid === activeUserId) {
+          const userMap = logsByUser.get(uid) ?? {};
+          const nextMap: Record<string, DailyStudyRecord> = {
+            ...userMap,
+            [item.dateKey]: {
+              date: item.dateKey,
+              seconds: data.totalSecondsToday,
+              goalSeconds: item.goalSeconds,
+            },
+          };
+          logsByUser.set(uid, nextMap);
+          void AsyncStorage.setItem(
+            `${STUDY_LOGS_KEY_PREFIX}:${uid}`,
+            JSON.stringify(nextMap),
+          ).catch(() => undefined);
+          notifyListeners();
+        }
+        if (data.dailyGoalEligible) {
+          void refreshMembership(true);
+        }
+      } catch {
+        remaining.push(...list.slice(i));
+        break;
+      }
+    }
+
+    if (remaining.length === 0) {
+      await AsyncStorage.removeItem(key).catch(() => undefined);
+      return true;
+    }
+    await AsyncStorage.setItem(key, JSON.stringify(remaining)).catch(() => undefined);
+    return false;
+  } catch {
+    return false;
+  }
+}
 const hydratedUsers = new Set<string>();
 const hydratingPromises = new Map<string, Promise<void>>();
 let activeUserId = 'guest';
@@ -295,7 +407,16 @@ async function sendStudyHeartbeat(params: {
         dailyChallengeActive: params.challengeActive,
       }),
     });
-    if (!res.ok) return;
+    if (!res.ok) {
+      await queuePendingHeartbeat(params.uid, {
+        dateKey,
+        route: params.route,
+        elapsedSeconds: params.elapsedSeconds,
+        meaningfulActions: params.meaningfulActions,
+        goalSeconds: params.goalSeconds,
+      });
+      return;
+    }
     const data = (await res.json()) as {
       acceptedSeconds?: number;
       totalSecondsToday?: number;
@@ -323,7 +444,14 @@ async function sendStudyHeartbeat(params: {
       void refreshMembership(true);
     }
   } catch {
-    // offline fallback: local storage still retains optimistic count
+    // offline fallback: queue heartbeat to sync when back online
+    await queuePendingHeartbeat(params.uid, {
+      dateKey,
+      route: params.route,
+      elapsedSeconds: params.elapsedSeconds,
+      meaningfulActions: params.meaningfulActions,
+      goalSeconds: params.goalSeconds,
+    });
   }
 }
 

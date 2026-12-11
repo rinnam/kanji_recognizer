@@ -29,6 +29,7 @@ import {
   markStudyInteraction,
   useGlobalStudyTimer,
 } from '../src/features/study-tracker/use-study-tracker';
+import { initOfflineAutoSync } from '../src/features/sync/offline-sync';
 import { stopSpeakingJapanese } from '../src/utils/speak-japanese';
 
 const LEARNER_NAV_THEME = {
@@ -118,6 +119,7 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
+    const unsubSync = initOfflineAutoSync();
     const unsubLearner = subscribeAuthSession((s) =>
       setLearnerSession((prev) => (isSameSession(prev, s) ? prev : s)),
     );
@@ -125,6 +127,7 @@ export default function RootLayout() {
       setAdminSession((prev) => (isSameSession(prev, s) ? prev : s)),
     );
     return () => {
+      unsubSync();
       unsubLearner();
       unsubAdmin();
     };

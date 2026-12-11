@@ -21,6 +21,7 @@ import { getUserScopedKey, readAuthSession } from '../../src/features/auth/auth-
 import { recordMeaningfulStudyAction } from '../../src/features/study-tracker/use-study-tracker';
 import { speakJapanese } from '../../src/utils/speak-japanese';
 import { useIsMobilePhone } from '../../src/utils/device';
+import { useIsOnline } from '../../src/utils/network-status';
 
 interface SimpleFolder {
   id: string;
@@ -71,6 +72,7 @@ const TABS = [
 
 export default function LookupScreen() {
   const isPhone = useIsMobilePhone();
+  const { isOnline } = useIsOnline();
   const router = useRouter();
   const params = useLocalSearchParams<{ q?: string; kind?: string }>();
   const [query, setQuery] = useState(params.q ?? '');
@@ -415,22 +417,38 @@ export default function LookupScreen() {
         showBack={false}
       />
 
-      <View style={styles.searchCard}>
+      <View style={[styles.searchCard, !isOnline && styles.offlineCardDim]}>
+        {!isOnline ? (
+          <Text style={styles.offlineHintText}>
+            Đang ngoại tuyến — Tra cứu từ điển &amp; nhận diện chữ viết tay cần kết nối mạng.
+          </Text>
+        ) : null}
         <View style={styles.searchRow}>
           <TextInput
             value={query}
             onChangeText={setQuery}
-            onSubmitEditing={() => void runSearch(query)}
-            placeholder="Nhập Kanji, Kana, Romaji hoặc tiếng Anh/Việt..."
+            onSubmitEditing={() => {
+              if (isOnline) void runSearch(query);
+            }}
+            editable={isOnline}
+            placeholder={
+              isOnline
+                ? 'Nhập Kanji, Kana, Romaji hoặc tiếng Anh/Việt...'
+                : 'Cần kết nối mạng để tra từ...'
+            }
             placeholderTextColor={nihongoTheme.colors.textMuted}
             style={styles.input}
           />
-          {query.length > 0 ? (
+          {query.length > 0 && isOnline ? (
             <Pressable style={styles.clearBtn} onPress={() => setQuery('')}>
               <Text style={styles.clearText}>✕</Text>
             </Pressable>
           ) : null}
-          <Pressable style={styles.handwritingBtn} onPress={() => setHandwritingOpen(true)}>
+          <Pressable
+            style={[styles.handwritingBtn, !isOnline && styles.btnDisabled]}
+            disabled={!isOnline}
+            onPress={() => setHandwritingOpen(true)}
+          >
             <Text style={styles.handwritingText}>Viết tay</Text>
           </Pressable>
         </View>
@@ -479,11 +497,11 @@ export default function LookupScreen() {
           <Text style={styles.emptyDesc}>Đang tra cứu từ điển...</Text>
         </View>
       ) : !query.trim() ? (
-        <View style={styles.emptyCard}>
+        <View style={[styles.emptyCard, !isOnline && styles.offlineCardDim]}>
           <View style={styles.historyHeader}>
             <Text style={styles.emptyTitle}>Lịch sử tra cứu</Text>
             {history.length > 0 ? (
-              <Pressable onPress={clearHistory}>
+              <Pressable disabled={!isOnline} onPress={clearHistory}>
                 <Text style={styles.clearHistoryText}>Xóa tất cả</Text>
               </Pressable>
             ) : null}
@@ -495,7 +513,12 @@ export default function LookupScreen() {
           ) : (
             <View style={styles.historyWrap}>
               {history.map((term) => (
-                <Pressable key={term} style={styles.historyChip} onPress={() => setQuery(term)}>
+                <Pressable
+                  key={term}
+                  disabled={!isOnline}
+                  style={styles.historyChip}
+                  onPress={() => setQuery(term)}
+                >
                   <Text style={styles.historyChipText}>{term}</Text>
                 </Pressable>
               ))}
@@ -551,7 +574,11 @@ export default function LookupScreen() {
                     >
                       <Text style={styles.iconActionText}>Nghe phát âm</Text>
                     </Pressable>
-                    <Pressable style={styles.saveActionBtn} onPress={() => void openSaveModal(item)}>
+                    <Pressable
+                      style={[styles.saveActionBtn, !isOnline && styles.btnDisabled]}
+                      disabled={!isOnline}
+                      onPress={() => void openSaveModal(item)}
+                    >
                       <Text style={styles.saveActionText}>
                         {item.source === 'library' ? '+ Lưu thêm bộ' : '+ Lưu Flashcard'}
                       </Text>
@@ -772,6 +799,18 @@ export default function LookupScreen() {
 }
 
 const styles = StyleSheet.create({
+  offlineCardDim: {
+    opacity: 0.55,
+  },
+  offlineHintText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: nihongoTheme.colors.warningText,
+    backgroundColor: nihongoTheme.colors.warningBg,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
   searchCard: {
     backgroundColor: nihongoTheme.colors.surface,
     borderRadius: nihongoTheme.radius.card,

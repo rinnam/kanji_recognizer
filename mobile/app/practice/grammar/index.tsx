@@ -29,6 +29,7 @@ import {
 } from '../../../src/components/AppIcons';
 import { nihongoTheme } from '../../../src/theme/nihongo-theme';
 import {
+  fetchAndMergeGrammarProgress,
   fetchPublicGrammarCatalog,
   getCachedGrammarCatalogSync,
   GRAMMAR_CATEGORIES,
@@ -47,7 +48,7 @@ import { speakJapanese } from '../../../src/utils/speak-japanese';
 
 type GrammarTab = 'library' | 'star' | 'blitz';
 type ProgressMark = 'new' | 'learning' | 'mastered';
-type ProgressFilter = 'all' | ProgressMark;
+type ProgressFilter = 'all' | 'unmastered' | 'mastered';
 
 const PROGRESS_KEY = 'kanji_smart_grammar_progress_v1';
 const BLITZ_BEST_KEY = 'kanji_smart_grammar_blitz_best_v1';
@@ -218,7 +219,10 @@ export default function GrammarPracticeScreen() {
     readInitialGrammarProgressSync(),
   );
   const [visibleCount, setVisibleCount] = useState(18);
-  const activeFilterCount = (categoryFilter !== 'all' ? 1 : 0) + (progressFilter !== 'all' ? 1 : 0);
+  const activeFilterCount =
+    (levelFilter !== 'ALL' ? 1 : 0) +
+    (categoryFilter !== 'all' ? 1 : 0) +
+    (progressFilter !== 'all' ? 1 : 0);
 
   // Tab 2: Star Sentence Builder + 25s reflex timer
   const [starRoundSize, setStarRoundSize] = useState<5 | 10 | 15>(5);
@@ -318,6 +322,12 @@ export default function GrammarPracticeScreen() {
             setBlitzBest((prev) => (prev === n ? prev : n));
           }
         }
+        const mergedProg = await fetchAndMergeGrammarProgress();
+        if (active && mergedProg) {
+          const progKeyMerged = await getUserScopedKey(PROGRESS_KEY);
+          cachedGrammarProgressByKey.set(progKeyMerged, mergedProg);
+          setProgressMap(mergedProg);
+        }
       },
     );
     return () => {
@@ -357,8 +367,9 @@ export default function GrammarPracticeScreen() {
     return grammarPoints.filter((g) => {
       if (levelFilter !== 'ALL' && g.level !== levelFilter) return false;
       if (categoryFilter !== 'all' && g.category !== categoryFilter) return false;
-      const mark = progressMap[g.id] ?? 'new';
-      if (progressFilter !== 'all' && mark !== progressFilter) return false;
+      const isMastered = progressMap[g.id] === 'mastered';
+      if (progressFilter === 'mastered' && !isMastered) return false;
+      if (progressFilter === 'unmastered' && isMastered) return false;
       if (!q) return true;
       return (
         g.pattern.toLowerCase().includes(q) ||
@@ -950,61 +961,6 @@ export default function GrammarPracticeScreen() {
         onBack={() => router.replace('/practice')}
       />
 
-      {/* Mode Tabs — Single Compact Segmented Row */}
-      <View style={styles.tabsRow}>
-        {(
-          [
-            ['library', 'Kho mẫu'],
-            ['star', 'Xếp câu ★'],
-            ['blitz', 'Blitz 60s'],
-          ] as const
-        ).map(([key, label]) => (
-          <Pressable
-            key={key}
-            style={[styles.tabPill, activeTab === key && styles.tabPillActive]}
-            onPress={() => {
-              recordMeaningfulStudyAction(`grammar_tab_${key}`);
-              setActiveTab(key);
-            }}
-          >
-            {key === 'star' ? (
-              <StarPuzzleIcon size={14} color={activeTab === key ? '#FFFFFF' : nihongoTheme.colors.warning} />
-            ) : key === 'blitz' ? (
-              <LightningBoltIcon size={14} color={activeTab === key ? '#FFFFFF' : nihongoTheme.colors.indigo} />
-            ) : null}
-            <Text style={[styles.tabText, activeTab === key && styles.tabTextActive]} numberOfLines={1}>
-              {label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {/* Level Filter Strip — Single Horizontal Scroll Row */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.levelScroll}
-        contentContainerStyle={styles.levelRow}
-      >
-        {LEVELS.map((lv) => {
-          const active = levelFilter === lv;
-          return (
-            <Pressable
-              key={lv}
-              style={[styles.lvChip, active && styles.lvChipActive]}
-              onPress={() => {
-                setLevelFilter(lv);
-                if (activeTab === 'star') startStarRound(lv);
-              }}
-            >
-              <Text style={[styles.lvText, active && styles.lvTextActive]}>
-                {lv === 'ALL' ? `Tất cả (${levelCounts.ALL})` : `${lv} (${levelCounts[lv]})`}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
       {loadingCatalog && grammarPoints.length === 0 ? (
         <View style={styles.card}>
           <ActivityIndicator color={nihongoTheme.colors.accent} />
@@ -1031,8 +987,8 @@ export default function GrammarPracticeScreen() {
                   <View style={[styles.libProgressFill, { width: `${filterProgressPct}%` }]} />
                 </View>
               </View>
-              <Pressable style={styles.quickGameBtn} onPress={() => setActiveTab('star')}>
-                <Text style={styles.quickGameText}>Xếp câu ★ →</Text>
+              <Pressable style={styles.quickGameBtn} onPress={() => router.push('/practice/grammar/study')}>
+                <Text style={styles.quickGameText}>Học →</Text>
               </Pressable>
             </View>
 
@@ -1066,6 +1022,11 @@ export default function GrammarPracticeScreen() {
 
             {activeFilterCount > 0 ? (
               <View style={styles.activeFiltersRow}>
+                {levelFilter !== 'ALL' ? (
+                  <View style={styles.activeFilterPill}>
+                    <Text style={styles.activeFilterText}>{levelFilter}</Text>
+                  </View>
+                ) : null}
                 {categoryFilter !== 'all' ? (
                   <View style={styles.activeFilterPill}>
                     <Text style={styles.activeFilterText}>{CATEGORY_LABEL_MAP[categoryFilter]}</Text>
@@ -1074,12 +1035,13 @@ export default function GrammarPracticeScreen() {
                 {progressFilter !== 'all' ? (
                   <View style={styles.activeFilterPill}>
                     <Text style={styles.activeFilterText}>
-                      {progressFilter === 'new' ? 'Mới' : progressFilter === 'learning' ? 'Đang ôn' : 'Đã thuộc'}
+                      {progressFilter === 'mastered' ? 'Đã thuộc' : 'Chưa thuộc'}
                     </Text>
                   </View>
                 ) : null}
                 <Pressable
                   onPress={() => {
+                    setLevelFilter('ALL');
                     setCategoryFilter('all');
                     setProgressFilter('all');
                   }}
@@ -1103,6 +1065,24 @@ export default function GrammarPracticeScreen() {
                   <Pressable onPress={() => setFilterModalOpen(false)}>
                     <Text style={styles.filterModalClose}>Đóng</Text>
                   </Pressable>
+                </View>
+
+                <Text style={styles.filterModalLabel}>Cấp độ JLPT</Text>
+                <View style={styles.subFilterRow}>
+                  {LEVELS.map((lv) => {
+                    const active = levelFilter === lv;
+                    return (
+                      <Pressable
+                        key={lv}
+                        style={[styles.subChip, active && styles.subChipActive]}
+                        onPress={() => setLevelFilter(lv)}
+                      >
+                        <Text style={[styles.subChipText, active && styles.subChipTextActive]}>
+                          {lv === 'ALL' ? `Tất cả (${levelCounts.ALL})` : `${lv} (${levelCounts[lv]})`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
 
                 <Text style={styles.filterModalLabel}>Nhóm ý nghĩa</Text>
@@ -1135,8 +1115,7 @@ export default function GrammarPracticeScreen() {
                   {(
                     [
                       ['all', 'Tất cả trạng thái'],
-                      ['new', 'Mới'],
-                      ['learning', 'Đang ôn'],
+                      ['unmastered', 'Chưa thuộc'],
                       ['mastered', 'Đã thuộc'],
                     ] as const
                   ).map(([pKey, pLabel]) => (
@@ -1161,6 +1140,7 @@ export default function GrammarPracticeScreen() {
                   <Pressable
                     style={styles.filterResetBtn}
                     onPress={() => {
+                      setLevelFilter('ALL');
                       setCategoryFilter('all');
                       setProgressFilter('all');
                     }}
@@ -1188,6 +1168,7 @@ export default function GrammarPracticeScreen() {
                 style={styles.outlineBtn}
                 onPress={() => {
                   setSearch('');
+                  setLevelFilter('ALL');
                   setCategoryFilter('all');
                   setProgressFilter('all');
                 }}
@@ -1212,36 +1193,20 @@ export default function GrammarPracticeScreen() {
                         </View>
                       </View>
 
-                      <View style={styles.markRow}>
-                        {(
-                          [
-                            ['new', 'Mới'],
-                            ['learning', 'Đang ôn'],
-                            ['mastered', 'Đã thuộc'],
-                          ] as const
-                        ).map(([mKey, mLabel]) => (
-                          <Pressable
-                            key={mKey}
-                            style={[
-                              styles.markBtn,
-                              mark === mKey &&
-                                (mKey === 'mastered' ? styles.markBtnMastered : styles.markBtnActive),
-                            ]}
-                            onPress={() => setPointProgress(g.id, mKey)}
-                          >
-                            <Text
-                              style={[
-                                styles.markBtnText,
-                                mark === mKey &&
-                                  (mKey === 'mastered'
-                                    ? styles.markTextMastered
-                                    : styles.markTextActive),
-                              ]}
-                            >
-                              {mLabel}
-                            </Text>
-                          </Pressable>
-                        ))}
+                      <View
+                        style={[
+                          styles.markBtn,
+                          mark === 'mastered' ? styles.markBtnMastered : styles.markBtnActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.markBtnText,
+                            mark === 'mastered' ? styles.markTextMastered : styles.markTextActive,
+                          ]}
+                        >
+                          {mark === 'mastered' ? 'Đã thuộc' : 'Chưa thuộc'}
+                        </Text>
                       </View>
                     </View>
 

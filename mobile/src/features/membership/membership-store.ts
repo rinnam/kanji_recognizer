@@ -574,6 +574,8 @@ export async function startSpeakingSession(scenarioId: string): Promise<{
   return res;
 }
 
+const triggerMembershipRefresh = () => refreshMembership(true);
+
 export function useMembership() {
   const initialUid = getCachedAuthSession()?.user.id ?? readWebSessionUidSync() ?? activeUid;
   const initialCached = readCachedSummarySync(initialUid);
@@ -604,6 +606,6 @@ export function useMembership() {
     summary,
     tier: summary.subscription.tier,
     ksBalance: summary.ksBalance,
-    refresh: () => refreshMembership(true),
+    refresh: triggerMembershipRefresh,
   };
 }

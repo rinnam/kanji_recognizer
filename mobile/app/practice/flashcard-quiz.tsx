@@ -5,6 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { FolderDto, VocabularyDto } from '../../../packages/contracts/src/study';
+import { useIsOnline } from '../../src/utils/network-status';
 import { speakJapanese } from '../../src/utils/speak-japanese';
 import {
   AiFlashcardModal,
@@ -201,6 +202,7 @@ export default function FlashcardQuizPracticeScreen() {
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isCompact = width < 640;
+  const { isOnline } = useIsOnline();
 
   const initBootRef = useRef<ReturnType<typeof getInitialFlashcardBoot> | undefined>(undefined);
   if (initBootRef.current === undefined) {
@@ -1289,7 +1291,8 @@ export default function FlashcardQuizPracticeScreen() {
           showLobby ? undefined : (
             <View style={styles.headerRight}>
               <Pressable
-                style={styles.headerCircleBtn}
+                style={[styles.headerCircleBtn, !isOnline && { opacity: 0.45 }]}
+                disabled={!isOnline}
                 onPress={() => void fetchFromBackend()}
                 accessibilityLabel="Đồng bộ"
               >
@@ -1763,14 +1766,14 @@ export default function FlashcardQuizPracticeScreen() {
                     },
                   ]}
                 >
-                  <Pressable
-                    style={styles.flashcardFacePressable}
-                    onPress={() => {
-                      recordMeaningfulStudyAction('flashcard_flip');
-                      setFlipped(false);
-                    }}
-                  >
-                    <View style={styles.cardTopRow}>
+                  <View style={styles.flashcardFacePressable}>
+                    <Pressable
+                      style={styles.cardTopRow}
+                      onPress={() => {
+                        recordMeaningfulStudyAction('flashcard_flip');
+                        setFlipped(false);
+                      }}
+                    >
                       <View style={styles.backAnswerPill}>
                         <Text style={styles.backAnswerPillText}>Mặt sau · Đáp án</Text>
                       </View>
@@ -1784,66 +1787,86 @@ export default function FlashcardQuizPracticeScreen() {
                         <VolumeIcon size={14} color="#1E7E58" />
                         <Text style={styles.audioPillText}>Nghe</Text>
                       </Pressable>
-                    </View>
+                    </Pressable>
 
                     <ScrollView
                       style={styles.backScroll}
-                      contentContainerStyle={styles.backBox}
-                      showsVerticalScrollIndicator={false}
+                      contentContainerStyle={styles.backScrollContent}
+                      showsVerticalScrollIndicator
                       nestedScrollEnabled
                     >
-                      <Text style={styles.readingText}>
-                        {options.frontSide === 'japanese' ? currentCard.reading : currentCard.word}
-                      </Text>
-                      <Text style={styles.backWordText}>
-                        {options.frontSide === 'japanese' ? currentCard.word : currentCard.meaning}
-                      </Text>
-                      {currentCard.sinoVietnamese ? (
-                        <View style={styles.hanVietPill}>
-                          <Text style={styles.hanVietText}>[{currentCard.sinoVietnamese}]</Text>
-                        </View>
-                      ) : null}
-                      <View style={styles.backDivider} />
-                      <Text style={styles.meaningLarge}>
-                        {options.frontSide === 'japanese' ? currentCard.meaning : currentCard.reading}
-                      </Text>
-                      {currentCard.example ? (
-                        <View style={styles.exampleBox}>
-                          <Text style={styles.exampleLabel}>VÍ DỤ</Text>
-                          <Text style={styles.exampleJp}>{currentCard.example}</Text>
-                          {currentCard.exampleMeaning ? (
-                            <Text style={styles.exampleVi}>{currentCard.exampleMeaning}</Text>
-                          ) : null}
-                        </View>
-                      ) : null}
-                      {mnemonicMap[currentCard.id] ? (
-                        <View style={styles.exampleBox}>
-                          <Text style={styles.exampleLabel}>MẸO NHỚ KANJI (AI)</Text>
-                          {mnemonicMap[currentCard.id]!.radicalBreakdown ? (
-                            <Text style={styles.exampleJp}>{mnemonicMap[currentCard.id]!.radicalBreakdown}</Text>
-                          ) : null}
-                          <Text style={styles.exampleVi}>{mnemonicMap[currentCard.id]!.storyVi}</Text>
-                          {mnemonicMap[currentCard.id]!.usageTipVi ? (
-                            <Text style={styles.exampleVi}>{mnemonicMap[currentCard.id]!.usageTipVi}</Text>
-                          ) : null}
-                        </View>
-                      ) : (
-                        <Pressable
-                          style={[styles.modeToggle, { marginTop: 10 }]}
-                          onPress={(e) => {
-                            e.stopPropagation();
-                            void handleFetchMnemonic(currentCard);
-                          }}
-                        >
-                          <Text style={styles.modeToggleText}>
-                            {mnemonicLoading ? 'Đang tạo mẹo nhớ AI...' : 'Mẹo nhớ Kanji (AI)'}
-                          </Text>
-                        </Pressable>
-                      )}
+                      <Pressable
+                        style={styles.backBox}
+                        onPress={() => {
+                          recordMeaningfulStudyAction('flashcard_flip');
+                          setFlipped(false);
+                        }}
+                      >
+                        <Text style={styles.readingText}>
+                          {options.frontSide === 'japanese' ? currentCard.reading : currentCard.word}
+                        </Text>
+                        <Text style={styles.backWordText}>
+                          {options.frontSide === 'japanese' ? currentCard.word : currentCard.meaning}
+                        </Text>
+                        {currentCard.sinoVietnamese ? (
+                          <View style={styles.hanVietPill}>
+                            <Text style={styles.hanVietText}>[{currentCard.sinoVietnamese}]</Text>
+                          </View>
+                        ) : null}
+                        <View style={styles.backDivider} />
+                        <Text style={styles.meaningLarge}>
+                          {options.frontSide === 'japanese' ? currentCard.meaning : currentCard.reading}
+                        </Text>
+                        {currentCard.example ? (
+                          <View style={styles.exampleBox}>
+                            <Text style={styles.exampleLabel}>VÍ DỤ</Text>
+                            <Text style={styles.exampleJp}>{currentCard.example}</Text>
+                            {currentCard.exampleMeaning ? (
+                              <Text style={styles.exampleVi}>{currentCard.exampleMeaning}</Text>
+                            ) : null}
+                          </View>
+                        ) : null}
+                        {mnemonicMap[currentCard.id] ? (
+                          <View style={styles.exampleBox}>
+                            <Text style={styles.exampleLabel}>MẸO NHỚ KANJI (AI)</Text>
+                            {mnemonicMap[currentCard.id]!.radicalBreakdown ? (
+                              <Text style={styles.exampleJp}>{mnemonicMap[currentCard.id]!.radicalBreakdown}</Text>
+                            ) : null}
+                            <Text style={styles.exampleVi}>{mnemonicMap[currentCard.id]!.storyVi}</Text>
+                            {mnemonicMap[currentCard.id]!.usageTipVi ? (
+                              <Text style={styles.exampleVi}>{mnemonicMap[currentCard.id]!.usageTipVi}</Text>
+                            ) : null}
+                          </View>
+                        ) : (
+                          <Pressable
+                            style={[styles.modeToggle, { marginTop: 10 }, !isOnline && { opacity: 0.45 }]}
+                            disabled={!isOnline}
+                            onPress={(e) => {
+                              e.stopPropagation();
+                              void handleFetchMnemonic(currentCard);
+                            }}
+                          >
+                            <Text style={styles.modeToggleText}>
+                              {!isOnline
+                                ? 'Mẹo nhớ Kanji (Cần mạng)'
+                                : mnemonicLoading
+                                  ? 'Đang tạo mẹo nhớ AI...'
+                                  : 'Mẹo nhớ Kanji (AI)'}
+                            </Text>
+                          </Pressable>
+                        )}
+                      </Pressable>
                     </ScrollView>
 
-                    <Text style={styles.cardBottomHint}>Chọn mức độ nhớ bên dưới</Text>
-                  </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        recordMeaningfulStudyAction('flashcard_flip');
+                        setFlipped(false);
+                      }}
+                    >
+                      <Text style={styles.cardBottomHint}>Chọn mức độ nhớ bên dưới</Text>
+                    </Pressable>
+                  </View>
                 </Animated.View>
               </View>
 
@@ -2087,7 +2110,8 @@ export default function FlashcardQuizPracticeScreen() {
                 <Text style={styles.libAddMenuText}>Thêm từ thủ công</Text>
               </Pressable>
               <Pressable
-                style={styles.libAddMenuItem}
+                style={[styles.libAddMenuItem, !isOnline && { opacity: 0.45 }]}
+                disabled={!isOnline}
                 onPress={() => {
                   setAddMenuOpen(false);
                   setAddWordOpen(false);
@@ -2095,7 +2119,9 @@ export default function FlashcardQuizPracticeScreen() {
                   setAiModalOpen(true);
                 }}
               >
-                <Text style={styles.libAddMenuText}>Tạo bằng AI (Ảnh/Text)</Text>
+                <Text style={styles.libAddMenuText}>
+                  {isOnline ? 'Tạo bằng AI (Ảnh/Text)' : 'Tạo bằng AI (Cần mạng)'}
+                </Text>
               </Pressable>
               <Pressable
                 style={styles.libAddMenuItem}
@@ -3037,6 +3063,12 @@ const styles = StyleSheet.create({
   backScroll: {
     width: '100%',
     flex: 1,
+    minHeight: 0,
+  },
+  backScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: 6,
   },
   catFrameOverlay: {
     position: 'absolute',

@@ -6,6 +6,8 @@ export interface DailyStudyLogDto {
   goalSeconds: number;
 }
 
+export type GrammarProgressMark = 'new' | 'learning' | 'mastered';
+
 export interface LearningProfileDto {
   displayName: string;
   jlptLevel: string;
@@ -42,6 +44,15 @@ export function ensureStudyStateTables(): Promise<void> {
           deleted_at    timestamptz
         );
       `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS user_grammar_progress (
+          user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          point_id   text NOT NULL,
+          status     text NOT NULL DEFAULT 'new',
+          updated_at timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (user_id, point_id)
+        );
+      `);
     })().catch((err) => {
       tablesReadyPromise = null;
       throw err;
@@ -53,9 +64,10 @@ export function ensureStudyStateTables(): Promise<void> {
 export async function getUserStudyState(userId: string): Promise<{
   logs: Record<string, DailyStudyLogDto>;
   profile: LearningProfileDto | null;
+  grammarProgress: Record<string, GrammarProgressMark>;
 }> {
   await ensureStudyStateTables();
-  const [logsRes, profileRes] = await Promise.all([
+  const [logsRes, profileRes, grammarRes] = await Promise.all([
     pool.query<{ study_date: string; seconds: number; goal_seconds: number }>(
       `SELECT study_date, seconds, goal_seconds
        FROM user_study_logs
@@ -71,6 +83,12 @@ export async function getUserStudyState(userId: string): Promise<{
       `SELECT display_name, jlpt_level, primary_goal, daily_minutes
        FROM user_learning_profiles
        WHERE user_id = $1 AND deleted_at IS NULL`,
+      [userId],
+    ),
+    pool.query<{ point_id: string; status: string }>(
+      `SELECT point_id, status
+       FROM user_grammar_progress
+       WHERE user_id = $1`,
       [userId],
     ),
   ]);
@@ -94,7 +112,14 @@ export async function getUserStudyState(userId: string): Promise<{
       }
     : null;
 
-  return { logs, profile };
+  const grammarProgress: Record<string, GrammarProgressMark> = {};
+  for (const row of grammarRes.rows) {
+    if (row.status === 'mastered' || row.status === 'learning' || row.status === 'new') {
+      grammarProgress[row.point_id] = row.status;
+    }
+  }
+
+  return { logs, profile, grammarProgress };
 }
 
 function getVietnamTodayKey(): string {
@@ -115,10 +140,12 @@ export async function saveUserStudyState(
   payload: {
     logs?: Record<string, DailyStudyLogDto> | undefined;
     profile?: Partial<LearningProfileDto> | undefined;
+    grammarProgress?: Record<string, GrammarProgressMark> | undefined;
   },
 ): Promise<{
   logs: Record<string, DailyStudyLogDto>;
   profile: LearningProfileDto | null;
+  grammarProgress: Record<string, GrammarProgressMark>;
 }> {
   await ensureStudyStateTables();
   const serverTodayKey = getVietnamTodayKey();
@@ -184,6 +211,25 @@ export async function saveUserStudyState(
            deleted_at = NULL`,
         [userId, displayName, jlptLevel, primaryGoal, dailyMinutes],
       );
+    }
+
+    if (payload.grammarProgress && typeof payload.grammarProgress === 'object') {
+      const entries = Object.entries(payload.grammarProgress).filter(
+        ([pointId, status]) =>
+          typeof pointId === 'string' &&
+          pointId.trim().length > 0 &&
+          (status === 'new' || status === 'learning' || status === 'mastered'),
+      );
+      for (const [pointId, status] of entries) {
+        await client.query(
+          `INSERT INTO user_grammar_progress (user_id, point_id, status, updated_at)
+           VALUES ($1, $2, $3, now())
+           ON CONFLICT (user_id, point_id) DO UPDATE SET
+             status = EXCLUDED.status,
+             updated_at = now()`,
+          [userId, pointId.trim(), status],
+        );
+      }
     }
 
     await client.query('COMMIT');

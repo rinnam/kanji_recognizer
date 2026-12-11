@@ -84,6 +84,7 @@ export async function handlePutStudyState(req: FastifyRequest, reply: FastifyRep
   const body = (req.body ?? {}) as {
     logs?: Record<string, DailyStudyLogDto>;
     profile?: Partial<LearningProfileDto>;
+    grammarProgress?: Record<string, 'new' | 'learning' | 'mastered'>;
   };
   const state = await saveUserStudyState(user.id, body);
   return reply.send(state);
