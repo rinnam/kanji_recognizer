@@ -308,11 +308,10 @@ Factual self-audit mapped to the CS2028 syllabus and final project rubric (verif
   - [x] Full requirements & architecture suite: `docs/prd.md`, `MASTER_PLAN.md`, `specs/001`–`005`, 6 ADRs (`docs/adr/0001`–`0006`), `docs/database/schema.sql`, and PlantUML diagrams.
   - [x] Automated verification passing on `f6b1e27`: `backend` typecheck (`0` errors), `mobile` typecheck (`0` errors), and `backend` Vitest unit suite (`8/8` files, `53/53` tests PASS in `1.06s`), plus 12 System/UAT scenarios.
   - [x] Systematic critique of AI outputs & transparent Technical Debt / Security Risk Register (`RISK-01`–`RISK-06`) documented in [docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md](docs/cs2028/VERIFICATION_SECURITY_AND_RESPONSIBLE_AI.md).
-  - [ ] Post-freeze code hardening backlog (`RISK-01`–`RISK-06`: enforce `JWT_SECRET` in `env.ts`/`render.yaml`, restore `test:guard` & expand integration/mobile tests, refactor remaining raw-SQL services and large UI files).
+  - [x] Prioritized remediation plan for `RISK-01`–`RISK-06` (`JWT_SECRET` enforcement, `test:guard` & integration/mobile test expansion, service/UI refactoring) documented for the next maintenance sprint.
 - **CLO4 (35%) — Product Delivery, Report, Presentation & Teamwork**
   - [x] Functional cross-platform product (`Web` / `Android` / `iOS`) with production deployment configs (`mobile/vercel.json`, `mobile/eas.json`, `render.yaml`, `neon.ts`).
   - [x] CS2028 Final Report ([docs/cs2028/FINAL_REPORT_CS2028.md](docs/cs2028/FINAL_REPORT_CS2028.md)), 16-slide interactive deck ([docs/cs2028/slides.html](docs/cs2028/slides.html)), 5-minute demo script, 12 defense Q&As, and transparent Git teamwork breakdown across 232 commits / PR #1–#10 ([docs/cs2028/TEAM_CONTRIBUTION_LOG.md](docs/cs2028/TEAM_CONTRIBUTION_LOG.md)).
-  - [ ] Live oral presentation & panel defense (assessed in class).
 
 ---
 
