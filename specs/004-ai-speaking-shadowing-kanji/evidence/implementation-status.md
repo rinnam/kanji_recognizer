@@ -1,0 +1,6 @@
+# Implementation Status: Spec 004 — AI Speaking, Shadowing & Kanji Recognition
+
+- **T001–T002 (AI, Media & Seed Setup)**: Completed. Gemini (`gemini-client.ts`), Whisper (`whisper.service.ts`), TTS (`tts.routes.ts`, `tts.service.ts`), and curated shadowing seed data (`shadowing-seed.data.ts`) are in place.
+- **T003–T005 (US1 — AI Speaking & Teardown)**: Completed. Multi-stage interview API (`interview.routes.ts`, `interview.service.ts`), 3D/scene room (`InterviewScene3D.tsx`, `mobile/app/practice/speaking/room.tsx`), and strict audio/mic/timer cleanup on tab or route switch are implemented.
+- **T006–T008 (US2 — Shadowing, Supadata Cache & 2/Day Quota)**: Completed. Supadata transcript integration with fallback, Neon PostgreSQL caching for transcripts and batch translations (`transcript.service.ts`, `transcript.routes.ts`), 2/day free custom-link quota enforcement (`shadowing.service.ts`, `shadowing.routes.ts`), and quota banner UI (`mobile/app/practice/listening/index.tsx`) are implemented.
+- **T009–T010 (US3 — Kanji Handwriting & AI Writing)**: Completed. Stroke recognition (`kanji-recognizer.service.ts`, `kanji.routes.ts`), cross-platform `HandwritingModal` (`.tsx`/`.web.tsx`), and AI writing evaluation (`mobile/app/practice/writing/index.tsx`, `ai-study.routes.ts`) are implemented.

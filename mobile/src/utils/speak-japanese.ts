@@ -3,7 +3,51 @@ import * as Speech from 'expo-speech';
 import { libraryEndpoint } from '../library-source';
 
 let activeWebAudio: HTMLAudioElement | null = null;
+let activeChunkResolve: ((ok: boolean) => void) | null = null;
 let playbackSeq = 0;
+
+/**
+ * Immediately halts any active Japanese TTS playback (Web Audio, speechSynthesis, or native Speech).
+ */
+export function stopSpeakingJapanese(): void {
+  playbackSeq += 1;
+
+  if (activeWebAudio) {
+    try {
+      activeWebAudio.onended = null;
+      activeWebAudio.onerror = null;
+      activeWebAudio.pause();
+      activeWebAudio.currentTime = 0;
+      activeWebAudio.src = '';
+    } catch {
+      // ignore audio stop errors
+    }
+    activeWebAudio = null;
+  }
+
+  if (activeChunkResolve) {
+    const resolve = activeChunkResolve;
+    activeChunkResolve = null;
+    resolve(false);
+  }
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    try {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // ignore speechSynthesis cancel errors
+    }
+    return;
+  }
+
+  try {
+    void Speech.stop();
+  } catch {
+    // ignore native TTS stop errors
+  }
+}
 
 let cachedJaVoiceId: string | undefined;
 let voiceLookupDone = false;
@@ -62,11 +106,23 @@ function playSingleWebChunk(url: string, seqId: number): Promise<boolean> {
     }
     const audio = new Audio(url);
     activeWebAudio = audio;
-    audio.onended = () => resolve(true);
-    audio.onerror = () => resolve(false);
+    const finish = (ok: boolean) => {
+      if (activeChunkResolve === finish) {
+        activeChunkResolve = null;
+      }
+      if (activeWebAudio === audio) {
+        activeWebAudio = null;
+      }
+      audio.onended = null;
+      audio.onerror = null;
+      resolve(ok);
+    };
+    activeChunkResolve = finish;
+    audio.onended = () => finish(true);
+    audio.onerror = () => finish(false);
     const p = audio.play();
     if (p && typeof p.catch === 'function') {
-      p.catch(() => resolve(false));
+      p.catch(() => finish(false));
     }
   });
 }
