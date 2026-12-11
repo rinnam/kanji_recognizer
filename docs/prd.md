@@ -1,6 +1,8 @@
 # PRD — Kanji Nest
 
-> Repo/codebase: `kanji_recognizer`. Sản phẩm: **Kanji Nest**. Tài liệu tiếng Việt, UTF-8.
+> Repo/codebase: `kanji_recognizer`. Sản phẩm: **Kanji Nest** (thương hiệu triển khai: **KanjiSmart**). Tài liệu tiếng Việt, UTF-8.
+>
+> **Lưu ý vòng đời tài liệu:** File này là **PRD Giai đoạn 1 (MVP Web Local-First)** được lập ban đầu để giữ nguyên dấu vết phân tích yêu cầu (Product Discovery). Toàn bộ phạm vi mở rộng hiện tại (Expo đa nền tảng Web/Android/iOS, Learning Hub, Multiplayer WebSocket, AI Speaking 3D, YouTube Shadowing, Kanji Handwriting, Billing SePay VietQR, Admin Portal) được đặc tả đầy đủ tại [MASTER_PLAN.md](../MASTER_PLAN.md), bộ `specs/001`–`005` và báo cáo [docs/cs2028/FINAL_REPORT_CS2028.md](./cs2028/FINAL_REPORT_CS2028.md).
 
 ## 1. Metadata
 
