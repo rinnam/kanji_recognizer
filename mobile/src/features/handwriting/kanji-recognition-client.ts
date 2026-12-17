@@ -147,9 +147,7 @@ export function mergeWebPredictions(
   }
 
   const topConfidence = cleanCnn[0]?.confidence ?? 0;
-  const allowUnconfirmedCnnLead =
-    consensusItems.length > 0 ? topConfidence >= 0.4 : topConfidence >= 0.78;
-  if (allowUnconfirmedCnnLead) {
+  if (topConfidence >= 0.4) {
     for (const item of cleanCnn.slice(0, 5)) {
       pushUnique(item);
     }
