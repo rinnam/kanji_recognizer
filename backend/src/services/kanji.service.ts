@@ -6,6 +6,7 @@ import {
   type KanjiCnnStatus,
   type KanjiSegmentBox,
 } from './kanji-cnn.service.js';
+import { segmentStrokes } from './kanji-onnx.service.js';
 
 export type { KanjiSegmentBox };
 
@@ -169,14 +170,44 @@ function toStrokeItems(candidates: string[]): KanjiPredictionItem[] {
   return out;
 }
 
+function normalizeSegmentStrokes(segStrokes: number[][][]): number[][][] {
+  let minX = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const stroke of segStrokes) {
+    for (const pt of stroke) {
+      if (pt.length < 2) continue;
+      if (pt[0]! < minX) minX = pt[0]!;
+      if (pt[0]! > maxX) maxX = pt[0]!;
+      if (pt[1]! < minY) minY = pt[1]!;
+      if (pt[1]! > maxY) maxY = pt[1]!;
+    }
+  }
+  if (!Number.isFinite(minX)) return segStrokes;
+  const w = Math.max(1, maxX - minX);
+  const h = Math.max(1, maxY - minY);
+  const targetBox = 280 - 24 * 2;
+  const scale = targetBox / Math.max(w, h);
+  const xOff = (280 - w * scale) / 2;
+  const yOff = (280 - h * scale) / 2;
+  return segStrokes.map((stroke) =>
+    stroke.map((pt) => [
+      Math.round((pt[0]! - minX) * scale + xOff),
+      Math.round((pt[1]! - minY) * scale + yOff),
+    ]),
+  );
+}
+
 /**
  * Pure merger combining EfficientNet-B3 Top-10 predictions with stroke-engine candidates.
  * - 'cnn': only CNN predictions (up to 10)
  * - 'strokes': only stroke predictions (up to 10)
  * - 'hybrid' (Top-10 Consensus + Related):
  *   1. Promote Kanji agreed on by BOTH CNN (>= 0.01) and Top-10 stroke candidates first.
- *   2. If CNN top-1 >= 0.40, include up to 5 CNN candidates so related neural-net Kanji appear with %.
- *   3. Fill remaining slots up to 10 with non-duplicate stroke candidates (ensuring N2-N1 chars stay at top when CNN < 0.40).
+ *   2. With consensus, include up to 5 CNN candidates if top-1 >= 0.40; without consensus,
+ *      require >= 0.78 so uncertain N2-N1 misses yield Top-1 to the 2,135-Kanji stroke matcher.
+ *   3. Fill remaining slots up to 10 with non-duplicate stroke candidates.
  *   4. If still under 10, fill from remaining CNN Top-10.
  */
 export function mergeKanjiPredictions(
@@ -219,7 +250,9 @@ export function mergeKanjiPredictions(
   }
 
   const topConfidence = cleanCnn[0]?.confidence ?? 0;
-  if (topConfidence >= 0.4) {
+  const allowUnconfirmedCnnLead =
+    consensusItems.length > 0 ? topConfidence >= 0.4 : topConfidence >= 0.78;
+  if (allowUnconfirmedCnnLead) {
     for (const item of cleanCnn.slice(0, 5)) {
       pushUnique(item);
     }
@@ -303,14 +336,33 @@ export async function recognizeKanji(input: KanjiRecognizeInput): Promise<KanjiR
       : undefined;
 
   if (cnnResult?.isCompound && cnnResult.segments && cnnResult.segments.length > 1) {
-    const normalizedSegments: KanjiSegmentResult[] = cnnResult.segments.map((seg) => ({
-      index: seg.index,
-      box: seg.box,
-      predictions: dedupeCnnItems(seg.predictions).slice(0, 10),
-    }));
-    const compoundText =
-      cnnResult.compoundText ||
-      normalizedSegments.map((seg) => seg.predictions[0]?.kanji ?? '').join('');
+    const strokeSegs =
+      mode === 'hybrid' && hasStrokes
+        ? segmentStrokes(input.strokes!, input.autoSegment !== false)
+        : [];
+    const canHybridPerSegment =
+      mode === 'hybrid' && hasStrokes && strokeSegs.length === cnnResult.segments.length;
+
+    const normalizedSegments: KanjiSegmentResult[] = cnnResult.segments.map((seg, idx) => {
+      if (canHybridPerSegment) {
+        const segStrokes = normalizeSegmentStrokes(strokeSegs[idx]!.strokes);
+        const segStrokeCandidates = recognizeLocalKanjiStrokes(segStrokes).slice(0, 10);
+        return {
+          index: seg.index,
+          box: seg.box,
+          predictions: mergeKanjiPredictions(seg.predictions, segStrokeCandidates, 'hybrid'),
+        };
+      }
+      return {
+        index: seg.index,
+        box: seg.box,
+        predictions: dedupeCnnItems(seg.predictions).slice(0, 10),
+      };
+    });
+
+    const compoundText = normalizedSegments
+      .map((seg) => seg.predictions[0]?.kanji ?? '')
+      .join('');
     const firstPreds = normalizedSegments[0]?.predictions ?? [];
     return {
       candidates: [compoundText, ...firstPreds.map((p) => p.kanji)].filter(Boolean),
@@ -318,7 +370,7 @@ export async function recognizeKanji(input: KanjiRecognizeInput): Promise<KanjiR
       isCompound: true,
       compoundText,
       segments: normalizedSegments,
-      engineUsed: 'efficientnet-b3',
+      engineUsed: canHybridPerSegment ? 'hybrid' : 'efficientnet-b3',
       cnnAvailable,
       ...(cnnResult.device ? { cnnDevice: cnnResult.device } : {}),
       ...(typeof cnnResult.latencyMs === 'number' ? { latencyMs: cnnResult.latencyMs } : {}),
