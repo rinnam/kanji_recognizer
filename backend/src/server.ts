@@ -14,6 +14,7 @@ import { folderRoutes } from './routes/folder.routes.js';
 import { gameRoutes } from './routes/game.routes.js';
 import { grammarRoutes } from './routes/grammar.routes.js';
 import { interviewRoutes } from './routes/interview.routes.js';
+import { kanjiRoutes } from './routes/kanji.routes.js';
 import { lessonRoutes } from './routes/lesson.routes.js';
 import { membershipRoutes } from './routes/membership.routes.js';
 import { quizRoutes } from './routes/quiz.routes.js';
@@ -127,6 +128,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   await app.register(interviewRoutes, { prefix: '/api' });
   await app.register(membershipRoutes, { prefix: '/api' });
   await app.register(transcriptRoutes, { prefix: '/api' });
+  await app.register(kanjiRoutes, { prefix: '/api' });
   await app.register(shadowingRoutes, { prefix: '/api' });
   await app.register(grammarRoutes, { prefix: '/api' });
   await app.register(adminRoutes, { prefix: '/api' });

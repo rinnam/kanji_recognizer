@@ -23,6 +23,10 @@ const envSchema = z.object({
   SEPAY_ACCOUNT_HOLDER: z.string().min(1).optional(),
   SEPAY_WEBHOOK_API_KEY: z.string().min(1).optional(),
   SUPADATA_API_KEY: z.string().min(1).optional(),
+  KANJI_CNN_MODEL_PATH: z.string().min(1).optional(),
+  KANJI_ONNX_MODEL_PATH: z.string().min(1).optional(),
+  KANJI_ONNX_MODEL_URL: z.string().url().optional(),
+  PYTHON_BIN: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

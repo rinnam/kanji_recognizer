@@ -442,3 +442,10 @@ CREATE TABLE IF NOT EXISTS subscription_plans (
   created_at               timestamptz NOT NULL DEFAULT now(),
   updated_at               timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS dictionary_cache (
+  query_key  text PRIMARY KEY,
+  words_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_dictionary_cache_updated ON dictionary_cache(updated_at DESC);

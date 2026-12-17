@@ -38,3 +38,5 @@ services:
         sync: false
       - key: SUPADATA_API_KEY
         sync: false
+      - key: KANJI_ONNX_MODEL_URL
+        sync: false

@@ -3,7 +3,6 @@ import {
   analyzeSentence,
   getTranscript,
   getVideoLibrary,
-  recognizeKanji,
   saveVideoLibrary,
   translateSentence,
   translateSentencesBatch,
@@ -16,5 +15,4 @@ export const transcriptRoutes: FastifyPluginAsync = async (app) => {
   app.get('/transcript/library', getVideoLibrary);
   app.post('/transcript/library', saveVideoLibrary);
   app.post('/analyze', analyzeSentence);
-  app.post('/kanji/recognize', recognizeKanji);
 };

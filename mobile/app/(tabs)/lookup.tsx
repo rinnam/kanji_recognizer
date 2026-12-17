@@ -18,6 +18,13 @@ import { HandwritingModal } from '../../src/features/handwriting/HandwritingModa
 import { libraryEndpoint, loadLibrary } from '../../src/library-source';
 import { saveServerCache } from '../../src/workspace-storage';
 import { getUserScopedKey, readAuthSession } from '../../src/features/auth/auth-store';
+import {
+  getClientDictCache,
+  hydrateClientDictCache,
+  setClientDictCache,
+  type DictionaryKanjiEntry,
+  type DictionaryWordEntry,
+} from '../../src/features/dictionary/dictionary-cache';
 import { recordMeaningfulStudyAction } from '../../src/features/study-tracker/use-study-tracker';
 import { speakJapanese } from '../../src/utils/speak-japanese';
 import { useIsMobilePhone } from '../../src/utils/device';
@@ -26,29 +33,6 @@ import { useIsOnline } from '../../src/utils/network-status';
 interface SimpleFolder {
   id: string;
   name: string;
-}
-
-interface DictionaryWordEntry {
-  id: string;
-  word: string;
-  reading: string;
-  meaningVi: string;
-  meaningEn?: string;
-  sinoVietnamese?: string | null;
-  jlpt: string[];
-  partsOfSpeech: string[];
-  source: 'library' | 'jisho';
-}
-
-interface DictionaryKanjiEntry {
-  kanji: string;
-  strokeCount: number | null;
-  jlpt: number | null;
-  grade: number | null;
-  onReadings: string[];
-  kunReadings: string[];
-  meaningsEn: string[];
-  meaningsVi: string;
 }
 
 const HISTORY_KEY = 'kanji_nest_lookup_history_v1';
@@ -84,6 +68,7 @@ export default function LookupScreen() {
   const [words, setWords] = useState<DictionaryWordEntry[]>([]);
   const [kanjiList, setKanjiList] = useState<DictionaryKanjiEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [enriching, setEnriching] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
 
@@ -102,8 +87,10 @@ export default function LookupScreen() {
   const searchAbortRef = useRef<AbortController | null>(null);
   const searchSeqRef = useRef(0);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipNextDebounceRef = useRef(false);
 
   useEffect(() => {
+    void hydrateClientDictCache();
     void getUserScopedKey(HISTORY_KEY)
       .then((hKey) => AsyncStorage.getItem(hKey))
       .then((raw) => {
@@ -155,12 +142,27 @@ export default function LookupScreen() {
         setKanjiList([]);
         setErrorMsg(null);
         setLoading(false);
+        setEnriching(false);
+        return;
+      }
+
+      const cached = getClientDictCache(term);
+      if (cached) {
+        searchAbortRef.current = null;
+        setWords(cached.words);
+        setKanjiList(cached.kanji);
+        setErrorMsg(null);
+        setLoading(false);
+        setEnriching(false);
+        pushHistory(term);
+        recordMeaningfulStudyAction('lookup_search');
         return;
       }
 
       const controller = new AbortController();
       searchAbortRef.current = controller;
       setLoading(true);
+      setEnriching(false);
       setErrorMsg(null);
       try {
         const session = await readAuthSession();
@@ -168,20 +170,58 @@ export default function LookupScreen() {
         const base = (libraryEndpoint || 'http://localhost:3000/api').replace(/\/+$/, '');
         const headers: Record<string, string> = {};
         if (session?.accessToken) headers.Authorization = `Bearer ${session.accessToken}`;
-        const res = await fetch(`${base}/dictionary/search?q=${encodeURIComponent(term)}`, {
-          headers,
-          signal: controller.signal,
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as {
+
+        const fastRes = await fetch(
+          `${base}/dictionary/search?q=${encodeURIComponent(term)}&scope=fast`,
+          {
+            headers,
+            signal: controller.signal,
+          },
+        );
+        if (!fastRes.ok) throw new Error(`HTTP ${fastRes.status}`);
+        const fastData = (await fastRes.json()) as {
+          words?: DictionaryWordEntry[];
+          kanji?: DictionaryKanjiEntry[];
+          hasMore?: boolean;
+        };
+        if (controller.signal.aborted || seq !== searchSeqRef.current) return;
+
+        const fastWords = fastData.words ?? [];
+        const fastKanji = fastData.kanji ?? [];
+        setWords(fastWords);
+        setKanjiList(fastKanji);
+        pushHistory(term);
+        recordMeaningfulStudyAction('lookup_search');
+
+        if (!fastData.hasMore) {
+          void setClientDictCache(term, { words: fastWords, kanji: fastKanji });
+          return;
+        }
+
+        if (fastWords.length > 0 || fastKanji.length > 0) {
+          setLoading(false);
+          setEnriching(true);
+        }
+
+        const fullRes = await fetch(
+          `${base}/dictionary/search?q=${encodeURIComponent(term)}&scope=full`,
+          {
+            headers,
+            signal: controller.signal,
+          },
+        );
+        if (!fullRes.ok) throw new Error(`HTTP ${fullRes.status}`);
+        const fullData = (await fullRes.json()) as {
           words?: DictionaryWordEntry[];
           kanji?: DictionaryKanjiEntry[];
         };
         if (controller.signal.aborted || seq !== searchSeqRef.current) return;
-        setWords(data.words ?? []);
-        setKanjiList(data.kanji ?? []);
-        pushHistory(term);
-        recordMeaningfulStudyAction('lookup_search');
+
+        const fullWords = fullData.words ?? [];
+        const fullKanji = fullData.kanji ?? [];
+        setWords(fullWords);
+        setKanjiList(fullKanji);
+        void setClientDictCache(term, { words: fullWords, kanji: fullKanji });
       } catch (err) {
         if (controller.signal.aborted || seq !== searchSeqRef.current) return;
         if (err instanceof Error && err.name === 'AbortError') return;
@@ -189,6 +229,7 @@ export default function LookupScreen() {
       } finally {
         if (seq === searchSeqRef.current) {
           setLoading(false);
+          setEnriching(false);
         }
       }
     },
@@ -208,12 +249,18 @@ export default function LookupScreen() {
       setKanjiList([]);
       setErrorMsg(null);
       setLoading(false);
+      setEnriching(false);
+      return;
+    }
+    if (skipNextDebounceRef.current) {
+      skipNextDebounceRef.current = false;
+      void runSearch(term);
       return;
     }
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
       void runSearch(term);
-    }, 350);
+    }, 220);
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
@@ -470,6 +517,13 @@ export default function LookupScreen() {
               </Pressable>
             );
           })}
+          {enriching ? (
+            <ActivityIndicator
+              size="small"
+              color={nihongoTheme.colors.accent}
+              style={styles.enrichSpinner}
+            />
+          ) : null}
         </View>
       </View>
 
@@ -517,7 +571,10 @@ export default function LookupScreen() {
                   key={term}
                   disabled={!isOnline}
                   style={styles.historyChip}
-                  onPress={() => setQuery(term)}
+                  onPress={() => {
+                    skipNextDebounceRef.current = true;
+                    setQuery(term);
+                  }}
                 >
                   <Text style={styles.historyChipText}>{term}</Text>
                 </Pressable>
@@ -527,10 +584,17 @@ export default function LookupScreen() {
         </View>
       ) : activeTab === 'words' ? (
         words.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>Không tìm thấy từ vựng cho &quot;{query.trim()}&quot;</Text>
-            <Text style={styles.emptyDesc}>Thử nhập bằng Kana, Romaji hoặc chuyển sang tab Hán tự.</Text>
-          </View>
+          enriching ? (
+            <View style={styles.emptyCard}>
+              <ActivityIndicator color={nihongoTheme.colors.accent} />
+              <Text style={styles.emptyDesc}>Đang tải thêm từ vựng...</Text>
+            </View>
+          ) : (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyTitle}>Không tìm thấy từ vựng cho &quot;{query.trim()}&quot;</Text>
+              <Text style={styles.emptyDesc}>Thử nhập bằng Kana, Romaji hoặc chuyển sang tab Hán tự.</Text>
+            </View>
+          )
         ) : (
           <View style={styles.listGap}>
             {words.map((item) => (
@@ -590,10 +654,17 @@ export default function LookupScreen() {
           </View>
         )
       ) : kanjiList.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>Chưa có chữ Hán nào cho &quot;{query.trim()}&quot;</Text>
-          <Text style={styles.emptyDesc}>Hãy nhập chữ Kanji hoặc bấm &quot;Viết tay&quot; để vẽ chữ Hán.</Text>
-        </View>
+        enriching ? (
+          <View style={styles.emptyCard}>
+            <ActivityIndicator color={nihongoTheme.colors.accent} />
+            <Text style={styles.emptyDesc}>Đang tải thông tin Hán tự...</Text>
+          </View>
+        ) : (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Chưa có chữ Hán nào cho &quot;{query.trim()}&quot;</Text>
+            <Text style={styles.emptyDesc}>Hãy nhập chữ Kanji hoặc bấm &quot;Viết tay&quot; để vẽ chữ Hán.</Text>
+          </View>
+        )
       ) : (
         <View style={styles.listGap}>
           {kanjiList.map((k) => (
@@ -790,8 +861,9 @@ export default function LookupScreen() {
         visible={handwritingOpen}
         onClose={() => setHandwritingOpen(false)}
         onSelectKanji={(kanji) => {
+          skipNextDebounceRef.current = true;
           setQuery((prev) => `${prev}${kanji}`);
-          setActiveTab('kanji');
+          setActiveTab(kanji.length > 1 ? 'words' : 'kanji');
         }}
       />
     </AppShell>
@@ -860,7 +932,11 @@ const styles = StyleSheet.create({
   },
   tabsRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
+  },
+  enrichSpinner: {
+    marginLeft: 'auto',
   },
   tabPill: {
     paddingHorizontal: 14,

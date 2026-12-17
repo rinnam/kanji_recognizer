@@ -1,6 +1,10 @@
-import { db } from '../config/database.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { db, pool } from '../config/database.js';
 
 const DEFAULT_OWNER_ID = '00000000-0000-4000-8000-000000000000';
+
+export type DictionarySearchScope = 'fast' | 'full';
 
 export interface DictionaryWordEntry {
   id: string;
@@ -29,6 +33,8 @@ export interface DictionarySearchResult {
   query: string;
   words: DictionaryWordEntry[];
   kanji: DictionaryKanjiEntry[];
+  cached?: boolean;
+  hasMore?: boolean;
 }
 
 interface CacheBucket<T> {
@@ -36,9 +42,103 @@ interface CacheBucket<T> {
   value: T;
 }
 
-const CACHE_TTL_MS = 15 * 60 * 1000;
+const RAM_CACHE_TTL_MS = 60 * 60 * 1000;
+const RAM_CACHE_MAX_ITEMS = 500;
 const jishoCache = new Map<string, CacheBucket<DictionaryWordEntry[]>>();
 const kanjiCache = new Map<string, CacheBucket<DictionaryKanjiEntry | null>>();
+
+let localKanjiMap: Map<string, DictionaryKanjiEntry> | null = null;
+let cacheTableReadyPromise: Promise<boolean> | null = null;
+
+function resolveJlptKanjiPath(): string | null {
+  const cwd = process.cwd();
+  const candidates = [
+    path.join(cwd, 'data', 'jlpt-kanji.json'),
+    path.join(cwd, 'backend', 'data', 'jlpt-kanji.json'),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+function splitReadingList(raw: unknown): string[] {
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  return raw
+    .split(/[、,，\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
+function splitEnglishMeanings(raw: unknown): string[] {
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  return raw
+    .split(/[;,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
+function parseJlptNumber(raw: unknown): number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw === 'string') {
+    const match = raw.match(/N([1-5])/i);
+    if (match?.[1]) return Number(match[1]);
+  }
+  return null;
+}
+
+function getLocalKanjiMap(): Map<string, DictionaryKanjiEntry> {
+  if (localKanjiMap) return localKanjiMap;
+  const map = new Map<string, DictionaryKanjiEntry>();
+  const jsonPath = resolveJlptKanjiPath();
+  if (!jsonPath) {
+    localKanjiMap = map;
+    return map;
+  }
+  try {
+    const raw = fs.readFileSync(jsonPath, 'utf-8');
+    const items = JSON.parse(raw) as Array<{
+      kanji?: unknown;
+      strokes?: unknown;
+      jlpt?: unknown;
+      meaning_hv?: unknown;
+      meaning_en?: unknown;
+      meaning_vi?: unknown;
+      reading_on?: unknown;
+      reading_kun?: unknown;
+    }>;
+    if (Array.isArray(items)) {
+      for (const item of items) {
+        const ch = typeof item?.kanji === 'string' ? item.kanji.trim() : '';
+        if (!ch) continue;
+        const meaningViRaw = typeof item.meaning_vi === 'string' ? item.meaning_vi.trim() : '';
+        const meaningHvRaw = typeof item.meaning_hv === 'string' ? item.meaning_hv.trim() : '';
+        const meaningsEn = splitEnglishMeanings(item.meaning_en);
+        const meaningsVi = meaningViRaw || meaningHvRaw || meaningsEn.join(', ');
+        map.set(ch, {
+          kanji: ch,
+          strokeCount: typeof item.strokes === 'number' && item.strokes > 0 ? item.strokes : null,
+          jlpt: parseJlptNumber(item.jlpt),
+          grade: null,
+          onReadings: splitReadingList(item.reading_on),
+          kunReadings: splitReadingList(item.reading_kun),
+          meaningsEn,
+          meaningsVi,
+        });
+      }
+    }
+  } catch {
+    // fallback gracefully to kanjiapi.dev if local JSON cannot be read
+  }
+  localKanjiMap = map;
+  return map;
+}
+
+export function getLocalKanjiEntry(char: string): DictionaryKanjiEntry | undefined {
+  return getLocalKanjiMap().get(char);
+}
 
 function getCached<T>(map: Map<string, CacheBucket<T>>, key: string): T | undefined {
   const hit = map.get(key);
@@ -51,11 +151,67 @@ function getCached<T>(map: Map<string, CacheBucket<T>>, key: string): T | undefi
 }
 
 function setCached<T>(map: Map<string, CacheBucket<T>>, key: string, value: T): void {
-  if (map.size > 300) {
+  if (map.size >= RAM_CACHE_MAX_ITEMS) {
     const firstKey = map.keys().next().value;
     if (firstKey !== undefined) map.delete(firstKey);
   }
-  map.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, value });
+  map.set(key, { expiresAt: Date.now() + RAM_CACHE_TTL_MS, value });
+}
+
+async function ensureDictionaryCacheTable(): Promise<boolean> {
+  if (cacheTableReadyPromise) return cacheTableReadyPromise;
+  cacheTableReadyPromise = pool
+    .query(`
+      CREATE TABLE IF NOT EXISTS dictionary_cache (
+        query_key  text PRIMARY KEY,
+        words_json jsonb NOT NULL DEFAULT '[]'::jsonb,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX IF NOT EXISTS idx_dictionary_cache_updated ON dictionary_cache(updated_at DESC);
+    `)
+    .then(() => true)
+    .catch(() => false);
+  return cacheTableReadyPromise;
+}
+
+async function readJishoCache(queryKey: string): Promise<DictionaryWordEntry[] | undefined> {
+  const ramHit = getCached(jishoCache, queryKey);
+  if (ramHit !== undefined) return ramHit;
+
+  try {
+    const ready = await ensureDictionaryCacheTable();
+    if (!ready) return undefined;
+    const res = await pool.query<{ words_json: unknown }>(
+      `SELECT words_json FROM dictionary_cache
+       WHERE query_key = $1 AND updated_at > now() - interval '30 days'
+       LIMIT 1`,
+      [queryKey],
+    );
+    const row = res.rows[0];
+    if (!row || !Array.isArray(row.words_json)) return undefined;
+    const words = row.words_json as DictionaryWordEntry[];
+    setCached(jishoCache, queryKey, words);
+    return words;
+  } catch {
+    return undefined;
+  }
+}
+
+async function writeJishoCache(queryKey: string, words: DictionaryWordEntry[]): Promise<void> {
+  setCached(jishoCache, queryKey, words);
+  try {
+    const ready = await ensureDictionaryCacheTable();
+    if (!ready) return;
+    await pool.query(
+      `INSERT INTO dictionary_cache (query_key, words_json, updated_at)
+       VALUES ($1, $2::jsonb, now())
+       ON CONFLICT (query_key)
+       DO UPDATE SET words_json = EXCLUDED.words_json, updated_at = now()`,
+      [queryKey, JSON.stringify(words)],
+    );
+  } catch {
+    // ignore PG write errors when DB is unavailable
+  }
 }
 
 async function translateBatchEnToVi(lines: string[]): Promise<string[]> {
@@ -82,33 +238,37 @@ async function searchLocalVocabularies(
   userId: string,
   query: string,
 ): Promise<DictionaryWordEntry[]> {
-  const pattern = `%${query}%`;
-  const rows = await db
-    .selectFrom('vocabularies')
-    .select(['id', 'word', 'reading', 'meaning', 'sino_vietnamese'])
-    .where('owner_id', '=', userId)
-    .where('deleted_at', 'is', null)
-    .where((eb) =>
-      eb.or([
-        eb('word', 'ilike', pattern),
-        eb('reading', 'ilike', pattern),
-        eb('meaning', 'ilike', pattern),
-        eb('sino_vietnamese', 'ilike', pattern),
-      ]),
-    )
-    .limit(10)
-    .execute();
+  try {
+    const pattern = `%${query}%`;
+    const rows = await db
+      .selectFrom('vocabularies')
+      .select(['id', 'word', 'reading', 'meaning', 'sino_vietnamese'])
+      .where('owner_id', '=', userId)
+      .where('deleted_at', 'is', null)
+      .where((eb) =>
+        eb.or([
+          eb('word', 'ilike', pattern),
+          eb('reading', 'ilike', pattern),
+          eb('meaning', 'ilike', pattern),
+          eb('sino_vietnamese', 'ilike', pattern),
+        ]),
+      )
+      .limit(10)
+      .execute();
 
-  return rows.map((row) => ({
-    id: `lib-${row.id}`,
-    word: row.word,
-    reading: row.reading ?? '',
-    meaningVi: row.meaning,
-    sinoVietnamese: row.sino_vietnamese,
-    jlpt: [],
-    partsOfSpeech: [],
-    source: 'library' as const,
-  }));
+    return rows.map((row) => ({
+      id: `lib-${row.id}`,
+      word: row.word,
+      reading: row.reading ?? '',
+      meaningVi: row.meaning,
+      sinoVietnamese: row.sino_vietnamese,
+      jlpt: [],
+      partsOfSpeech: [],
+      source: 'library' as const,
+    }));
+  } catch {
+    return [];
+  }
 }
 
 interface JishoApiResponse {
@@ -125,8 +285,8 @@ interface JishoApiResponse {
 
 async function searchJishoWords(query: string): Promise<DictionaryWordEntry[]> {
   const key = query.toLowerCase();
-  const cached = getCached(jishoCache, key);
-  if (cached) return cached;
+  const cached = await readJishoCache(key);
+  if (cached !== undefined) return cached;
 
   try {
     const url = `https://jisho.org/api/v1/search/words?keyword=${encodeURIComponent(query)}`;
@@ -168,7 +328,7 @@ async function searchJishoWords(query: string): Promise<DictionaryWordEntry[]> {
       };
     });
 
-    setCached(jishoCache, key, results);
+    void writeJishoCache(key, results);
     return results;
   } catch {
     return [];
@@ -185,36 +345,83 @@ interface KanjiApiResponse {
   meanings?: string[];
 }
 
-async function fetchSingleKanji(char: string): Promise<DictionaryKanjiEntry | null> {
-  const cached = getCached(kanjiCache, char);
-  if (cached !== undefined) return cached;
-
+async function fetchRawSingleKanjiApi(char: string): Promise<KanjiApiResponse | null> {
   try {
     const res = await fetch(`https://kanjiapi.dev/v1/kanji/${encodeURIComponent(char)}`, {
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(4000),
     });
-    if (!res.ok) {
-      setCached(kanjiCache, char, null);
-      return null;
-    }
-    const data = (await res.json()) as KanjiApiResponse;
-    const meaningsEn = (data.meanings ?? []).slice(0, 5);
-    const [meaningVi] = await translateBatchEnToVi([meaningsEn.join(', ')]);
-    const entry: DictionaryKanjiEntry = {
-      kanji: data.kanji || char,
-      strokeCount: typeof data.stroke_count === 'number' ? data.stroke_count : null,
-      jlpt: typeof data.jlpt === 'number' ? data.jlpt : null,
-      grade: typeof data.grade === 'number' ? data.grade : null,
-      onReadings: (data.on_readings ?? []).slice(0, 6),
-      kunReadings: (data.kun_readings ?? []).slice(0, 6),
-      meaningsEn,
-      meaningsVi: meaningVi || meaningsEn.join(', '),
-    };
-    setCached(kanjiCache, char, entry);
-    return entry;
+    if (!res.ok) return null;
+    return (await res.json()) as KanjiApiResponse;
   } catch {
     return null;
   }
+}
+
+async function fetchKanjiEntries(chars: string[]): Promise<DictionaryKanjiEntry[]> {
+  if (chars.length === 0) return [];
+  const localMap = getLocalKanjiMap();
+  const resolved = new Map<string, DictionaryKanjiEntry | null>();
+  const missingChars: string[] = [];
+
+  for (const ch of chars) {
+    const localHit = localMap.get(ch);
+    if (localHit) {
+      resolved.set(ch, localHit);
+      continue;
+    }
+    const ramHit = getCached(kanjiCache, ch);
+    if (ramHit !== undefined) {
+      resolved.set(ch, ramHit);
+      continue;
+    }
+    missingChars.push(ch);
+  }
+
+  if (missingChars.length > 0) {
+    const rawList = await Promise.all(missingChars.map(fetchRawSingleKanjiApi));
+    const toTranslateIndices: number[] = [];
+    const linesToTranslate: string[] = [];
+
+    rawList.forEach((raw, idx) => {
+      if (raw && (raw.meanings ?? []).length > 0) {
+        toTranslateIndices.push(idx);
+        linesToTranslate.push((raw.meanings ?? []).slice(0, 5).join(', '));
+      }
+    });
+
+    const translated = await translateBatchEnToVi(linesToTranslate);
+    const translatedByIdx = new Map<number, string>();
+    toTranslateIndices.forEach((origIdx, tIdx) => {
+      translatedByIdx.set(origIdx, translated[tIdx] || '');
+    });
+
+    missingChars.forEach((ch, idx) => {
+      const data = rawList[idx];
+      if (!data) {
+        setCached(kanjiCache, ch, null);
+        resolved.set(ch, null);
+        return;
+      }
+      const meaningsEn = (data.meanings ?? []).slice(0, 5);
+      const meaningVi = translatedByIdx.get(idx) || meaningsEn.join(', ');
+      const entry: DictionaryKanjiEntry = {
+        kanji: data.kanji || ch,
+        strokeCount: typeof data.stroke_count === 'number' ? data.stroke_count : null,
+        jlpt: typeof data.jlpt === 'number' ? data.jlpt : null,
+        grade: typeof data.grade === 'number' ? data.grade : null,
+        onReadings: (data.on_readings ?? []).slice(0, 6),
+        kunReadings: (data.kun_readings ?? []).slice(0, 6),
+        meaningsEn,
+        meaningsVi: meaningVi,
+      };
+      setCached(kanjiCache, ch, entry);
+      resolved.set(ch, entry);
+    });
+  }
+
+  return chars
+    .map((ch) => resolved.get(ch) ?? null)
+    .filter((item): item is DictionaryKanjiEntry => item !== null);
 }
 
 function extractKanjiChars(text: string): string[] {
@@ -222,44 +429,99 @@ function extractKanjiChars(text: string): string[] {
   return [...new Set(matches)].slice(0, 6);
 }
 
-export async function searchDictionary(
-  rawQuery: string,
-  userId?: string,
-): Promise<DictionarySearchResult> {
-  const query = rawQuery.trim();
-  if (!query) {
-    return { query: '', words: [], kanji: [] };
-  }
-
-  const ownerId = userId || DEFAULT_OWNER_ID;
-  const [localWords, jishoWords] = await Promise.all([
-    searchLocalVocabularies(ownerId, query),
-    searchJishoWords(query),
-  ]);
-
+function mergeWords(
+  localWords: DictionaryWordEntry[],
+  jishoWords: DictionaryWordEntry[],
+): DictionaryWordEntry[] {
   const seen = new Set(localWords.map((w) => `${w.word}|${w.reading}`));
-  const mergedWords = [
+  return [
     ...localWords,
     ...jishoWords.filter((w) => !seen.has(`${w.word}|${w.reading}`)),
   ];
+}
 
-  let kanjiChars = extractKanjiChars(query);
-  if (kanjiChars.length === 0 && mergedWords.length > 0) {
-    kanjiChars = extractKanjiChars(
-      mergedWords
-        .slice(0, 3)
-        .map((w) => w.word)
-        .join(''),
-    );
+export async function searchDictionary(
+  rawQuery: string,
+  userId?: string,
+  scope: DictionarySearchScope = 'full',
+): Promise<DictionarySearchResult> {
+  const query = rawQuery.trim();
+  if (!query) {
+    return { query: '', words: [], kanji: [], cached: false, hasMore: false };
   }
 
-  const kanjiEntries = (await Promise.all(kanjiChars.map(fetchSingleKanji))).filter(
-    (item): item is DictionaryKanjiEntry => item !== null,
-  );
+  const ownerId = userId || DEFAULT_OWNER_ID;
+  const queryKey = query.toLowerCase();
+  const queryKanjiChars = extractKanjiChars(query);
+
+  const [localWords, cachedJisho] = await Promise.all([
+    searchLocalVocabularies(ownerId, query),
+    readJishoCache(queryKey),
+  ]);
+
+  if (cachedJisho !== undefined) {
+    const mergedWords = mergeWords(localWords, cachedJisho);
+    const targetKanjiChars =
+      queryKanjiChars.length > 0
+        ? queryKanjiChars
+        : extractKanjiChars(
+            mergedWords
+              .slice(0, 3)
+              .map((w) => w.word)
+              .join(''),
+          );
+    const kanjiEntries = await fetchKanjiEntries(targetKanjiChars);
+    return {
+      query,
+      words: mergedWords,
+      kanji: kanjiEntries,
+      cached: true,
+      hasMore: false,
+    };
+  }
+
+  if (scope === 'fast') {
+    const localMap = getLocalKanjiMap();
+    const fastKanjiChars =
+      queryKanjiChars.length > 0
+        ? queryKanjiChars
+        : extractKanjiChars(
+            localWords
+              .slice(0, 3)
+              .map((w) => w.word)
+              .join(''),
+          );
+    const fastKanji = fastKanjiChars
+      .map((ch) => localMap.get(ch))
+      .filter((item): item is DictionaryKanjiEntry => item !== undefined);
+
+    return {
+      query,
+      words: localWords,
+      kanji: fastKanji,
+      cached: false,
+      hasMore: true,
+    };
+  }
+
+  const jishoWords = await searchJishoWords(query);
+  const mergedWords = mergeWords(localWords, jishoWords);
+  const targetKanjiChars =
+    queryKanjiChars.length > 0
+      ? queryKanjiChars
+      : extractKanjiChars(
+          mergedWords
+            .slice(0, 3)
+            .map((w) => w.word)
+            .join(''),
+        );
+  const kanjiEntries = await fetchKanjiEntries(targetKanjiChars);
 
   return {
     query,
     words: mergedWords,
     kanji: kanjiEntries,
+    cached: false,
+    hasMore: false,
   };
 }
