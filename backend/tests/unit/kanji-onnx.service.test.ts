@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   getKanjiOnnxStatus,
   predictKanjiWithOnnx,
+  resetKanjiOnnxSession,
+  resolveKanjiOnnxModelPath,
   segmentStrokes,
 } from '../../src/services/kanji-onnx.service.js';
 
@@ -35,7 +38,26 @@ const SINGLE_KAN_LIKE_RADICALS: number[][][] = [
   [[120, 148], [168, 182]],
 ];
 
+const hasLocalOnnxModel = fs.existsSync(resolveKanjiOnnxModelPath());
+
 describe('kanji-onnx.service (Node.js ONNX Runtime + Segmentation)', () => {
+  const originalOnnxPath = process.env.KANJI_ONNX_MODEL_PATH;
+  const originalOnnxUrl = process.env.KANJI_ONNX_MODEL_URL;
+
+  afterEach(() => {
+    if (originalOnnxPath === undefined) {
+      delete process.env.KANJI_ONNX_MODEL_PATH;
+    } else {
+      process.env.KANJI_ONNX_MODEL_PATH = originalOnnxPath;
+    }
+    if (originalOnnxUrl === undefined) {
+      delete process.env.KANJI_ONNX_MODEL_URL;
+    } else {
+      process.env.KANJI_ONNX_MODEL_URL = originalOnnxUrl;
+    }
+    resetKanjiOnnxSession();
+  });
+
   it('segmentStrokes tách cụm 日本 thành 2 ô và giữ nguyên chữ có bộ thủ trái–phải 漢', () => {
     const compoundSegs = segmentStrokes([...NICHIS_LEFT, ...HON_RIGHT], true);
     expect(compoundSegs).toHaveLength(2);
@@ -44,29 +66,42 @@ describe('kanji-onnx.service (Node.js ONNX Runtime + Segmentation)', () => {
     expect(singleRadicalSegs).toHaveLength(1);
   });
 
-  it('nhận diện chuẩn chữ đơn và tự tách cụm 日本 qua ONNX Runtime không cần Python', async () => {
+  it('trả về available=false an toàn khi thiếu tệp .onnx và không có URL tải', async () => {
+    process.env.KANJI_ONNX_MODEL_PATH = 'D:/nonexistent/path/kanji_b3_fp32.onnx';
+    delete process.env.KANJI_ONNX_MODEL_URL;
+    resetKanjiOnnxSession();
+
     const status = await getKanjiOnnxStatus();
-    expect(status.available).toBe(true);
-    expect(status.device).toBe('onnx-cpu');
-    expect(status.numClasses).toBe(620);
-
-    const nichRes = await predictKanjiWithOnnx({
-      strokes: NICHIS_LEFT,
-      canvasWidth: 280,
-      canvasHeight: 280,
-      autoSegment: true,
-    });
-    expect(nichRes.predictions[0]?.kanji).toBe('日');
-
-    const compoundRes = await predictKanjiWithOnnx({
-      strokes: [...NICHIS_LEFT, ...HON_RIGHT],
-      canvasWidth: 420,
-      canvasHeight: 200,
-      autoSegment: true,
-    });
-    expect(compoundRes.isCompound).toBe(true);
-    expect(compoundRes.segments).toHaveLength(2);
-    expect(compoundRes.compoundText).toBe('日本');
-    expect(compoundRes.device).toBe('onnx-cpu');
+    expect(status.available).toBe(false);
+    expect(status.modelName).toContain('EfficientNet-B3');
   });
+
+  it.runIf(hasLocalOnnxModel)(
+    'nhận diện chuẩn chữ đơn và tự tách cụm 日本 qua ONNX Runtime không cần Python',
+    async () => {
+      const status = await getKanjiOnnxStatus();
+      expect(status.available).toBe(true);
+      expect(status.device).toBe('onnx-cpu');
+      expect(status.numClasses).toBe(620);
+
+      const nichRes = await predictKanjiWithOnnx({
+        strokes: NICHIS_LEFT,
+        canvasWidth: 280,
+        canvasHeight: 280,
+        autoSegment: true,
+      });
+      expect(nichRes.predictions[0]?.kanji).toBe('日');
+
+      const compoundRes = await predictKanjiWithOnnx({
+        strokes: [...NICHIS_LEFT, ...HON_RIGHT],
+        canvasWidth: 420,
+        canvasHeight: 200,
+        autoSegment: true,
+      });
+      expect(compoundRes.isCompound).toBe(true);
+      expect(compoundRes.segments).toHaveLength(2);
+      expect(compoundRes.compoundText).toBe('日本');
+      expect(compoundRes.device).toBe('onnx-cpu');
+    },
+  );
 });
