@@ -74,9 +74,14 @@ export function HandwritingModal({
   currentStrokeRef.current = currentStroke;
 
   const abortRef = useRef<AbortController | null>(null);
+  const strokeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!visible) {
+      if (strokeTimerRef.current) {
+        clearTimeout(strokeTimerRef.current);
+        strokeTimerRef.current = null;
+      }
       abortRef.current?.abort();
       setStrokes([]);
       setCurrentStroke([]);
@@ -92,6 +97,10 @@ export function HandwritingModal({
       return;
     }
     return () => {
+      if (strokeTimerRef.current) {
+        clearTimeout(strokeTimerRef.current);
+        strokeTimerRef.current = null;
+      }
       abortRef.current?.abort();
     };
   }, [visible]);
@@ -204,6 +213,10 @@ export function HandwritingModal({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: (evt) => {
+          if (strokeTimerRef.current) {
+            clearTimeout(strokeTimerRef.current);
+            strokeTimerRef.current = null;
+          }
           const { locationX, locationY } = evt.nativeEvent;
           const initial = [[Math.round(locationX), Math.round(locationY)]];
           setCurrentStroke(initial);
@@ -221,7 +234,13 @@ export function HandwritingModal({
             const nextStrokes = [...strokesRef.current, finished];
             setStrokes(nextStrokes);
             setCurrentStroke([]);
-            void recognizeStrokes(nextStrokes);
+            if (strokeTimerRef.current) {
+              clearTimeout(strokeTimerRef.current);
+            }
+            strokeTimerRef.current = setTimeout(() => {
+              strokeTimerRef.current = null;
+              void recognizeStrokes(nextStrokes);
+            }, 350);
           }
         },
       }),
@@ -247,6 +266,10 @@ export function HandwritingModal({
   };
 
   const handleClearAll = () => {
+    if (strokeTimerRef.current) {
+      clearTimeout(strokeTimerRef.current);
+      strokeTimerRef.current = null;
+    }
     abortRef.current?.abort();
     setStrokes([]);
     setCurrentStroke([]);
@@ -305,7 +328,12 @@ export function HandwritingModal({
         <View style={styles.card}>
           {/* Minimal 1-row header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Vẽ Kanji</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={styles.title}>Vẽ Kanji</Text>
+              {loading ? (
+                <ActivityIndicator size="small" color={nihongoTheme.colors.accent} />
+              ) : null}
+            </View>
             <View style={styles.headerActions}>
               <Pressable
                 style={[

@@ -67,6 +67,16 @@ let readyPromise: Promise<KanjiCnnStatus> | null = null;
 let cachedStatus: KanjiCnnStatus | null = null;
 let lastFailureAt = 0;
 let lastFailureKey = '';
+let inferQueue: Promise<void> = Promise.resolve();
+
+function runSerializedInference<T>(fn: () => Promise<T>): Promise<T> {
+  const next = inferQueue.then(fn, fn);
+  inferQueue = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
 
 function resolveBackendRoot(): string {
   const cwd = process.cwd();
@@ -967,7 +977,7 @@ export async function predictKanjiWithOnnx(
   const inputName = session.inputNames[0] || 'input';
   const outputName = session.outputNames[0] || 'logits';
   const inputTensor = buildOnnxBatchTensor(preparedSegments, loadedImageSize);
-  const outputs = await session.run({ [inputName]: inputTensor });
+  const outputs = await runSerializedInference(() => session!.run({ [inputName]: inputTensor }));
   const logitsTensor = outputs[outputName];
   if (!logitsTensor) {
     throw new Error('ONNX runtime không trả về logits.');

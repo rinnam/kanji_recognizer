@@ -83,6 +83,7 @@ export function HandwritingModal({
   const canvasId = useRef(`kanji-canvas-${Math.random().toString(36).slice(2, 8)}`).current;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const strokeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [isReady, setIsReady] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -208,12 +209,39 @@ export function HandwritingModal({
           return;
         }
 
-        const raw = window.KanjiCanvas.recognize(canvasId);
-        const localCandidates =
-          raw && typeof raw === 'string' ? raw.trim().split(/\s+/).filter(Boolean) : [];
+        const effectiveAutoSegment =
+          typeof autoSegmentOverride === 'boolean' ? autoSegmentOverride : !forceSingleChar;
 
-        if (localCandidates.length > 0 && segments.length <= 1) {
-          setPredictions(mergeWebPredictions([], localCandidates, 'strokes'));
+        let ax0 = Infinity;
+        let ay0 = Infinity;
+        let ax1 = -Infinity;
+        let ay1 = -Infinity;
+        for (const stroke of strokes ?? []) {
+          for (const pt of stroke) {
+            if (pt.length < 2) continue;
+            if (pt[0]! < ax0) ax0 = pt[0]!;
+            if (pt[1]! < ay0) ay0 = pt[1]!;
+            if (pt[0]! > ax1) ax1 = pt[0]!;
+            if (pt[1]! > ay1) ay1 = pt[1]!;
+          }
+        }
+        const looksCompound =
+          count > 1 &&
+          ay1 > ay0 &&
+          (ax1 - ax0) / Math.max(ay1 - ay0, 1) >= 1.32 &&
+          effectiveAutoSegment;
+
+        if (looksCompound) {
+          if (segments.length <= 1) {
+            setPredictions([]);
+          }
+        } else {
+          const raw = window.KanjiCanvas.recognize(canvasId);
+          const localCandidates =
+            raw && typeof raw === 'string' ? raw.trim().split(/\s+/).filter(Boolean) : [];
+          if (localCandidates.length > 0 && segments.length <= 1) {
+            setPredictions(mergeWebPredictions([], localCandidates, 'strokes'));
+          }
         }
 
         const canvasEl = document.getElementById(canvasId) as HTMLCanvasElement | null;
@@ -226,7 +254,7 @@ export function HandwritingModal({
         console.error('Recognition error:', err);
       }
     },
-    [canvasId, recognizeFromCanvasOrImage, segments.length, uploadedPreview],
+    [canvasId, forceSingleChar, recognizeFromCanvasOrImage, segments.length, uploadedPreview],
   );
 
   const runRecognitionRef = useRef(runRecognition);
@@ -234,6 +262,10 @@ export function HandwritingModal({
 
   useEffect(() => {
     if (!visible) {
+      if (strokeTimerRef.current) {
+        clearTimeout(strokeTimerRef.current);
+        strokeTimerRef.current = null;
+      }
       abortRef.current?.abort();
       setUploadedPreview(null);
       setPredictions([]);
@@ -247,6 +279,10 @@ export function HandwritingModal({
       return;
     }
     return () => {
+      if (strokeTimerRef.current) {
+        clearTimeout(strokeTimerRef.current);
+        strokeTimerRef.current = null;
+      }
       abortRef.current?.abort();
     };
   }, [visible]);
@@ -315,14 +351,41 @@ export function HandwritingModal({
       window.KanjiCanvas.strokeColors = new Array(60).fill('#15291E');
     }
 
-    const handleStrokeEnd = () => {
-      setTimeout(() => runRecognitionRef.current(), 50);
+    const handleStrokeStart = () => {
+      if (strokeTimerRef.current) {
+        clearTimeout(strokeTimerRef.current);
+        strokeTimerRef.current = null;
+      }
     };
 
+    const handleStrokeEnd = () => {
+      if (strokeTimerRef.current) {
+        clearTimeout(strokeTimerRef.current);
+      }
+      const recorded = window.KanjiCanvas?.[`recordedPattern_${canvasId}`] as
+        | number[][][]
+        | undefined;
+      if (recorded) {
+        setStrokeCount(recorded.length);
+      }
+      strokeTimerRef.current = setTimeout(() => {
+        strokeTimerRef.current = null;
+        runRecognitionRef.current();
+      }, 400);
+    };
+
+    canvasEl.addEventListener('mousedown', handleStrokeStart);
+    canvasEl.addEventListener('touchstart', handleStrokeStart);
     canvasEl.addEventListener('mouseup', handleStrokeEnd);
     canvasEl.addEventListener('touchend', handleStrokeEnd);
 
     return () => {
+      if (strokeTimerRef.current) {
+        clearTimeout(strokeTimerRef.current);
+        strokeTimerRef.current = null;
+      }
+      canvasEl.removeEventListener('mousedown', handleStrokeStart);
+      canvasEl.removeEventListener('touchstart', handleStrokeStart);
       canvasEl.removeEventListener('mouseup', handleStrokeEnd);
       canvasEl.removeEventListener('touchend', handleStrokeEnd);
     };
@@ -345,6 +408,10 @@ export function HandwritingModal({
   };
 
   const handleClearAll = () => {
+    if (strokeTimerRef.current) {
+      clearTimeout(strokeTimerRef.current);
+      strokeTimerRef.current = null;
+    }
     abortRef.current?.abort();
     setUploadedPreview(null);
     setPredictions([]);
@@ -405,7 +472,12 @@ export function HandwritingModal({
         <View style={[styles.card, { maxWidth: cardMaxWidth, maxHeight: '94%' }]}>
           {/* Minimal 1-row header */}
           <View style={styles.header}>
-            <Text style={styles.title}>Vẽ Kanji</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={styles.title}>Vẽ Kanji</Text>
+              {recognizing ? (
+                <ActivityIndicator size="small" color={nihongoTheme.colors.accent} />
+              ) : null}
+            </View>
             <View style={styles.headerActions}>
               <Pressable
                 style={[
